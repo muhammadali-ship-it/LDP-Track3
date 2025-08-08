@@ -1,0 +1,415 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import session from "express-session";
+import passport from "passport";
+import { Strategy as GoogleStrategy } from "passport-google-oauth20";
+import { storage } from "./storage";
+import { insertUserSchema, insertPortalSchema, insertUserPortalAccessSchema } from "@shared/schema";
+import { z } from "zod";
+
+// Configure Google OAuth Strategy
+const googleClientId = process.env.GOOGLE_CLIENT_ID || process.env.GOOGLE_OAUTH_CLIENT_ID;
+const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET || process.env.GOOGLE_OAUTH_CLIENT_SECRET;
+
+if (googleClientId && googleClientSecret) {
+  passport.use(new GoogleStrategy({
+    clientID: googleClientId,
+    clientSecret: googleClientSecret,
+    callbackURL: process.env.GOOGLE_CALLBACK_URL || "/api/auth/google/callback"
+  }, async (accessToken, refreshToken, profile, done) => {
+  try {
+    let user = await storage.getUserByGoogleId(profile.id);
+    
+    if (!user) {
+      // Create new user
+      const newUser = await storage.createUser({
+        googleId: profile.id,
+        email: profile.emails?.[0]?.value || "",
+        name: profile.displayName || "",
+        avatar: profile.photos?.[0]?.value || "",
+        role: 'user',
+        status: 'active'
+      });
+      return done(null, newUser);
+    }
+    
+    return done(null, user || undefined);
+  } catch (error) {
+    return done(error, null);
+  }
+  }));
+} else {
+  console.warn("Google OAuth credentials not found. Google login will be disabled.");
+}
+
+passport.serializeUser((user: any, done) => {
+  done(null, user.id);
+});
+
+passport.deserializeUser(async (id: string, done) => {
+  try {
+    const user = await storage.getUser(id);
+    done(null, user);
+  } catch (error) {
+    done(error, null);
+  }
+});
+
+// Middleware for authentication
+const requireAuth = (req: any, res: any, next: any) => {
+  if (!req.isAuthenticated()) {
+    return res.status(401).json({ message: "Authentication required" });
+  }
+  next();
+};
+
+const requireAdmin = (req: any, res: any, next: any) => {
+  if (!req.isAuthenticated() || req.user.role !== 'admin') {
+    return res.status(403).json({ message: "Admin access required" });
+  }
+  next();
+};
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  // Session configuration
+  app.use(session({
+    secret: process.env.SESSION_SECRET || 'your-secret-key',
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      secure: process.env.NODE_ENV === 'production',
+      maxAge: 24 * 60 * 60 * 1000, // 24 hours
+    }
+  }));
+
+  app.use(passport.initialize());
+  app.use(passport.session());
+
+  // Auth routes
+  if (googleClientId && googleClientSecret) {
+    app.get('/api/auth/google', 
+      passport.authenticate('google', { scope: ['profile', 'email'] })
+    );
+
+    app.get('/api/auth/google/callback', 
+      passport.authenticate('google', { failureRedirect: '/' }),
+      (req, res) => {
+        // Successful authentication
+        res.redirect('/dashboard');
+      }
+    );
+  } else {
+    // Fallback routes when Google OAuth is not configured
+    app.get('/api/auth/google', (req, res) => {
+      res.status(501).json({ message: "Google OAuth not configured. Please set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET environment variables." });
+    });
+
+    app.get('/api/auth/google/callback', (req, res) => {
+      res.redirect('/?error=oauth_not_configured');
+    });
+  }
+
+  app.post('/api/auth/logout', (req, res) => {
+    req.logout(() => {
+      res.json({ message: "Logged out successfully" });
+    });
+  });
+
+  // User routes
+  app.get('/api/user/me', requireAuth, (req: any, res) => {
+    res.json(req.user);
+  });
+
+  app.get('/api/user/portals', requireAuth, async (req: any, res) => {
+    try {
+      const userWithPortals = await storage.getUserWithPortals(req.user.id);
+      res.json(userWithPortals?.portals || []);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch user portals" });
+    }
+  });
+
+  // Admin routes - User management
+  app.get('/api/admin/users', requireAdmin, async (req, res) => {
+    try {
+      const users = await storage.getAllUsers();
+      res.json(users);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch users" });
+    }
+  });
+
+  app.post('/api/admin/users', requireAdmin, async (req, res) => {
+    try {
+      const userData = insertUserSchema.parse(req.body);
+      const newUser = await storage.createUser(userData);
+      res.status(201).json(newUser);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid user data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create user" });
+    }
+  });
+
+  app.put('/api/admin/users/:id', requireAdmin, async (req, res) => {
+    try {
+      const userData = insertUserSchema.partial().parse(req.body);
+      const updatedUser = await storage.updateUser(req.params.id, userData);
+      if (!updatedUser) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      res.json(updatedUser);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid user data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to update user" });
+    }
+  });
+
+  app.delete('/api/admin/users/:id', requireAdmin, async (req, res) => {
+    try {
+      const deleted = await storage.deleteUser(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      res.json({ message: "User deleted successfully" });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete user" });
+    }
+  });
+
+  // Admin routes - Portal management
+  app.get('/api/admin/portals', requireAdmin, async (req, res) => {
+    try {
+      const portals = await storage.getAllPortalsWithUsers();
+      res.json(portals);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch portals" });
+    }
+  });
+
+  app.post('/api/admin/portals', requireAdmin, async (req, res) => {
+    try {
+      const portalData = insertPortalSchema.parse(req.body);
+      const newPortal = await storage.createPortal(portalData);
+      res.status(201).json(newPortal);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid portal data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create portal" });
+    }
+  });
+
+  app.put('/api/admin/portals/:id', requireAdmin, async (req, res) => {
+    try {
+      const portalData = insertPortalSchema.partial().parse(req.body);
+      const updatedPortal = await storage.updatePortal(req.params.id, portalData);
+      if (!updatedPortal) {
+        return res.status(404).json({ message: "Portal not found" });
+      }
+      res.json(updatedPortal);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid portal data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to update portal" });
+    }
+  });
+
+  app.delete('/api/admin/portals/:id', requireAdmin, async (req, res) => {
+    try {
+      const deleted = await storage.deletePortal(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ message: "Portal not found" });
+      }
+      res.json({ message: "Portal deleted successfully" });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete portal" });
+    }
+  });
+
+  // User portal access management
+  app.post('/api/admin/user-access', requireAdmin, async (req, res) => {
+    try {
+      const accessData = insertUserPortalAccessSchema.parse(req.body);
+      const access = await storage.grantUserPortalAccess(accessData.userId, accessData.portalId);
+      res.status(201).json(access);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid access data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to grant access" });
+    }
+  });
+
+  app.delete('/api/admin/user-access/:userId/:portalId', requireAdmin, async (req, res) => {
+    try {
+      const revoked = await storage.revokeUserPortalAccess(req.params.userId, req.params.portalId);
+      if (!revoked) {
+        return res.status(404).json({ message: "Access not found" });
+      }
+      res.json({ message: "Access revoked successfully" });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to revoke access" });
+    }
+  });
+
+  // System stats for admin dashboard
+  app.get('/api/admin/stats', requireAdmin, async (req, res) => {
+    try {
+      const stats = await storage.getSystemStats();
+      res.json(stats);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch system stats" });
+    }
+  });
+
+  // Public system initialization endpoint for demo purposes
+  app.post('/api/system/init', async (req, res) => {
+    try {
+      // Check if system is already initialized
+      const existingUsers = await storage.getAllUsers();
+      const existingPortals = await storage.getAllPortals();
+      
+      if (existingUsers.length > 0 || existingPortals.length > 0) {
+        return res.json({ message: "System already initialized" });
+      }
+
+      // Create demo admin user
+      const adminUser = await storage.createUser({
+        email: "admin@demo.com",
+        name: "Demo Administrator",
+        role: 'admin',
+        status: 'active',
+        googleId: null,
+        avatar: null
+      });
+
+      // Create demo regular user
+      const regularUser = await storage.createUser({
+        email: "user@demo.com", 
+        name: "Demo User",
+        role: 'user',
+        status: 'active',
+        googleId: null,
+        avatar: null
+      });
+
+      // Create default portals
+      const defaultPortals = [
+        {
+          name: "Analytics Dashboard",
+          description: "Comprehensive business analytics and reporting platform",
+          url: "https://app1.replit.com",
+          icon: "fas fa-chart-line",
+          status: 'active' as const
+        },
+        {
+          name: "Project Manager",
+          description: "Streamlined project management and team collaboration tools",
+          url: "https://app2.replit.com", 
+          icon: "fas fa-tasks",
+          status: 'active' as const
+        },
+        {
+          name: "Data Warehouse",
+          description: "Centralized data storage and processing system",
+          url: "https://app3.replit.com",
+          icon: "fas fa-database", 
+          status: 'active' as const
+        }
+      ];
+
+      const createdPortals = [];
+      for (const portal of defaultPortals) {
+        const newPortal = await storage.createPortal(portal);
+        createdPortals.push(newPortal);
+      }
+
+      // Grant regular user access to all portals
+      for (const portal of createdPortals) {
+        await storage.grantUserPortalAccess(regularUser.id, portal.id);
+      }
+
+      res.json({ 
+        message: "System initialized successfully",
+        users: [adminUser, regularUser],
+        portals: createdPortals
+      });
+    } catch (error) {
+      console.error('System initialization error:', error);
+      res.status(500).json({ message: "Failed to initialize system" });
+    }
+  });
+
+  // Demo login endpoint for testing without Google OAuth
+  app.post('/api/auth/demo-login', async (req, res) => {
+    try {
+      const { email } = req.body;
+      if (!email) {
+        return res.status(400).json({ message: "Email is required" });
+      }
+
+      const user = await storage.getUserByEmail(email);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      // Manual session creation for demo purposes
+      req.login(user, (err) => {
+        if (err) {
+          return res.status(500).json({ message: "Login failed" });
+        }
+        res.json({ message: "Demo login successful", user });
+      });
+    } catch (error) {
+      console.error('Demo login error:', error);
+      res.status(500).json({ message: "Demo login failed" });
+    }
+  });
+
+  // Initialize default portals if none exist (admin only)
+  app.post('/api/admin/init-portals', requireAdmin, async (req, res) => {
+    try {
+      const existingPortals = await storage.getAllPortals();
+      if (existingPortals.length === 0) {
+        const defaultPortals = [
+          {
+            name: "Analytics Dashboard",
+            description: "Comprehensive business analytics and reporting platform",
+            url: "https://app1.replit.com",
+            icon: "fas fa-chart-line",
+            status: 'active' as const
+          },
+          {
+            name: "Project Manager",
+            description: "Streamlined project management and team collaboration tools",
+            url: "https://app2.replit.com", 
+            icon: "fas fa-tasks",
+            status: 'active' as const
+          },
+          {
+            name: "Data Warehouse",
+            description: "Centralized data storage and processing system",
+            url: "https://app3.replit.com",
+            icon: "fas fa-database", 
+            status: 'active' as const
+          }
+        ];
+
+        for (const portal of defaultPortals) {
+          await storage.createPortal(portal);
+        }
+      }
+      res.json({ message: "Default portals initialized" });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to initialize portals" });
+    }
+  });
+
+  const httpServer = createServer(app);
+  return httpServer;
+}

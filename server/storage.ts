@@ -1,0 +1,188 @@
+import { users, portals, userPortalAccess, type User, type InsertUser, type Portal, type InsertPortal, type UserWithPortals, type PortalWithUsers } from "@shared/schema";
+import { db } from "./db";
+import { eq, count } from "drizzle-orm";
+
+// Storage interface definition
+export interface IStorage {
+  // User operations
+  getUser(id: string): Promise<User | undefined>;
+  getUserByGoogleId(googleId: string): Promise<User | undefined>;
+  getUserByEmail(email: string): Promise<User | undefined>;
+  createUser(insertUser: InsertUser): Promise<User>;
+  updateUser(id: string, data: Partial<InsertUser>): Promise<User | undefined>;
+  deleteUser(id: string): Promise<boolean>;
+  getAllUsers(): Promise<User[]>;
+  getUserWithPortals(userId: string): Promise<UserWithPortals | undefined>;
+  
+  // Portal operations
+  getPortal(id: string): Promise<Portal | undefined>;
+  createPortal(insertPortal: InsertPortal): Promise<Portal>;
+  updatePortal(id: string, data: Partial<InsertPortal>): Promise<Portal | undefined>;
+  deletePortal(id: string): Promise<boolean>;
+  getAllPortals(): Promise<Portal[]>;
+  getAllPortalsWithUsers(): Promise<PortalWithUsers[]>;
+  
+  // Access control
+  grantUserPortalAccess(userId: string, portalId: string): Promise<any>;
+  revokeUserPortalAccess(userId: string, portalId: string): Promise<boolean>;
+  
+  // System stats
+  getSystemStats(): Promise<{
+    totalUsers: number;
+    activePortals: number;
+    todayLogins: number;
+    adminUsers: number;
+  }>;
+}
+
+export class DatabaseStorage implements IStorage {
+  async getUser(id: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user || undefined;
+  }
+
+  async getUserByGoogleId(googleId: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.googleId, googleId));
+    return user || undefined;
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.email, email));
+    return user || undefined;
+  }
+
+  async createUser(insertUser: InsertUser): Promise<User> {
+    const [user] = await db
+      .insert(users)
+      .values(insertUser)
+      .returning();
+    return user;
+  }
+
+  async updateUser(id: string, data: Partial<InsertUser>): Promise<User | undefined> {
+    const [user] = await db
+      .update(users)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(users.id, id))
+      .returning();
+    return user || undefined;
+  }
+
+  async deleteUser(id: string): Promise<boolean> {
+    const result = await db.delete(users).where(eq(users.id, id));
+    return (result.rowCount || 0) > 0;
+  }
+
+  async getAllUsers(): Promise<User[]> {
+    return await db.select().from(users);
+  }
+
+  async getUserWithPortals(userId: string): Promise<UserWithPortals | undefined> {
+    const user = await this.getUser(userId);
+    if (!user) return undefined;
+
+    const userPortals = await db
+      .select({ portal: portals })
+      .from(userPortalAccess)
+      .innerJoin(portals, eq(userPortalAccess.portalId, portals.id))
+      .where(eq(userPortalAccess.userId, userId));
+
+    return {
+      ...user,
+      portals: userPortals.map(up => up.portal)
+    };
+  }
+
+  async getPortal(id: string): Promise<Portal | undefined> {
+    const [portal] = await db.select().from(portals).where(eq(portals.id, id));
+    return portal || undefined;
+  }
+
+  async createPortal(insertPortal: InsertPortal): Promise<Portal> {
+    const [portal] = await db
+      .insert(portals)
+      .values(insertPortal)
+      .returning();
+    return portal;
+  }
+
+  async updatePortal(id: string, data: Partial<InsertPortal>): Promise<Portal | undefined> {
+    const [portal] = await db
+      .update(portals)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(portals.id, id))
+      .returning();
+    return portal || undefined;
+  }
+
+  async deletePortal(id: string): Promise<boolean> {
+    const result = await db.delete(portals).where(eq(portals.id, id));
+    return (result.rowCount || 0) > 0;
+  }
+
+  async getAllPortals(): Promise<Portal[]> {
+    return await db.select().from(portals);
+  }
+
+  async getAllPortalsWithUsers(): Promise<PortalWithUsers[]> {
+    const allPortals = await this.getAllPortals();
+    
+    const portalsWithUsers = await Promise.all(
+      allPortals.map(async (portal) => {
+        const userCount = await db
+          .select({ count: count() })
+          .from(userPortalAccess)
+          .where(eq(userPortalAccess.portalId, portal.id));
+
+        const portalUsers = await db
+          .select({ user: users })
+          .from(userPortalAccess)
+          .innerJoin(users, eq(userPortalAccess.userId, users.id))
+          .where(eq(userPortalAccess.portalId, portal.id));
+
+        return {
+          ...portal,
+          users: portalUsers.map(pu => pu.user),
+          userCount: userCount[0]?.count || 0
+        };
+      })
+    );
+
+    return portalsWithUsers;
+  }
+
+  async grantUserPortalAccess(userId: string, portalId: string): Promise<any> {
+    const [access] = await db
+      .insert(userPortalAccess)
+      .values({ userId, portalId })
+      .returning();
+    return access;
+  }
+
+  async revokeUserPortalAccess(userId: string, portalId: string): Promise<boolean> {
+    const result = await db
+      .delete(userPortalAccess)
+      .where(eq(userPortalAccess.userId, userId) && eq(userPortalAccess.portalId, portalId));
+    return (result.rowCount || 0) > 0;
+  }
+
+  async getSystemStats(): Promise<{
+    totalUsers: number;
+    activePortals: number;
+    todayLogins: number;
+    adminUsers: number;
+  }> {
+    const [totalUsersResult] = await db.select({ count: count() }).from(users);
+    const [activePortalsResult] = await db.select({ count: count() }).from(portals).where(eq(portals.status, 'active'));
+    const [adminUsersResult] = await db.select({ count: count() }).from(users).where(eq(users.role, 'admin'));
+
+    return {
+      totalUsers: totalUsersResult?.count || 0,
+      activePortals: activePortalsResult?.count || 0,
+      todayLogins: 0, // Would need session tracking for this
+      adminUsers: adminUsersResult?.count || 0
+    };
+  }
+}
+
+export const storage = new DatabaseStorage();
