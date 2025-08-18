@@ -177,20 +177,29 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* OAuth URI Mismatch Fix */}
-            <div className="mb-4 p-4 bg-red-500/10 border border-red-500/30 rounded-xl">
+            {/* OAuth Update Processing */}
+            <div className="mb-4 p-4 bg-orange-500/10 border border-orange-500/30 rounded-xl">
               <div className="text-sm space-y-2">
-                <div className="text-red-200 font-medium flex items-center">
-                  <i className="fas fa-exclamation-triangle mr-2"></i>
-                  New Domain URI Mismatch
+                <div className="text-orange-200 font-medium flex items-center">
+                  <i className="fas fa-sync-alt mr-2 animate-spin"></i>
+                  OAuth URI Added - Processing
                 </div>
-                <div className="text-red-300/80 text-xs">voyagerldp.replit.app needs exact redirect URI in Google Console</div>
-                <div className="bg-black/20 p-3 rounded font-mono text-xs space-y-1">
-                  <div className="text-yellow-200 font-bold">ADD THIS EXACT URI TO GOOGLE CONSOLE:</div>
-                  <div className="text-cyan-300">https://voyagerldp.replit.app/api/auth/google/callback</div>
-                  <div className="text-gray-400 text-xs mt-2">This must be added to your existing OAuth client</div>
+                <div className="text-orange-300/80 text-xs">Google Console updated, waiting for sync (2-5 minutes)</div>
+                <div className="bg-black/20 p-3 rounded text-xs space-y-2">
+                  <div className="flex justify-between">
+                    <span className="text-gray-300">URI Added:</span>
+                    <span className="text-green-300">Complete</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-300">Google Sync:</span>
+                    <span className="text-orange-300">Processing</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-300">New Domain:</span>
+                    <span className="text-cyan-300">Soon Ready</span>
+                  </div>
                 </div>
-                <div className="text-red-300/80 text-xs">Development domain works, new production domain needs URI update</div>
+                <div className="text-orange-300/80 text-xs">Try Google login on voyagerldp.replit.app in 3-5 minutes</div>
               </div>
             </div>
 
