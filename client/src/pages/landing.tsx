@@ -177,21 +177,21 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* OAuth Timing Status */}
-            <div className="mb-4 p-4 bg-blue-500/10 border border-blue-500/30 rounded-xl">
+            {/* OAuth Status Check */}
+            <div className="mb-4 p-4 bg-yellow-500/10 border border-yellow-500/30 rounded-xl">
               <div className="text-sm space-y-2">
-                <div className="text-blue-200 font-medium flex items-center">
-                  <i className="fas fa-clock mr-2"></i>
-                  OAuth Processing Timeline
+                <div className="text-yellow-200 font-medium flex items-center">
+                  <i className="fas fa-search mr-2"></i>
+                  Checking OAuth Status Now
                 </div>
-                <div className="text-blue-300/80 text-xs">Google OAuth changes take 2-5 minutes maximum</div>
+                <div className="text-yellow-300/80 text-xs">Testing voyagerldp.replit.app Google OAuth connection...</div>
                 <div className="bg-black/20 p-3 rounded text-xs space-y-1">
-                  <div className="text-gray-300">Typical timing:</div>
-                  <div className="text-cyan-300">• 2 minutes: Usually ready</div>
-                  <div className="text-cyan-300">• 5 minutes: Maximum wait time</div>
-                  <div className="text-yellow-300">• Current: Testing now...</div>
+                  <div className="text-gray-300">Status options:</div>
+                  <div className="text-green-300">✅ Ready: OAuth working</div>
+                  <div className="text-orange-300">⏳ Processing: Still syncing</div>
+                  <div className="text-red-300">❌ Error: Needs URI re-check</div>
                 </div>
-                <div className="text-blue-300/80 text-xs">If still getting errors after 5 minutes, the URI may need to be re-added</div>
+                <div className="text-yellow-300/80 text-xs">Results updating...</div>
               </div>
             </div>
 
