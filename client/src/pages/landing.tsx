@@ -177,29 +177,20 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* OAuth Multi-Domain Ready */}
-            <div className="mb-4 p-4 bg-green-500/10 border border-green-500/30 rounded-xl">
+            {/* OAuth URI Mismatch Fix */}
+            <div className="mb-4 p-4 bg-red-500/10 border border-red-500/30 rounded-xl">
               <div className="text-sm space-y-2">
-                <div className="text-green-200 font-medium flex items-center">
-                  <i className="fas fa-check-circle mr-2"></i>
-                  Multi-Domain OAuth Active
+                <div className="text-red-200 font-medium flex items-center">
+                  <i className="fas fa-exclamation-triangle mr-2"></i>
+                  New Domain URI Mismatch
                 </div>
-                <div className="text-green-300/80 text-xs">voyagerldp.replit.app URI added successfully</div>
-                <div className="bg-black/20 p-3 rounded text-xs space-y-2">
-                  <div className="flex justify-between">
-                    <span className="text-gray-300">Development Domain:</span>
-                    <span className="text-green-300">Active</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-300">Production Domain:</span>
-                    <span className="text-green-300">Ready</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-300">Legacy Support:</span>
-                    <span className="text-cyan-300">Available</span>
-                  </div>
+                <div className="text-red-300/80 text-xs">voyagerldp.replit.app needs exact redirect URI in Google Console</div>
+                <div className="bg-black/20 p-3 rounded font-mono text-xs space-y-1">
+                  <div className="text-yellow-200 font-bold">ADD THIS EXACT URI TO GOOGLE CONSOLE:</div>
+                  <div className="text-cyan-300">https://voyagerldp.replit.app/api/auth/google/callback</div>
+                  <div className="text-gray-400 text-xs mt-2">This must be added to your existing OAuth client</div>
                 </div>
-                <div className="text-green-300/80 text-xs font-medium">All domains ready for Google login!</div>
+                <div className="text-red-300/80 text-xs">Development domain works, new production domain needs URI update</div>
               </div>
             </div>
 
