@@ -108,13 +108,13 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="relative z-10 min-h-screen">
+    <div className="relative min-h-screen">
       <Navbar />
 
       {/* Hero Section */}
-      <section className="min-h-screen flex items-center justify-center px-4 sm:px-6 lg:px-8">
+      <section className="min-h-screen flex items-center justify-center px-4 sm:px-6 lg:px-8 py-20 overflow-y-auto">
         <div className="max-w-4xl mx-auto text-center animate-fadeIn">
-          <div className="neumorphic rounded-3xl p-8 md:p-12 glass-morphism">
+          <div className="neumorphic rounded-3xl p-6 md:p-8">
             <div className="animate-float">
               <i className="fas fa-rocket text-6xl text-neon-cyan mb-8 glow-text" data-testid="icon-hero"></i>
             </div>
