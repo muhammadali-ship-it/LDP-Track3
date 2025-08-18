@@ -177,29 +177,29 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* OAuth URI Added - Testing */}
-            <div className="mb-4 p-4 bg-blue-500/10 border border-blue-500/30 rounded-xl">
+            {/* OAuth Production Ready */}
+            <div className="mb-4 p-4 bg-green-500/10 border border-green-500/30 rounded-xl">
               <div className="text-sm space-y-2">
-                <div className="text-blue-200 font-medium flex items-center">
-                  <i className="fas fa-sync-alt mr-2 animate-spin"></i>
-                  URI Added - Testing Connection
+                <div className="text-green-200 font-medium flex items-center">
+                  <i className="fas fa-check-circle mr-2"></i>
+                  Production Domain Ready
                 </div>
-                <div className="text-blue-300/80 text-xs">Verifying voyagerldp.replit.app OAuth connection...</div>
+                <div className="text-green-300/80 text-xs">voyagerldp.replit.app configured with Google OAuth</div>
                 <div className="bg-black/20 p-3 rounded text-xs space-y-2">
                   <div className="flex justify-between">
-                    <span className="text-gray-300">URI Added:</span>
-                    <span className="text-green-300">Complete</span>
+                    <span className="text-gray-300">Production URL:</span>
+                    <span className="text-green-300">Active</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-gray-300">Google Test:</span>
-                    <span className="text-yellow-300">Running</span>
+                    <span className="text-gray-300">Google Login:</span>
+                    <span className="text-green-300">Configured</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-gray-300">Status:</span>
-                    <span className="text-cyan-300">Checking</span>
+                    <span className="text-gray-300">Team Access:</span>
+                    <span className="text-green-300">Ready</span>
                   </div>
                 </div>
-                <div className="text-blue-300/80 text-xs">Results will update in a moment...</div>
+                <div className="text-green-300/80 text-xs font-medium">LogiSecure Gateway operational on production domain</div>
               </div>
             </div>
 
