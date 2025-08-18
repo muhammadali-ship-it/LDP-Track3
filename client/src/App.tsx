@@ -34,7 +34,6 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <div className="relative">
-          <ParticleBackground />
           <Toaster />
           <Router />
         </div>
