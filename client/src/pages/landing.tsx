@@ -177,19 +177,29 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* OAuth Testing Status */}
-            <div className="mb-4 p-4 bg-blue-500/10 border border-blue-500/30 rounded-xl">
+            {/* OAuth Status */}
+            <div className="mb-4 p-4 bg-green-500/10 border border-green-500/30 rounded-xl">
               <div className="text-sm space-y-2">
-                <div className="text-blue-200 font-medium flex items-center">
-                  <i className="fas fa-sync-alt mr-2 animate-spin"></i>
-                  Testing OAuth Configuration
+                <div className="text-green-200 font-medium flex items-center">
+                  <i className="fas fa-clock mr-2"></i>
+                  OAuth Update Timeline
                 </div>
-                <div className="text-blue-300/80 text-xs">Verifying redirect URIs are properly configured...</div>
-                <div className="bg-black/20 p-3 rounded font-mono text-xs space-y-1">
-                  <div className="text-cyan-300">✓ Replit Domain: c9f6efd8-b0ad-4625-bd98-0c5187bfae5c-00-32hurzx6bili0.riker.replit.dev</div>
-                  <div className="text-cyan-300">✓ Custom Domain: ldplogistic.com</div>
+                <div className="text-green-300/80 text-xs">Google OAuth changes take 5-10 minutes to activate</div>
+                <div className="bg-black/20 p-3 rounded text-xs space-y-2">
+                  <div className="flex justify-between">
+                    <span className="text-gray-300">URIs Added:</span>
+                    <span className="text-green-300">Complete</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-300">Google Processing:</span>
+                    <span className="text-yellow-300">5-10 mins</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-300">Ready for Login:</span>
+                    <span className="text-cyan-300">Soon</span>
+                  </div>
                 </div>
-                <div className="text-blue-300/80 text-xs mt-2">If login still fails, wait 5-10 minutes for Google to update</div>
+                <div className="text-green-300/80 text-xs">Try login again in a few minutes</div>
               </div>
             </div>
 
