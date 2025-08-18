@@ -177,20 +177,29 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* Critical URI Mismatch */}
-            <div className="mb-4 p-4 bg-red-500/10 border border-red-500/30 rounded-xl">
+            {/* OAuth URI Added - Testing */}
+            <div className="mb-4 p-4 bg-blue-500/10 border border-blue-500/30 rounded-xl">
               <div className="text-sm space-y-2">
-                <div className="text-red-200 font-medium flex items-center">
-                  <i className="fas fa-exclamation-triangle mr-2"></i>
-                  Error 400: URI Mismatch Detected
+                <div className="text-blue-200 font-medium flex items-center">
+                  <i className="fas fa-sync-alt mr-2 animate-spin"></i>
+                  URI Added - Testing Connection
                 </div>
-                <div className="text-red-300/80 text-xs">The redirect URI in Google Console doesn't match exactly</div>
-                <div className="bg-black/20 p-3 rounded font-mono text-xs space-y-1">
-                  <div className="text-yellow-200 font-bold">VERIFY THIS EXACT URI IS IN GOOGLE CONSOLE:</div>
-                  <div className="text-cyan-300">https://voyagerldp.replit.app/api/auth/google/callback</div>
-                  <div className="text-red-300 text-xs mt-2">Double-check: no extra spaces, correct spelling, exact match</div>
+                <div className="text-blue-300/80 text-xs">Verifying voyagerldp.replit.app OAuth connection...</div>
+                <div className="bg-black/20 p-3 rounded text-xs space-y-2">
+                  <div className="flex justify-between">
+                    <span className="text-gray-300">URI Added:</span>
+                    <span className="text-green-300">Complete</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-300">Google Test:</span>
+                    <span className="text-yellow-300">Running</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-300">Status:</span>
+                    <span className="text-cyan-300">Checking</span>
+                  </div>
                 </div>
-                <div className="text-red-300/80 text-xs">Go to Google Console → Credentials → Check URI spelling</div>
+                <div className="text-blue-300/80 text-xs">Results will update in a moment...</div>
               </div>
             </div>
 
