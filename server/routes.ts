@@ -12,10 +12,21 @@ const googleClientId = process.env.GOOGLE_CLIENT_ID || process.env.GOOGLE_OAUTH_
 const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET || process.env.GOOGLE_OAUTH_CLIENT_SECRET;
 
 if (googleClientId && googleClientSecret) {
+  // Determine the correct callback URL based on environment
+  const getCallbackURL = () => {
+    if (process.env.GOOGLE_CALLBACK_URL) {
+      return process.env.GOOGLE_CALLBACK_URL;
+    }
+    
+    // Use custom domain if available, otherwise fall back to Replit domain
+    const domain = process.env.CUSTOM_DOMAIN || process.env.REPLIT_DEV_DOMAIN;
+    return `https://${domain}/api/auth/google/callback`;
+  };
+
   passport.use(new GoogleStrategy({
     clientID: googleClientId,
     clientSecret: googleClientSecret,
-    callbackURL: process.env.GOOGLE_CALLBACK_URL || `https://${process.env.REPLIT_DEV_DOMAIN}/api/auth/google/callback`
+    callbackURL: getCallbackURL()
   }, async (accessToken, refreshToken, profile, done) => {
   try {
     let user = await storage.getUserByGoogleId(profile.id);

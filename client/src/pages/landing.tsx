@@ -177,14 +177,18 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* OAuth Ready Notice */}
-            <div className="mb-4 p-4 bg-green-500/10 border border-green-500/30 rounded-xl">
+            {/* OAuth Setup Instructions */}
+            <div className="mb-4 p-4 bg-blue-500/10 border border-blue-500/30 rounded-xl">
               <div className="flex items-start space-x-3">
-                <i className="fas fa-check-circle text-green-400 mt-0.5"></i>
+                <i className="fas fa-info-circle text-blue-400 mt-0.5"></i>
                 <div className="text-sm">
-                  <div className="text-green-200 font-medium mb-1">Google OAuth Ready</div>
-                  <div className="text-green-300/80 text-xs">
-                    Secure authentication configured and ready to use
+                  <div className="text-blue-200 font-medium mb-2">Custom Domain Setup</div>
+                  <div className="text-blue-300/80 text-xs space-y-1">
+                    <div>Add these redirect URIs to Google Cloud Console:</div>
+                    <div className="bg-black/20 p-2 rounded font-mono text-xs space-y-1">
+                      <div>https://YOUR-CUSTOM-DOMAIN.com/api/auth/google/callback</div>
+                      <div>https://c9f6efd8-b0ad-4625-bd98-0c5187bfae5c-00-32hurzx6bili0.riker.replit.dev/api/auth/google/callback</div>
+                    </div>
                   </div>
                 </div>
               </div>
