@@ -177,29 +177,20 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* OAuth Fresh Setup Complete */}
-            <div className="mb-4 p-4 bg-green-500/10 border border-green-500/30 rounded-xl">
+            {/* OAuth Domain Update Required */}
+            <div className="mb-4 p-4 bg-blue-500/10 border border-blue-500/30 rounded-xl">
               <div className="text-sm space-y-2">
-                <div className="text-green-200 font-medium flex items-center">
-                  <i className="fas fa-check-circle mr-2"></i>
-                  Fresh OAuth Setup Complete
+                <div className="text-blue-200 font-medium flex items-center">
+                  <i className="fas fa-globe mr-2"></i>
+                  New Domain Detected - OAuth Update
                 </div>
-                <div className="text-green-300/80 text-xs">New Client ID and Secret configured successfully</div>
-                <div className="bg-black/20 p-3 rounded text-xs space-y-2">
-                  <div className="flex justify-between">
-                    <span className="text-gray-300">New Credentials:</span>
-                    <span className="text-green-300">Active</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-300">Redirect URIs:</span>
-                    <span className="text-green-300">Fresh Config</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-300">Server Status:</span>
-                    <span className="text-green-300">Running</span>
-                  </div>
+                <div className="text-blue-300/80 text-xs">Updated to voyagerldp.replit.app - add new redirect URI</div>
+                <div className="bg-black/20 p-3 rounded font-mono text-xs space-y-1">
+                  <div className="text-yellow-200 font-bold">ADD THIS NEW URI TO GOOGLE CONSOLE:</div>
+                  <div className="text-cyan-300">https://voyagerldp.replit.app/api/auth/google/callback</div>
+                  <div className="text-gray-400 text-xs mt-2">Keep existing URIs and add this one</div>
                 </div>
-                <div className="text-green-300/80 text-xs font-medium">Ready for Google Login Testing!</div>
+                <div className="text-blue-300/80 text-xs">Current domain working, new domain ready after URI addition</div>
               </div>
             </div>
 
