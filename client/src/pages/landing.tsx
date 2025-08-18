@@ -177,29 +177,21 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* OAuth Client Restored - Production Active */}
-            <div className="mb-4 p-4 bg-green-500/10 border border-green-500/30 rounded-xl">
+            {/* Multi-Domain OAuth Configured */}
+            <div className="mb-4 p-4 bg-blue-500/10 border border-blue-500/30 rounded-xl">
               <div className="text-sm space-y-2">
-                <div className="text-green-200 font-medium flex items-center">
-                  <i className="fas fa-refresh mr-2"></i>
-                  OAuth Client Restored - Production Active
+                <div className="text-blue-200 font-medium flex items-center">
+                  <i className="fas fa-globe mr-2"></i>
+                  Multi-Domain OAuth Configured
                 </div>
-                <div className="text-green-300/80 text-xs">New OAuth client configured on voyagerldp.replit.app</div>
-                <div className="bg-black/20 p-3 rounded text-xs space-y-2">
-                  <div className="flex justify-between">
-                    <span className="text-gray-300">New OAuth Client:</span>
-                    <span className="text-green-300">Active</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-300">Error 401 Resolved:</span>
-                    <span className="text-green-300">Fixed</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-300">Production Status:</span>
-                    <span className="text-green-300">Ready</span>
-                  </div>
+                <div className="text-blue-300/80 text-xs">New development URL added to OAuth configuration</div>
+                <div className="bg-black/20 p-3 rounded text-xs space-y-1">
+                  <div className="text-gray-300">Active Domains:</div>
+                  <div className="text-cyan-300">• voyagerldp.replit.app (production)</div>
+                  <div className="text-cyan-300">• 09b4e0f5...riker.replit.dev (development)</div>
+                  <div className="text-green-300 mt-2">Both domains ready for Google login</div>
                 </div>
-                <div className="text-green-300/80 text-xs font-medium">LogiSecure Gateway operational with new OAuth client</div>
+                <div className="text-blue-300/80 text-xs">Testing OAuth across all configured domains...</div>
               </div>
             </div>
 
