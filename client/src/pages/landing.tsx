@@ -177,29 +177,20 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* OAuth Ready */}
-            <div className="mb-4 p-4 bg-green-500/10 border border-green-500/30 rounded-xl">
+            {/* OAuth Fix Required */}
+            <div className="mb-4 p-4 bg-red-500/10 border border-red-500/30 rounded-xl">
               <div className="text-sm space-y-2">
-                <div className="text-green-200 font-medium flex items-center">
-                  <i className="fas fa-check-circle mr-2"></i>
-                  OAuth Configuration Complete
+                <div className="text-red-200 font-medium flex items-center">
+                  <i className="fas fa-exclamation-triangle mr-2"></i>
+                  Redirect URI Fix Required
                 </div>
-                <div className="text-green-300/80 text-xs">New Client Secret added successfully</div>
-                <div className="bg-black/20 p-3 rounded text-xs space-y-2">
-                  <div className="flex justify-between">
-                    <span className="text-gray-300">Client Secret:</span>
-                    <span className="text-green-300">Updated</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-300">Redirect URIs:</span>
-                    <span className="text-green-300">Configured</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-300">Server Status:</span>
-                    <span className="text-green-300">Running</span>
-                  </div>
+                <div className="text-red-300/80 text-xs">Error 400: redirect_uri_mismatch detected</div>
+                <div className="bg-black/20 p-3 rounded font-mono text-xs space-y-1">
+                  <div className="text-yellow-200 font-bold">ADD THESE EXACT URIs TO GOOGLE CONSOLE:</div>
+                  <div className="text-cyan-300">https://c9f6efd8-b0ad-4625-bd98-0c5187bfae5c-00-32hurzx6bili0.riker.replit.dev/api/auth/google/callback</div>
+                  <div className="text-cyan-300">https://ldplogistic.com/api/auth/google/callback</div>
                 </div>
-                <div className="text-green-300/80 text-xs font-medium">🚀 Ready for Google Login!</div>
+                <div className="text-red-300/80 text-xs">Go to Google Cloud Console → Credentials → Add these URIs exactly</div>
               </div>
             </div>
 
