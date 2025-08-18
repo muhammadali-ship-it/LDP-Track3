@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, getQueryFn } from "@/lib/queryClient";
 import type { User } from "@shared/schema";
 
 export function useAuth() {
@@ -9,6 +9,7 @@ export function useAuth() {
     queryKey: ['/api/user/me'],
     retry: false,
     staleTime: 5 * 60 * 1000, // 5 minutes
+    queryFn: getQueryFn({ on401: "returnNull" }),
   });
 
   const logoutMutation = useMutation({

@@ -9,34 +9,51 @@ export default function LandingPage() {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const { toast } = useToast();
 
+  console.log('LandingPage rendering');
+
   useEffect(() => {
-    // Initialize GSAP animations
-    if (typeof window !== 'undefined' && (window as any).gsap) {
-      const gsap = (window as any).gsap;
-      
-      // Animate elements on page load
-      gsap.from('.animate-fadeIn', {
-        duration: 0.6,
-        opacity: 0,
-        ease: 'power2.out'
-      });
-      
-      gsap.from('.animate-slideUp', {
-        duration: 0.5,
-        y: 30,
-        opacity: 0,
-        ease: 'power2.out'
-      });
-      
-      // Floating animation for hero icon
-      gsap.to('.animate-float', {
-        duration: 6,
-        y: -20,
-        ease: 'power2.inOut',
-        repeat: -1,
-        yoyo: true
-      });
-    }
+    // Initialize GSAP animations with delay for DOM ready
+    const initAnimations = () => {
+      if (typeof window !== 'undefined' && (window as any).gsap) {
+        const gsap = (window as any).gsap;
+        
+        // Check for elements before animating
+        const fadeElements = document.querySelectorAll('.animate-fadeIn');
+        const slideElements = document.querySelectorAll('.animate-slideUp');
+        const floatElements = document.querySelectorAll('.animate-float');
+        
+        if (fadeElements.length > 0) {
+          gsap.from(fadeElements, {
+            duration: 0.6,
+            opacity: 0,
+            ease: 'power2.out'
+          });
+        }
+        
+        if (slideElements.length > 0) {
+          gsap.from(slideElements, {
+            duration: 0.5,
+            y: 30,
+            opacity: 0,
+            ease: 'power2.out'
+          });
+        }
+        
+        if (floatElements.length > 0) {
+          gsap.to(floatElements, {
+            duration: 6,
+            y: -20,
+            ease: 'power2.inOut',
+            repeat: -1,
+            yoyo: true
+          });
+        }
+      }
+    };
+
+    // Run after component mount
+    const timer = setTimeout(initAnimations, 100);
+    return () => clearTimeout(timer);
   }, []);
 
   const handleGoogleLogin = async () => {
@@ -91,7 +108,7 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="relative z-10">
+    <div className="relative z-10 min-h-screen">
       <Navbar />
 
       {/* Hero Section */}

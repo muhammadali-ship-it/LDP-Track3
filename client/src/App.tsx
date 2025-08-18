@@ -15,15 +15,8 @@ import ParticleBackground from "@/components/effects/particle-background";
 function Router() {
   const { user, isLoading } = useAuth();
 
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="neumorphic rounded-xl p-8">
-          <i className="fas fa-spinner animate-spin text-neon-cyan text-2xl"></i>
-        </div>
-      </div>
-    );
-  }
+  // Remove loading state to see if it's causing the issue
+  console.log('Router - user:', user, 'isLoading:', isLoading);
 
   return (
     <Switch>
