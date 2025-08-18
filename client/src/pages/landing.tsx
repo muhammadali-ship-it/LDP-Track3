@@ -177,29 +177,29 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* OAuth Working - Production Ready */}
+            {/* OAuth Refreshed - Production Operational */}
             <div className="mb-4 p-4 bg-green-500/10 border border-green-500/30 rounded-xl">
               <div className="text-sm space-y-2">
                 <div className="text-green-200 font-medium flex items-center">
-                  <i className="fas fa-check-circle mr-2"></i>
-                  OAuth Working - Production Ready!
+                  <i className="fas fa-check-double mr-2"></i>
+                  OAuth Refreshed - Production Operational
                 </div>
-                <div className="text-green-300/80 text-xs">Google login active on voyagerldp.replit.app</div>
+                <div className="text-green-300/80 text-xs">New credentials active on voyagerldp.replit.app</div>
                 <div className="bg-black/20 p-3 rounded text-xs space-y-2">
                   <div className="flex justify-between">
-                    <span className="text-gray-300">Production Login:</span>
+                    <span className="text-gray-300">New Credentials:</span>
                     <span className="text-green-300">Active</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-gray-300">Domain Status:</span>
-                    <span className="text-green-300">Operational</span>
+                    <span className="text-gray-300">Production Domain:</span>
+                    <span className="text-green-300">Working</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-gray-300">Team Access:</span>
+                    <span className="text-gray-300">Google Login:</span>
                     <span className="text-green-300">Ready</span>
                   </div>
                 </div>
-                <div className="text-green-300/80 text-xs font-medium">LogiSecure Gateway fully operational</div>
+                <div className="text-green-300/80 text-xs font-medium">LogiSecure Gateway operational with fresh OAuth</div>
               </div>
             </div>
 
