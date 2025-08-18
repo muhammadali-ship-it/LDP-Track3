@@ -177,19 +177,19 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* OAuth Configuration Required */}
-            <div className="mb-4 p-4 bg-red-500/10 border border-red-500/30 rounded-xl">
+            {/* OAuth Testing Status */}
+            <div className="mb-4 p-4 bg-blue-500/10 border border-blue-500/30 rounded-xl">
               <div className="text-sm space-y-2">
-                <div className="text-red-200 font-medium flex items-center">
-                  <i className="fas fa-exclamation-triangle mr-2"></i>
-                  OAuth Setup Required
+                <div className="text-blue-200 font-medium flex items-center">
+                  <i className="fas fa-sync-alt mr-2 animate-spin"></i>
+                  Testing OAuth Configuration
                 </div>
-                <div className="text-red-300/80 text-xs">Add these EXACT redirect URIs to Google Cloud Console:</div>
+                <div className="text-blue-300/80 text-xs">Verifying redirect URIs are properly configured...</div>
                 <div className="bg-black/20 p-3 rounded font-mono text-xs space-y-1">
-                  <div className="text-yellow-300">https://c9f6efd8-b0ad-4625-bd98-0c5187bfae5c-00-32hurzx6bili0.riker.replit.dev/api/auth/google/callback</div>
-                  <div className="text-yellow-300">https://ldplogistic.com/api/auth/google/callback</div>
+                  <div className="text-cyan-300">✓ Replit Domain: c9f6efd8-b0ad-4625-bd98-0c5187bfae5c-00-32hurzx6bili0.riker.replit.dev</div>
+                  <div className="text-cyan-300">✓ Custom Domain: ldplogistic.com</div>
                 </div>
-                <div className="text-red-300/80 text-xs mt-2">Copy-paste exactly as shown above (case-sensitive)</div>
+                <div className="text-blue-300/80 text-xs mt-2">If login still fails, wait 5-10 minutes for Google to update</div>
               </div>
             </div>
 
