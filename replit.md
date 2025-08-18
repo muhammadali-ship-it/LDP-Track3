@@ -39,11 +39,13 @@ Preferred communication style: Simple, everyday language.
 - **Access Control**: Route-level and component-level permission checks
 
 ## Design System
-- **Theme**: Dark mode with neon accent colors (cyan, purple, coral, mint)
-- **Visual Effects**: Particle background animations using vanilla JavaScript
-- **Component Design**: Neumorphic design elements with glass morphism effects
-- **Typography**: Inter font family for UI text, JetBrains Mono for code elements
+- **Theme**: Logistics/shipping theme with transparent glass morphism effects
+- **Color Palette**: Ocean blues, shipping oranges, container reds, and maritime cyans
+- **Visual Effects**: Animated shipping containers, route lines, and logistics iconography
+- **Component Design**: Transparent glass cards with backdrop blur and gradient overlays
+- **Typography**: Inter font family for UI text, emphasis on logistics terminology
 - **Responsive Design**: Mobile-first approach with Tailwind CSS breakpoints
+- **Landing Page**: Completely redesigned with shipping/trucking theme, transparent backgrounds, and animated logistics elements
 
 # External Dependencies
 
