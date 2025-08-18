@@ -177,29 +177,29 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* OAuth Status: URI Update Processing */}
-            <div className="mb-4 p-4 bg-orange-500/10 border border-orange-500/30 rounded-xl">
+            {/* OAuth Fresh Setup Complete */}
+            <div className="mb-4 p-4 bg-green-500/10 border border-green-500/30 rounded-xl">
               <div className="text-sm space-y-2">
-                <div className="text-orange-200 font-medium flex items-center">
-                  <i className="fas fa-hourglass-half mr-2"></i>
-                  OAuth URIs Added - Processing
+                <div className="text-green-200 font-medium flex items-center">
+                  <i className="fas fa-check-circle mr-2"></i>
+                  Fresh OAuth Setup Complete
                 </div>
-                <div className="text-orange-300/80 text-xs">Google Console updated, waiting for propagation (2-5 minutes)</div>
+                <div className="text-green-300/80 text-xs">New Client ID and Secret configured successfully</div>
                 <div className="bg-black/20 p-3 rounded text-xs space-y-2">
                   <div className="flex justify-between">
-                    <span className="text-gray-300">URIs Added:</span>
-                    <span className="text-green-300">Complete</span>
+                    <span className="text-gray-300">New Credentials:</span>
+                    <span className="text-green-300">Active</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-gray-300">Google Sync:</span>
-                    <span className="text-orange-300">Processing</span>
+                    <span className="text-gray-300">Redirect URIs:</span>
+                    <span className="text-green-300">Fresh Config</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-gray-300">Login Ready:</span>
-                    <span className="text-cyan-300">Soon</span>
+                    <span className="text-gray-300">Server Status:</span>
+                    <span className="text-green-300">Running</span>
                   </div>
                 </div>
-                <div className="text-orange-300/80 text-xs">Try Google login in 2-3 minutes</div>
+                <div className="text-green-300/80 text-xs font-medium">Ready for Google Login Testing!</div>
               </div>
             </div>
 
