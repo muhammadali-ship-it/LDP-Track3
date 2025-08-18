@@ -177,16 +177,31 @@ export default function LandingPage() {
               </div>
             </div>
 
+            {/* OAuth Setup Notice */}
+            <div className="mb-4 p-4 bg-amber-500/10 border border-amber-500/30 rounded-xl">
+              <div className="flex items-start space-x-3">
+                <i className="fas fa-exclamation-triangle text-amber-400 mt-0.5"></i>
+                <div className="text-sm">
+                  <div className="text-amber-200 font-medium mb-1">Google OAuth Setup Required</div>
+                  <div className="text-amber-300/80 text-xs">
+                    Update redirect URI to: <code className="bg-black/20 px-1 py-0.5 rounded text-xs">
+                      https://c9f6efd8-b0ad-4625-bd98-0c5187bfae5c-00-32hurzx6bili0.riker.replit.dev/api/auth/google/callback
+                    </code>
+                  </div>
+                </div>
+              </div>
+            </div>
+
             {/* Login Buttons */}
             <div className="space-y-4">
               <Button
-                className="w-full bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-semibold py-4 px-6 rounded-2xl shadow-lg hover:shadow-cyan-500/25 transition-all duration-300 flex items-center justify-center space-x-3 group"
+                className="w-full bg-gradient-to-r from-cyan-500/50 to-blue-600/50 hover:from-cyan-400/60 hover:to-blue-500/60 text-white font-semibold py-4 px-6 rounded-2xl shadow-lg border border-cyan-500/30 transition-all duration-300 flex items-center justify-center space-x-3 group relative"
                 onClick={handleGoogleLogin}
                 data-testid="button-google-login"
               >
                 <i className="fab fa-google text-xl group-hover:scale-110 transition-transform"></i>
                 <span>Access via Google</span>
-                <i className="fas fa-arrow-right ml-auto group-hover:translate-x-1 transition-transform"></i>
+                <span className="ml-auto text-xs bg-amber-500/20 px-2 py-1 rounded-full border border-amber-500/30 text-amber-300">Setup Required</span>
               </Button>
               
               <Button
@@ -209,20 +224,28 @@ export default function LandingPage() {
                 </div>
               </div>
 
-              {/* Demo System Initialize */}
-              <Button
-                className="w-full bg-gradient-to-r from-orange-500 to-red-600 hover:from-orange-400 hover:to-red-500 text-white font-semibold py-3 px-6 rounded-2xl shadow-lg hover:shadow-orange-500/25 transition-all duration-300 flex items-center justify-center space-x-2"
-                onClick={handleInitializeSystem}
-                disabled={isInitializing}
-                data-testid="button-init-system"
-              >
-                {isInitializing ? (
-                  <i className="fas fa-spinner animate-spin"></i>
-                ) : (
-                  <i className="fas fa-database"></i>
-                )}
-                <span>Initialize Demo Fleet</span>
-              </Button>
+              {/* Demo System Initialize - Made More Prominent */}
+              <div className="bg-gradient-to-r from-green-500/10 to-emerald-600/10 rounded-xl p-4 border border-green-500/20">
+                <div className="text-center mb-3">
+                  <div className="text-green-300 font-medium text-sm mb-1">
+                    <i className="fas fa-play-circle mr-2"></i>Try Demo Mode
+                  </div>
+                  <div className="text-green-400/80 text-xs">Experience the full logistics platform instantly</div>
+                </div>
+                <Button
+                  className="w-full bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-400 hover:to-emerald-500 text-white font-semibold py-3 px-6 rounded-2xl shadow-lg hover:shadow-green-500/25 transition-all duration-300 flex items-center justify-center space-x-2"
+                  onClick={handleInitializeSystem}
+                  disabled={isInitializing}
+                  data-testid="button-init-system"
+                >
+                  {isInitializing ? (
+                    <i className="fas fa-spinner animate-spin"></i>
+                  ) : (
+                    <i className="fas fa-rocket"></i>
+                  )}
+                  <span>Launch Demo Fleet</span>
+                </Button>
+              </div>
               
               {/* Demo Login Options */}
               <div className="grid grid-cols-2 gap-3 mt-4">
