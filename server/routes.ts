@@ -15,7 +15,7 @@ if (googleClientId && googleClientSecret) {
   passport.use(new GoogleStrategy({
     clientID: googleClientId,
     clientSecret: googleClientSecret,
-    callbackURL: process.env.GOOGLE_CALLBACK_URL || "/api/auth/google/callback"
+    callbackURL: process.env.GOOGLE_CALLBACK_URL || `https://${process.env.REPLIT_DEV_DOMAIN}/api/auth/google/callback`
   }, async (accessToken, refreshToken, profile, done) => {
   try {
     let user = await storage.getUserByGoogleId(profile.id);

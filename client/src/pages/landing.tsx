@@ -177,16 +177,14 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* OAuth Setup Notice */}
-            <div className="mb-4 p-4 bg-amber-500/10 border border-amber-500/30 rounded-xl">
+            {/* OAuth Ready Notice */}
+            <div className="mb-4 p-4 bg-green-500/10 border border-green-500/30 rounded-xl">
               <div className="flex items-start space-x-3">
-                <i className="fas fa-exclamation-triangle text-amber-400 mt-0.5"></i>
+                <i className="fas fa-check-circle text-green-400 mt-0.5"></i>
                 <div className="text-sm">
-                  <div className="text-amber-200 font-medium mb-1">Google OAuth Setup Required</div>
-                  <div className="text-amber-300/80 text-xs">
-                    Update redirect URI to: <code className="bg-black/20 px-1 py-0.5 rounded text-xs">
-                      https://c9f6efd8-b0ad-4625-bd98-0c5187bfae5c-00-32hurzx6bili0.riker.replit.dev/api/auth/google/callback
-                    </code>
+                  <div className="text-green-200 font-medium mb-1">Google OAuth Ready</div>
+                  <div className="text-green-300/80 text-xs">
+                    Secure authentication configured and ready to use
                   </div>
                 </div>
               </div>
@@ -195,13 +193,13 @@ export default function LandingPage() {
             {/* Login Buttons */}
             <div className="space-y-4">
               <Button
-                className="w-full bg-gradient-to-r from-cyan-500/50 to-blue-600/50 hover:from-cyan-400/60 hover:to-blue-500/60 text-white font-semibold py-4 px-6 rounded-2xl shadow-lg border border-cyan-500/30 transition-all duration-300 flex items-center justify-center space-x-3 group relative"
+                className="w-full bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-semibold py-4 px-6 rounded-2xl shadow-lg hover:shadow-cyan-500/25 transition-all duration-300 flex items-center justify-center space-x-3 group"
                 onClick={handleGoogleLogin}
                 data-testid="button-google-login"
               >
                 <i className="fab fa-google text-xl group-hover:scale-110 transition-transform"></i>
                 <span>Access via Google</span>
-                <span className="ml-auto text-xs bg-amber-500/20 px-2 py-1 rounded-full border border-amber-500/30 text-amber-300">Setup Required</span>
+                <i className="fas fa-arrow-right ml-auto group-hover:translate-x-1 transition-transform"></i>
               </Button>
               
               <Button
