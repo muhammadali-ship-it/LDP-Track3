@@ -301,24 +301,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Create default portals
       const defaultPortals = [
         {
-          name: "Analytics Dashboard",
-          description: "Comprehensive business analytics and reporting platform",
-          url: "https://app1.replit.com",
-          icon: "fas fa-chart-line",
+          name: "ShipNexus",
+          description: "Advanced shipping and logistics management platform",
+          url: "https://shipnexus.example.com",
+          icon: "fas fa-ship",
           status: 'active' as const
         },
         {
-          name: "Project Manager",
-          description: "Streamlined project management and team collaboration tools",
-          url: "https://app2.replit.com", 
-          icon: "fas fa-tasks",
+          name: "Terminal 49",
+          description: "Container terminal operations and tracking system",
+          url: "https://terminal49.example.com",
+          icon: "fas fa-warehouse",
           status: 'active' as const
         },
         {
-          name: "Data Warehouse",
-          description: "Centralized data storage and processing system",
-          url: "https://app3.replit.com",
-          icon: "fas fa-database", 
+          name: "TAI TMS",
+          description: "Transportation Management System for logistics optimization",
+          url: "https://tai-tms.example.com",
+          icon: "fas fa-truck",
+          status: 'active' as const
+        },
+        {
+          name: "HubSpot",
+          description: "Customer relationship management and marketing platform",
+          url: "https://hubspot.example.com",
+          icon: "fab fa-hubspot",
+          status: 'active' as const
+        },
+        {
+          name: "LDP Insights",
+          description: "Leadership development and performance analytics dashboard",
+          url: "https://ldp-insights.example.com",
+          icon: "fas fa-chart-pie",
           status: 'active' as const
         }
       ];
@@ -378,24 +392,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (existingPortals.length === 0) {
         const defaultPortals = [
           {
-            name: "Analytics Dashboard",
-            description: "Comprehensive business analytics and reporting platform",
-            url: "https://app1.replit.com",
-            icon: "fas fa-chart-line",
+            name: "ShipNexus",
+            description: "Advanced shipping and logistics management platform",
+            url: "https://shipnexus.example.com",
+            icon: "fas fa-ship",
             status: 'active' as const
           },
           {
-            name: "Project Manager",
-            description: "Streamlined project management and team collaboration tools",
-            url: "https://app2.replit.com", 
-            icon: "fas fa-tasks",
+            name: "Terminal 49",
+            description: "Container terminal operations and tracking system",
+            url: "https://terminal49.example.com",
+            icon: "fas fa-warehouse",
             status: 'active' as const
           },
           {
-            name: "Data Warehouse",
-            description: "Centralized data storage and processing system",
-            url: "https://app3.replit.com",
-            icon: "fas fa-database", 
+            name: "TAI TMS",
+            description: "Transportation Management System for logistics optimization",
+            url: "https://tai-tms.example.com",
+            icon: "fas fa-truck",
+            status: 'active' as const
+          },
+          {
+            name: "HubSpot",
+            description: "Customer relationship management and marketing platform",
+            url: "https://hubspot.example.com",
+            icon: "fab fa-hubspot",
+            status: 'active' as const
+          },
+          {
+            name: "LDP Insights",
+            description: "Leadership development and performance analytics dashboard",
+            url: "https://ldp-insights.example.com",
+            icon: "fas fa-chart-pie",
             status: 'active' as const
           }
         ];
