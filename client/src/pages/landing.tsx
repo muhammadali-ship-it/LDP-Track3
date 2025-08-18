@@ -177,29 +177,21 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* OAuth Production Ready */}
-            <div className="mb-4 p-4 bg-green-500/10 border border-green-500/30 rounded-xl">
+            {/* OAuth Direct Test Status */}
+            <div className="mb-4 p-4 bg-orange-500/10 border border-orange-500/30 rounded-xl">
               <div className="text-sm space-y-2">
-                <div className="text-green-200 font-medium flex items-center">
-                  <i className="fas fa-check-circle mr-2"></i>
-                  Production Domain Ready
+                <div className="text-orange-200 font-medium flex items-center">
+                  <i className="fas fa-hourglass-half mr-2"></i>
+                  OAuth Still Syncing - Try Direct Test
                 </div>
-                <div className="text-green-300/80 text-xs">voyagerldp.replit.app configured with Google OAuth</div>
-                <div className="bg-black/20 p-3 rounded text-xs space-y-2">
-                  <div className="flex justify-between">
-                    <span className="text-gray-300">Production URL:</span>
-                    <span className="text-green-300">Active</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-300">Google Login:</span>
-                    <span className="text-green-300">Configured</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-300">Team Access:</span>
-                    <span className="text-green-300">Ready</span>
-                  </div>
+                <div className="text-orange-300/80 text-xs">Google's servers still processing URI changes</div>
+                <div className="bg-black/20 p-3 rounded text-xs space-y-1">
+                  <div className="text-gray-300">Options:</div>
+                  <div className="text-cyan-300">1. Try Google login directly (might work)</div>
+                  <div className="text-cyan-300">2. Use development domain immediately</div>
+                  <div className="text-yellow-300">3. Wait 5-10 more minutes for full sync</div>
                 </div>
-                <div className="text-green-300/80 text-xs font-medium">LogiSecure Gateway operational on production domain</div>
+                <div className="text-orange-300/80 text-xs">Sometimes works before automated tests detect it</div>
               </div>
             </div>
 
