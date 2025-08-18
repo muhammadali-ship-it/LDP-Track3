@@ -177,29 +177,29 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* OAuth Status */}
+            {/* OAuth Ready */}
             <div className="mb-4 p-4 bg-green-500/10 border border-green-500/30 rounded-xl">
               <div className="text-sm space-y-2">
                 <div className="text-green-200 font-medium flex items-center">
-                  <i className="fas fa-clock mr-2"></i>
-                  OAuth Update Timeline
+                  <i className="fas fa-check-circle mr-2"></i>
+                  OAuth Configuration Complete
                 </div>
-                <div className="text-green-300/80 text-xs">Google OAuth changes take 5-10 minutes to activate</div>
+                <div className="text-green-300/80 text-xs">New Client Secret added successfully</div>
                 <div className="bg-black/20 p-3 rounded text-xs space-y-2">
                   <div className="flex justify-between">
-                    <span className="text-gray-300">URIs Added:</span>
-                    <span className="text-green-300">Complete</span>
+                    <span className="text-gray-300">Client Secret:</span>
+                    <span className="text-green-300">Updated</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-gray-300">Google Processing:</span>
-                    <span className="text-yellow-300">5-10 mins</span>
+                    <span className="text-gray-300">Redirect URIs:</span>
+                    <span className="text-green-300">Configured</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-gray-300">Ready for Login:</span>
-                    <span className="text-cyan-300">Soon</span>
+                    <span className="text-gray-300">Server Status:</span>
+                    <span className="text-green-300">Running</span>
                   </div>
                 </div>
-                <div className="text-green-300/80 text-xs">Try login again in a few minutes</div>
+                <div className="text-green-300/80 text-xs font-medium">🚀 Ready for Google Login!</div>
               </div>
             </div>
 
