@@ -9,7 +9,7 @@ export default function LandingPage() {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const { toast } = useToast();
 
-  console.log('LandingPage rendering');
+
 
   useEffect(() => {
     // Initialize GSAP animations with delay for DOM ready

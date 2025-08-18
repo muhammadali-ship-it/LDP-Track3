@@ -15,8 +15,7 @@ import ParticleBackground from "@/components/effects/particle-background";
 function Router() {
   const { user, isLoading } = useAuth();
 
-  // Remove loading state to see if it's causing the issue
-  console.log('Router - user:', user, 'isLoading:', isLoading);
+
 
   return (
     <Switch>
