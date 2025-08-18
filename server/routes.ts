@@ -44,7 +44,7 @@ if (googleClientId && googleClientSecret) {
       return done(null, newUser);
     }
     
-    return done(null, user || undefined);
+    return done(null, user ?? undefined);
   } catch (error) {
     return done(error, null);
   }
