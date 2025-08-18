@@ -177,14 +177,15 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* OAuth Domain Configuration */}
-            <div className="mb-4 p-4 bg-blue-500/10 border border-blue-500/30 rounded-xl">
-              <div className="text-sm space-y-2">
-                <div className="text-blue-200 font-medium">Google OAuth Redirect URIs</div>
-                <div className="text-blue-300/80 text-xs">Add both URIs to Google Cloud Console:</div>
-                <div className="bg-black/20 p-3 rounded font-mono text-xs space-y-1">
-                  <div className="text-green-300">✓ https://ldplogistic.com/api/auth/google/callback</div>
-                  <div className="text-green-300">✓ https://c9f6efd8-b0ad-4625-bd98-0c5187bfae5c-00-32hurzx6bili0.riker.replit.dev/api/auth/google/callback</div>
+            {/* OAuth Ready Status */}
+            <div className="mb-4 p-4 bg-green-500/10 border border-green-500/30 rounded-xl">
+              <div className="flex items-center space-x-3">
+                <i className="fas fa-check-circle text-green-400"></i>
+                <div className="text-sm">
+                  <div className="text-green-200 font-medium">Multi-Domain Authentication Ready</div>
+                  <div className="text-green-300/80 text-xs">
+                    Google OAuth configured for both ldplogistic.com and Replit domains
+                  </div>
                 </div>
               </div>
             </div>
