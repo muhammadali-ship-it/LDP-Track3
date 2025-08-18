@@ -7,6 +7,11 @@ SecureGateway is a modern, enterprise-grade web application that serves as a sec
 - Production: voyagerldp.replit.app (updated from ldplogistic.com)
 - Legacy: ldplogistic.com
 
+**Recent Updates (Aug 18, 2025):**
+- OAuth credentials refreshed with latest Google Client ID and Secret
+- Multi-domain authentication verified and operational
+- Production domain voyagerldp.replit.app fully functional
+
 # User Preferences
 
 Preferred communication style: Simple, everyday language.
