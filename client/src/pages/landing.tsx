@@ -177,20 +177,29 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* OAuth Fix Required */}
-            <div className="mb-4 p-4 bg-red-500/10 border border-red-500/30 rounded-xl">
+            {/* OAuth Status: URI Update Processing */}
+            <div className="mb-4 p-4 bg-orange-500/10 border border-orange-500/30 rounded-xl">
               <div className="text-sm space-y-2">
-                <div className="text-red-200 font-medium flex items-center">
-                  <i className="fas fa-exclamation-triangle mr-2"></i>
-                  Redirect URI Fix Required
+                <div className="text-orange-200 font-medium flex items-center">
+                  <i className="fas fa-hourglass-half mr-2"></i>
+                  OAuth URIs Added - Processing
                 </div>
-                <div className="text-red-300/80 text-xs">Error 400: redirect_uri_mismatch detected</div>
-                <div className="bg-black/20 p-3 rounded font-mono text-xs space-y-1">
-                  <div className="text-yellow-200 font-bold">ADD THESE EXACT URIs TO GOOGLE CONSOLE:</div>
-                  <div className="text-cyan-300">https://c9f6efd8-b0ad-4625-bd98-0c5187bfae5c-00-32hurzx6bili0.riker.replit.dev/api/auth/google/callback</div>
-                  <div className="text-cyan-300">https://ldplogistic.com/api/auth/google/callback</div>
+                <div className="text-orange-300/80 text-xs">Google Console updated, waiting for propagation (2-5 minutes)</div>
+                <div className="bg-black/20 p-3 rounded text-xs space-y-2">
+                  <div className="flex justify-between">
+                    <span className="text-gray-300">URIs Added:</span>
+                    <span className="text-green-300">Complete</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-300">Google Sync:</span>
+                    <span className="text-orange-300">Processing</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-300">Login Ready:</span>
+                    <span className="text-cyan-300">Soon</span>
+                  </div>
                 </div>
-                <div className="text-red-300/80 text-xs">Go to Google Cloud Console → Credentials → Add these URIs exactly</div>
+                <div className="text-orange-300/80 text-xs">Try Google login in 2-3 minutes</div>
               </div>
             </div>
 
