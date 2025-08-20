@@ -177,29 +177,21 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* OAuth Credentials Refreshed - Production Ready */}
-            <div className="mb-4 p-4 bg-green-500/10 border border-green-500/30 rounded-xl">
+            {/* URL Configuration Updated */}
+            <div className="mb-4 p-4 bg-blue-500/10 border border-blue-500/30 rounded-xl">
               <div className="text-sm space-y-2">
-                <div className="text-green-200 font-medium flex items-center">
-                  <i className="fas fa-shield-check mr-2"></i>
-                  OAuth Credentials Refreshed - Production Ready
+                <div className="text-blue-200 font-medium flex items-center">
+                  <i className="fas fa-sync mr-2"></i>
+                  URL Configuration Updated
                 </div>
-                <div className="text-green-300/80 text-xs">Fresh Google Client ID and Secret active</div>
-                <div className="bg-black/20 p-3 rounded text-xs space-y-2">
-                  <div className="flex justify-between">
-                    <span className="text-gray-300">New Credentials:</span>
-                    <span className="text-green-300">Active</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-300">OAuth Test:</span>
-                    <span className="text-green-300">Passing</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-300">Production Login:</span>
-                    <span className="text-green-300">Ready</span>
-                  </div>
+                <div className="text-blue-300/80 text-xs">Development domain refreshed for OAuth</div>
+                <div className="bg-black/20 p-3 rounded text-xs space-y-1">
+                  <div className="text-gray-300">Current OAuth URIs:</div>
+                  <div className="text-cyan-300">• voyagerldp.replit.app (production)</div>
+                  <div className="text-cyan-300">• c9f6efd8...riker.replit.dev (development)</div>
+                  <div className="text-green-300 mt-2">Both domains configured for Google login</div>
                 </div>
-                <div className="text-green-300/80 text-xs font-medium">LogiSecure Gateway operational with fresh OAuth</div>
+                <div className="text-blue-300/80 text-xs">Add these URIs to Google Console for seamless authentication</div>
               </div>
             </div>
 
