@@ -177,21 +177,22 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* OAuth Ready - New URL Added */}
-            <div className="mb-4 p-4 bg-emerald-500/10 border border-emerald-500/30 rounded-xl">
+            {/* OAuth Fix Required - Add New URL */}
+            <div className="mb-4 p-4 bg-amber-500/10 border border-amber-500/30 rounded-xl">
               <div className="text-sm space-y-2">
-                <div className="text-emerald-200 font-medium flex items-center">
-                  <i className="fas fa-check-circle mr-2"></i>
-                  OAuth Ready - New URL Added
+                <div className="text-amber-200 font-medium flex items-center">
+                  <i className="fas fa-exclamation-triangle mr-2"></i>
+                  OAuth Fix Required - Add New URL
                 </div>
-                <div className="text-emerald-300/80 text-xs">Fresh redirect URI configured in Google Console</div>
-                <div className="bg-black/20 p-3 rounded text-xs space-y-1">
-                  <div className="text-gray-300">Active OAuth URIs:</div>
-                  <div className="text-cyan-300">✓ voyagerldp.replit.app/api/auth/google/callback</div>
-                  <div className="text-cyan-300">✓ c9f6efd8...riker.replit.dev/api/auth/google/callback</div>
-                  <div className="text-green-300 mt-2">✓ New URL added to Google Console</div>
+                <div className="text-amber-300/80 text-xs">Google Console needs this exact redirect URI</div>
+                <div className="bg-black/20 p-3 rounded text-xs space-y-2">
+                  <div className="text-red-300 font-bold">ADD THIS TO GOOGLE CONSOLE:</div>
+                  <div className="text-cyan-300 break-all font-mono">
+                    https://a42c862f-8c24-4d03-b730-9bf7f9d9d0b8-00-ofdk6jpy1h2r.riker.replit.dev/api/auth/google/callback
+                  </div>
+                  <div className="text-yellow-300 mt-2">⚠️ Copy this EXACT URL to your Google OAuth client</div>
                 </div>
-                <div className="text-emerald-300/80 text-xs font-medium">LogiSecure Gateway authentication fully operational</div>
+                <div className="text-amber-300/80 text-xs">Go to Google Cloud Console → Credentials → OAuth Client → Add Authorized redirect URI</div>
               </div>
             </div>
 

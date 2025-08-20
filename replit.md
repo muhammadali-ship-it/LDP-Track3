@@ -3,7 +3,7 @@
 SecureGateway is a modern, enterprise-grade web application that serves as a secure portal management system with role-based access control. The application provides a centralized gateway for accessing multiple web applications through a single, authenticated interface. It features Google OAuth authentication, admin controls for user and portal management, and a futuristic UI with particle effects and neumorphic design elements.
 
 **Current Domains:**
-- Development: c9f6efd8-b0ad-4625-bd98-0c5187bfae5c-00-32hurzx6bili0.riker.replit.dev (latest)
+- Development: a42c862f-8c24-4d03-b730-9bf7f9d9d0b8-00-ofdk6jpy1h2r.riker.replit.dev (latest - needs Google Console update)
 - Production: voyagerldp.replit.app (updated from ldplogistic.com)
 - Legacy: ldplogistic.com
 
