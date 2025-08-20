@@ -9,11 +9,12 @@ SecureGateway is a modern, enterprise-grade web application that serves as a sec
 
 **Recent Updates (Aug 20, 2025):**
 - OAuth credentials refreshed with latest Google Client ID and Secret
-- Redirect URIs updated for current development domain
-- Multi-domain authentication setup verified
+- New redirect URL added to Google Console for current development domain
+- Multi-domain authentication setup verified and operational
 - Production domain voyagerldp.replit.app operational
 - Development domain c9f6efd8-b0ad-4625-bd98-0c5187bfae5c-00-32hurzx6bili0.riker.replit.dev active
-- LogiSecure Gateway ready for enterprise deployment
+- Google Console configured with both production and development callback URLs
+- LogiSecure Gateway ready for enterprise deployment with full OAuth functionality
 
 # User Preferences
 
