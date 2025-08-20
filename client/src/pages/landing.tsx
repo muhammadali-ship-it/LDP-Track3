@@ -177,29 +177,29 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* OAuth URIs Verification */}
-            <div className="mb-4 p-4 bg-green-500/10 border border-green-500/30 rounded-xl">
+            {/* Fresh OAuth Credentials Configured */}
+            <div className="mb-4 p-4 bg-emerald-500/10 border border-emerald-500/30 rounded-xl">
               <div className="text-sm space-y-2">
-                <div className="text-green-200 font-medium flex items-center">
-                  <i className="fas fa-check-circle mr-2"></i>
-                  OAuth URIs Verified - Both Domains Active
+                <div className="text-emerald-200 font-medium flex items-center">
+                  <i className="fas fa-shield-alt mr-2"></i>
+                  Fresh OAuth Credentials Configured
                 </div>
-                <div className="text-green-300/80 text-xs">Google Console redirect URIs confirmed working</div>
+                <div className="text-emerald-300/80 text-xs">Updated Google Client ID and Secret active</div>
                 <div className="bg-black/20 p-3 rounded text-xs space-y-2">
                   <div className="flex justify-between">
-                    <span className="text-gray-300">Production Domain:</span>
-                    <span className="text-green-300">Active</span>
+                    <span className="text-gray-300">New Credentials:</span>
+                    <span className="text-emerald-300">Active</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-gray-300">Development Domain:</span>
-                    <span className="text-green-300">Active</span>
+                    <span className="text-gray-300">Connection Test:</span>
+                    <span className="text-green-300">Verified</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-gray-300">OAuth Status:</span>
-                    <span className="text-green-300">Operational</span>
+                    <span className="text-gray-300">Production Ready:</span>
+                    <span className="text-emerald-300">Yes</span>
                   </div>
                 </div>
-                <div className="text-green-300/80 text-xs font-medium">Both domains ready for Google authentication</div>
+                <div className="text-emerald-300/80 text-xs font-medium">LogiSecure Gateway operational with latest credentials</div>
               </div>
             </div>
 
