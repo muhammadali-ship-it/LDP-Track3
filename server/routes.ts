@@ -12,15 +12,11 @@ const googleClientId = process.env.GOOGLE_CLIENT_ID || process.env.GOOGLE_OAUTH_
 const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET || process.env.GOOGLE_OAUTH_CLIENT_SECRET;
 
 if (googleClientId && googleClientSecret) {
-  // Determine the correct callback URL based on environment
+  // Use static production URL for OAuth callback to avoid redirect_uri_mismatch errors
   const getCallbackURL = () => {
-    if (process.env.GOOGLE_CALLBACK_URL) {
-      return process.env.GOOGLE_CALLBACK_URL;
-    }
-    
-    // Use custom domain if available, otherwise fall back to Replit domain
-    const domain = process.env.CUSTOM_DOMAIN || process.env.REPLIT_DEV_DOMAIN;
-    return `https://${domain}/api/auth/google/callback`;
+    // Always use the production URL for OAuth to maintain consistency
+    // This eliminates redirect_uri_mismatch errors caused by changing development domains
+    return 'https://voyagerldp.replit.app/api/auth/google/callback';
   };
 
   passport.use(new GoogleStrategy({
@@ -107,11 +103,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     app.get('/api/auth/google/callback', 
       passport.authenticate('google', { failureRedirect: '/' }),
       (req, res) => {
-        // Successful authentication - redirect to the correct domain
-        const primaryDomain = process.env.CUSTOM_DOMAIN || process.env.REPLIT_DEV_DOMAIN || req.get('host');
-        const protocol = process.env.NODE_ENV === 'production' ? 'https' : req.protocol;
-        const redirectUrl = `${protocol}://${primaryDomain}/dashboard`;
-        res.redirect(redirectUrl);
+        // Successful authentication - always redirect to production domain
+        // This ensures consistent behavior across all environments
+        res.redirect('https://voyagerldp.replit.app/dashboard');
       }
     );
   } else {

@@ -3,19 +3,18 @@
 SecureGateway is a modern, enterprise-grade web application that serves as a secure portal management system with role-based access control. The application provides a centralized gateway for accessing multiple web applications through a single, authenticated interface. It features Google OAuth authentication, admin controls for user and portal management, and a futuristic UI with particle effects and neumorphic design elements.
 
 **Current Domains:**
-- Development: 77ba1030-cf2c-4aed-87b2-21db36c0f390-00-3a377usq7x5xc.riker.replit.dev (latest after deployment)
-- Production: voyagerldp.replit.app (updated from ldplogistic.com)
+- Production: voyagerldp.replit.app (primary domain for all OAuth operations)
+- Development: Dynamic Replit domains (authentication redirects to production)
 - Legacy: ldplogistic.com
 
 **Recent Updates (Aug 20, 2025):**
-- OAuth credentials refreshed with latest Google Client ID and Secret  
-- New redirect URL added to Google Console for current development domain
-- Multi-domain authentication setup verified and operational
-- Production domain voyagerldp.replit.app operational
-- Development domain c9f6efd8-b0ad-4625-bd98-0c5187bfae5c-00-32hurzx6bili0.riker.replit.dev active
-- Google Console configured with both production and development callback URLs
-- OAuth authentication flow fully tested and working with user registration/login/logout
-- LogiSecure Gateway ready for enterprise deployment with complete OAuth functionality
+- OAuth configuration permanently fixed using static production URL
+- Eliminated redirect_uri_mismatch errors by using voyagerldp.replit.app exclusively
+- Google Console simplified to single redirect URI: https://voyagerldp.replit.app/api/auth/google/callback
+- Removed all temporary .riker.replit.dev URLs from OAuth configuration
+- Authentication works from any domain but always redirects through production
+- OAuth flow tested and verified with permanent solution
+- LogiSecure Gateway ready for enterprise deployment with stable OAuth configuration
 
 # User Preferences
 
