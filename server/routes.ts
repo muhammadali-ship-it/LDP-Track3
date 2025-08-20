@@ -90,6 +90,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     cookie: {
       secure: process.env.NODE_ENV === 'production',
       maxAge: 24 * 60 * 60 * 1000, // 24 hours
+      sameSite: 'lax', // Allow cookies across OAuth redirects
+      domain: process.env.NODE_ENV === 'production' ? '.replit.app' : undefined // Share cookies across subdomains
     }
   }));
 
@@ -105,8 +107,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     app.get('/api/auth/google/callback', 
       passport.authenticate('google', { failureRedirect: '/' }),
       (req, res) => {
-        // Successful authentication
-        res.redirect('/dashboard');
+        // Successful authentication - redirect to the correct domain
+        const primaryDomain = process.env.CUSTOM_DOMAIN || process.env.REPLIT_DEV_DOMAIN || req.get('host');
+        const protocol = process.env.NODE_ENV === 'production' ? 'https' : req.protocol;
+        const redirectUrl = `${protocol}://${primaryDomain}/dashboard`;
+        res.redirect(redirectUrl);
       }
     );
   } else {
