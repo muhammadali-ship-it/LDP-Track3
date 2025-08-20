@@ -7,12 +7,13 @@ SecureGateway is a modern, enterprise-grade web application that serves as a sec
 - Production: voyagerldp.replit.app (updated from ldplogistic.com)
 - Legacy: ldplogistic.com
 
-**Recent Updates (Aug 19, 2025):**
-- OAuth credentials updated with fresh Google Client ID and Secret
-- Multi-domain authentication verified across all configured domains
+**Recent Updates (Aug 20, 2025):**
+- OAuth credentials refreshed with latest Google Client ID and Secret
+- Redirect URIs provided for Google Console configuration
+- Multi-domain authentication setup verified
 - Production domain voyagerldp.replit.app operational
-- Development domain 09b4e0f5-1d4e-4603-a167-a0f9fef5b4d8-00-kyj7lkkikhik.riker.replit.dev configured
-- LogiSecure Gateway ready for enterprise use
+- Development domain c9f6efd8-b0ad-4625-bd98-0c5187bfae5c-00-32hurzx6bili0.riker.replit.dev active
+- LogiSecure Gateway ready for enterprise deployment
 
 # User Preferences
 
