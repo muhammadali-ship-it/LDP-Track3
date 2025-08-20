@@ -177,28 +177,31 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* OAuth Configuration - Multiple Domains */}
-            <div className="mb-4 p-4 bg-blue-500/10 border border-blue-500/30 rounded-xl">
+            {/* OAuth Configuration - NEW URL Required */}
+            <div className="mb-4 p-4 bg-red-500/10 border border-red-500/30 rounded-xl">
               <div className="text-sm space-y-2">
-                <div className="text-blue-200 font-medium flex items-center">
-                  <i className="fas fa-info-circle mr-2"></i>
-                  OAuth Configuration - Add ALL URLs
+                <div className="text-red-200 font-medium flex items-center">
+                  <i className="fas fa-exclamation-circle mr-2"></i>
+                  OAuth Configuration - NEW URL Required
                 </div>
-                <div className="text-blue-300/80 text-xs">Add these redirect URIs to Google Console</div>
+                <div className="text-red-300/80 text-xs font-bold">Add this NEW redirect URI to Google Console NOW</div>
                 <div className="bg-black/20 p-3 rounded text-xs space-y-2">
-                  <div className="text-green-300 font-bold">REQUIRED REDIRECT URIs:</div>
-                  <div className="text-cyan-300 font-mono text-xs">
-                    1. https://voyagerldp.replit.app/api/auth/google/callback
+                  <div className="text-yellow-300 font-bold">ADD THIS NEW URL:</div>
+                  <div className="text-cyan-300 font-mono text-xs break-all">
+                    https://77ba1030-cf2c-4aed-87b2-21db36c0f390-00-3a377usq7x5xc.riker.replit.dev/api/auth/google/callback
                   </div>
-                  <div className="text-cyan-300 font-mono text-xs">
-                    2. https://c9f6efd8-b0ad-4625-bd98-0c5187bfae5c-00-32hurzx6bili0.riker.replit.dev/api/auth/google/callback
+                  <div className="text-gray-300 mt-3">Also keep these existing URLs:</div>
+                  <div className="text-gray-400 font-mono text-xs">
+                    • voyagerldp.replit.app/api/auth/google/callback
                   </div>
-                  <div className="text-cyan-300 font-mono text-xs">
-                    3. https://a42c862f-8c24-4d03-b730-9bf7f9d9d0b8-00-ofdk6jpy1h2r.riker.replit.dev/api/auth/google/callback
+                  <div className="text-gray-400 font-mono text-xs">
+                    • c9f6efd8...32hurzx6bili0.riker.replit.dev/api/auth/google/callback
                   </div>
-                  <div className="text-yellow-300 mt-2">✓ Add ALL three URLs to handle domain changes</div>
+                  <div className="text-gray-400 font-mono text-xs">
+                    • a42c862f...ofdk6jpy1h2r.riker.replit.dev/api/auth/google/callback
+                  </div>
                 </div>
-                <div className="text-blue-300/80 text-xs">Replit domains may vary - adding all ensures consistent authentication</div>
+                <div className="text-red-300/80 text-xs">Go to Google Cloud Console → OAuth Client → Add the NEW URL above</div>
               </div>
             </div>
 
