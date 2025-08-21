@@ -28,10 +28,10 @@ export default function Navbar({ title = "SecureGateway", showBackButton, onBack
               </Button>
             )}
             <div className="flex items-center space-x-4">
-              <div className="bg-gradient-to-br from-cyan-400 to-blue-600 rounded-xl p-3 shadow-lg">
-                <i className="fas fa-shipping-fast text-white text-xl"></i>
+              <div className="bg-gradient-to-br from-blue-600 to-indigo-600 rounded-xl p-3 shadow-lg">
+                <i className="fas fa-compass text-white text-xl"></i>
               </div>
-              <h1 className="text-xl font-bold text-gray-900">{title === "SecureGateway" ? "LogiSecure Gateway" : title}</h1>
+              <h1 className="text-xl font-bold text-gray-900">{title === "SecureGateway" ? "Voyager" : title}</h1>
               {user?.role === 'admin' && (
                 <span className="text-xs px-3 py-1 bg-gradient-to-r from-emerald-50 to-teal-50 text-emerald-700 rounded-full border border-emerald-200">
                   Fleet Admin

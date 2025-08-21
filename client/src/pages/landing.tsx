@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Button } from "@/components/ui/button";
-import Navbar from "@/components/layout/navbar";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
@@ -108,100 +107,85 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="relative min-h-screen bg-gradient-to-br from-blue-50 via-white to-gray-50 overflow-hidden">
-      {/* Animated Background Elements */}
-      <div className="absolute inset-0 opacity-10">
-        {/* Shipping containers floating */}
-        <div className="absolute top-20 left-10 w-16 h-8 bg-orange-400 rounded animate-bounce" style={{ animationDelay: '0s', animationDuration: '4s' }}></div>
-        <div className="absolute top-32 right-20 w-20 h-10 bg-blue-500 rounded animate-bounce" style={{ animationDelay: '1s', animationDuration: '5s' }}></div>
-        <div className="absolute bottom-40 left-1/4 w-18 h-9 bg-red-500 rounded animate-bounce" style={{ animationDelay: '2s', animationDuration: '6s' }}></div>
+    <div className="relative min-h-screen flex">
+      {/* Left Side - Animated Graphics */}
+      <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-600 relative overflow-hidden items-center justify-center">
+        {/* Animated logistics elements */}
+        <div className="absolute inset-0">
+          {/* Ships */}
+          <div className="absolute top-20 left-10 text-white/30 animate-float" style={{ animationDelay: '0s', animationDuration: '6s' }}>
+            <i className="fas fa-ship text-6xl"></i>
+          </div>
+          <div className="absolute bottom-32 right-20 text-white/20 animate-float" style={{ animationDelay: '2s', animationDuration: '8s' }}>
+            <i className="fas fa-ship text-4xl"></i>
+          </div>
+          
+          {/* Airplanes */}
+          <div className="absolute top-40 right-32 text-white/25 animate-float" style={{ animationDelay: '1s', animationDuration: '7s' }}>
+            <i className="fas fa-plane text-5xl"></i>
+          </div>
+          <div className="absolute bottom-48 left-24 text-white/30 animate-float" style={{ animationDelay: '3s', animationDuration: '9s' }}>
+            <i className="fas fa-plane text-4xl transform rotate-45"></i>
+          </div>
+          
+          {/* Trucks */}
+          <div className="absolute top-64 left-32 text-white/20 animate-float" style={{ animationDelay: '1.5s', animationDuration: '6.5s' }}>
+            <i className="fas fa-truck text-5xl"></i>
+          </div>
+          <div className="absolute bottom-20 right-40 text-white/25 animate-float" style={{ animationDelay: '2.5s', animationDuration: '7.5s' }}>
+            <i className="fas fa-truck text-4xl"></i>
+          </div>
+          
+          {/* Containers */}
+          <div className="absolute top-32 left-1/2 text-white/15 animate-float" style={{ animationDelay: '0.5s', animationDuration: '8s' }}>
+            <i className="fas fa-boxes text-6xl"></i>
+          </div>
+          
+          {/* Route lines */}
+          <svg className="absolute inset-0 w-full h-full">
+            <defs>
+              <linearGradient id="routeGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#ffffff" stopOpacity="0.1" />
+                <stop offset="100%" stopColor="#ffffff" stopOpacity="0.05" />
+              </linearGradient>
+            </defs>
+            <path d="M100,200 Q300,100 500,300 T900,200" stroke="url(#routeGradient)" strokeWidth="2" fill="none" strokeDasharray="5,5">
+              <animate attributeName="stroke-dashoffset" values="0;10" dur="3s" repeatCount="indefinite"/>
+            </path>
+            <path d="M50,400 Q250,300 450,500 T850,400" stroke="url(#routeGradient)" strokeWidth="1.5" fill="none" strokeDasharray="4,4">
+              <animate attributeName="stroke-dashoffset" values="0;8" dur="4s" repeatCount="indefinite"/>
+            </path>
+            <path d="M150,100 Q350,200 550,150 T950,300" stroke="url(#routeGradient)" strokeWidth="1" fill="none" strokeDasharray="3,3">
+              <animate attributeName="stroke-dashoffset" values="0;6" dur="5s" repeatCount="indefinite"/>
+            </path>
+          </svg>
+        </div>
         
-        {/* Route lines */}
-        <svg className="absolute inset-0 w-full h-full">
-          <defs>
-            <linearGradient id="routeGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#0ea5e9" stopOpacity="0.3" />
-              <stop offset="100%" stopColor="#06b6d4" stopOpacity="0.1" />
-            </linearGradient>
-          </defs>
-          <path d="M100,200 Q300,100 500,300 T900,200" stroke="url(#routeGradient)" strokeWidth="2" fill="none" strokeDasharray="5,5">
-            <animate attributeName="stroke-dashoffset" values="0;10" dur="2s" repeatCount="indefinite"/>
-          </path>
-          <path d="M200,400 Q400,300 600,500 T1000,400" stroke="url(#routeGradient)" strokeWidth="1" fill="none" strokeDasharray="3,3">
-            <animate attributeName="stroke-dashoffset" values="0;6" dur="3s" repeatCount="indefinite"/>
-          </path>
-        </svg>
+        {/* Center text on left side */}
+        <div className="relative z-10 text-center px-12">
+          <h1 className="text-5xl font-bold text-white mb-4">Welcome to Voyager</h1>
+          <p className="text-xl text-white/80">Your Enterprise Gateway for Logistics Excellence</p>
+        </div>
       </div>
 
-      <Navbar />
-
-      {/* Main Login Section */}
-      <section className="min-h-screen flex items-center justify-center px-4 sm:px-6 lg:px-8 py-20">
-        <div className="w-full max-w-md mx-auto">
+      {/* Right Side - Login Section */}
+      <div className="w-full lg:w-1/2 flex items-center justify-center px-4 sm:px-6 lg:px-8 bg-gradient-to-br from-gray-50 via-white to-blue-50 min-h-screen">
+        <div className="w-full max-w-md">
           {/* Logo and Header */}
           <div className="text-center mb-8">
-            <div className="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-600 shadow-2xl mb-6 animate-pulse">
-              <i className="fas fa-shipping-fast text-3xl text-white" data-testid="icon-hero"></i>
+            <div className="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 shadow-2xl mb-6">
+              <i className="fas fa-compass text-3xl text-white" data-testid="icon-hero"></i>
             </div>
-            <h1 className="text-4xl font-bold bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 bg-clip-text text-transparent mb-2">
-              LogiSecure Gateway
+            <h1 className="text-5xl font-bold bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 bg-clip-text text-transparent mb-3">
+              Voyager
             </h1>
             <p className="text-gray-600 text-lg">
-              Your unified logistics command center
+              Enterprise Resource Planning Gateway
             </p>
           </div>
 
           {/* Login Card */}
           <div className="bg-white backdrop-blur-xl border border-gray-200 rounded-3xl p-8 shadow-2xl">
-            {/* Quick Stats Bar */}
-            <div className="flex justify-between mb-6 p-4 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl border border-blue-200">
-              <div className="text-center">
-                <i className="fas fa-ship text-blue-600 text-lg mb-1"></i>
-                <div className="text-xs text-gray-600">Ships</div>
-                <div className="text-sm font-semibold text-gray-900">247</div>
-              </div>
-              <div className="text-center">
-                <i className="fas fa-truck text-indigo-600 text-lg mb-1"></i>
-                <div className="text-xs text-gray-600">Trucks</div>
-                <div className="text-sm font-semibold text-gray-900">1,823</div>
-              </div>
-              <div className="text-center">
-                <i className="fas fa-boxes text-purple-600 text-lg mb-1"></i>
-                <div className="text-xs text-gray-600">Cargo</div>
-                <div className="text-sm font-semibold text-gray-900">45.2K</div>
-              </div>
-              <div className="text-center">
-                <i className="fas fa-globe text-green-600 text-lg mb-1"></i>
-                <div className="text-xs text-gray-600">Ports</div>
-                <div className="text-sm font-semibold text-gray-900">156</div>
-              </div>
-            </div>
-
-            {/* ERP Gateway Status */}
-            <div className="mb-4 p-4 bg-emerald-50 border border-emerald-200 rounded-xl">
-              <div className="text-sm space-y-2">
-                <div className="text-emerald-700 font-medium flex items-center">
-                  <i className="fas fa-shield-check mr-2"></i>
-                  Enterprise Portal Gateway Active
-                </div>
-                <div className="text-emerald-600 text-xs">Secure access to all integrated ERP applications</div>
-                <div className="bg-gray-50 p-3 rounded text-xs space-y-2">
-                  <div className="flex justify-between">
-                    <span className="text-gray-600">Authentication:</span>
-                    <span className="text-green-700 font-medium">Google OAuth 2.0</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-600">Admin Access:</span>
-                    <span className="text-green-700 font-medium">kundan@ldplogistic.com</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-600">Domain Users:</span>
-                    <span className="text-green-700 font-medium">@ldplogistic.com</span>
-                  </div>
-                </div>
-                <div className="text-emerald-600 text-xs font-medium">Sign in to access your enterprise applications</div>
-              </div>
-            </div>
 
             {/* Login Buttons */}
             <div className="space-y-4">
@@ -216,7 +200,7 @@ export default function LandingPage() {
               </Button>
               
               <Button
-                className="w-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-semibold py-4 px-6 rounded-2xl shadow-lg hover:shadow-purple-500/25 transition-all duration-300 flex items-center justify-center space-x-3 opacity-50 cursor-not-allowed"
+                className="w-full bg-gradient-to-r from-gray-300 to-gray-400 text-white font-semibold py-4 px-6 rounded-2xl shadow-lg transition-all duration-300 flex items-center justify-center space-x-3 opacity-60 cursor-not-allowed"
                 disabled
                 data-testid="button-microsoft-login"
               >
@@ -250,7 +234,7 @@ export default function LandingPage() {
             </div>
           </div>
         </div>
-      </section>
+      </div>
     </div>
   );
 }
