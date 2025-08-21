@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
+import { useLocation, Link } from "wouter";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from "@/hooks/use-auth";
 import {
   Dialog,
   DialogContent,
@@ -34,6 +36,9 @@ import { queryClient, apiRequest } from '@/lib/queryClient';
 import { Portal } from '@/../../shared/schema';
 
 export default function AdminPortals() {
+  const [location, setLocation] = useLocation();
+  const { logout } = useAuth();
+  const { user } = useAuth();
   const { toast } = useToast();
   const [isAddPortalOpen, setIsAddPortalOpen] = useState(false);
   const [editingPortal, setEditingPortal] = useState<Portal | null>(null);
@@ -44,6 +49,10 @@ export default function AdminPortals() {
     icon: 'fas fa-globe',
     status: 'active' as 'active' | 'inactive',
   });
+
+  const handleNavigation = (path: string) => {
+    setLocation(path);
+  };
 
   // Fetch portals
   const { data: portals = [], isLoading } = useQuery<Portal[]>({
@@ -136,16 +145,64 @@ export default function AdminPortals() {
   ];
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white p-8">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="flex justify-between items-center mb-8">
-          <div>
-            <h1 className="text-4xl font-bold bg-gradient-to-r from-purple-400 via-blue-400 to-indigo-400 bg-clip-text text-transparent">
-              Portal Management
-            </h1>
-            <p className="text-gray-400 mt-2">Manage enterprise application portals</p>
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white">
+      {/* Sidebar Navigation */}
+      <div className="fixed left-0 top-0 h-full w-20 bg-slate-900/80 backdrop-blur-xl border-r border-slate-700/50 z-50">
+        <div className="flex flex-col items-center py-6 space-y-8">
+          {/* Logo */}
+          <div className="bg-gradient-to-br from-green-400 to-emerald-600 rounded-2xl p-3 shadow-lg shadow-green-500/20">
+            <i className="fas fa-compass text-white text-xl"></i>
           </div>
+          
+          {/* Navigation Icons */}
+          <div className="flex flex-col space-y-4">
+            <button
+              className={`p-3 rounded-xl transition-all ${location === '/admin' ? 'bg-slate-700/50 text-green-400' : 'text-slate-400 hover:text-white hover:bg-slate-800/50'}`}
+              onClick={() => handleNavigation('/admin')}
+              data-testid="nav-dashboard"
+            >
+              <i className="fas fa-home text-xl"></i>
+            </button>
+            <button
+              className={`p-3 rounded-xl transition-all ${location === '/admin/users' ? 'bg-slate-700/50 text-green-400' : 'text-slate-400 hover:text-white hover:bg-slate-800/50'}`}
+              onClick={() => handleNavigation('/admin/users')}
+              data-testid="nav-users"
+            >
+              <i className="fas fa-users text-xl"></i>
+            </button>
+            <button
+              className={`p-3 rounded-xl transition-all ${location === '/admin/portals' ? 'bg-slate-700/50 text-green-400' : 'text-slate-400 hover:text-white hover:bg-slate-800/50'}`}
+              onClick={() => handleNavigation('/admin/portals')}
+              data-testid="nav-portals"
+            >
+              <i className="fas fa-globe text-xl"></i>
+            </button>
+          </div>
+          
+          {/* Bottom Icons */}
+          <div className="mt-auto flex flex-col space-y-4 pb-6">
+            <button
+              className="p-3 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/50 transition-all"
+              onClick={() => logout()}
+              data-testid="nav-logout"
+            >
+              <i className="fas fa-sign-out-alt text-xl"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <div className="ml-20 p-8">
+        <div className="max-w-7xl mx-auto">
+          {/* Header */}
+          <div className="flex justify-between items-center mb-8">
+            <div>
+              <h1 className="text-4xl font-bold bg-gradient-to-r from-purple-400 via-blue-400 to-indigo-400 bg-clip-text text-transparent">
+                Portal Management
+              </h1>
+              <p className="text-gray-400 mt-2">Manage enterprise application portals</p>
+            </div>
           
           <Dialog open={isAddPortalOpen} onOpenChange={setIsAddPortalOpen}>
             <DialogTrigger asChild>
@@ -201,7 +258,7 @@ export default function AdminPortals() {
                     </SelectTrigger>
                     <SelectContent className="bg-gray-900 border-gray-700">
                       {iconOptions.map(option => (
-                        <SelectItem key={option.value} value={option.value}>
+                        <SelectItem key={option.value} value={option.value} className="text-white focus:bg-gray-800">
                           <div className="flex items-center space-x-2">
                             <i className={option.icon}></i>
                             <span>{option.label}</span>
@@ -218,8 +275,8 @@ export default function AdminPortals() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="bg-gray-900 border-gray-700">
-                      <SelectItem value="active">Active</SelectItem>
-                      <SelectItem value="inactive">Inactive</SelectItem>
+                      <SelectItem value="active" className="text-white focus:bg-gray-800">Active</SelectItem>
+                      <SelectItem value="inactive" className="text-white focus:bg-gray-800">Inactive</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -370,8 +427,8 @@ export default function AdminPortals() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="bg-gray-900 border-gray-700">
-                      <SelectItem value="active">Active</SelectItem>
-                      <SelectItem value="inactive">Inactive</SelectItem>
+                      <SelectItem value="active" className="text-white focus:bg-gray-800">Active</SelectItem>
+                      <SelectItem value="inactive" className="text-white focus:bg-gray-800">Inactive</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -403,6 +460,7 @@ export default function AdminPortals() {
             </DialogContent>
           </Dialog>
         )}
+        </div>
       </div>
     </div>
   );

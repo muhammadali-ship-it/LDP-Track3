@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
+import { useLocation, Link } from "wouter";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from "@/hooks/use-auth";
 import {
   Dialog,
   DialogContent,
@@ -37,6 +39,9 @@ interface UserWithAccess extends User {
 }
 
 export default function AdminUsers() {
+  const [location, setLocation] = useLocation();
+  const { logout } = useAuth();
+  const { user } = useAuth();
   const { toast } = useToast();
   const [isAddUserOpen, setIsAddUserOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<UserWithAccess | null>(null);
@@ -46,6 +51,10 @@ export default function AdminUsers() {
     role: 'user' as 'admin' | 'user' | 'manager',
     status: 'pending' as 'active' | 'pending' | 'disabled',
   });
+
+  const handleNavigation = (path: string) => {
+    setLocation(path);
+  };
 
   // Fetch users
   const { data: users = [], isLoading } = useQuery<UserWithAccess[]>({
@@ -148,16 +157,64 @@ export default function AdminUsers() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white p-8">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="flex justify-between items-center mb-8">
-          <div>
-            <h1 className="text-4xl font-bold bg-gradient-to-r from-purple-400 via-blue-400 to-indigo-400 bg-clip-text text-transparent">
-              User Management
-            </h1>
-            <p className="text-gray-400 mt-2">Manage system users and their access permissions</p>
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white">
+      {/* Sidebar Navigation */}
+      <div className="fixed left-0 top-0 h-full w-20 bg-slate-900/80 backdrop-blur-xl border-r border-slate-700/50 z-50">
+        <div className="flex flex-col items-center py-6 space-y-8">
+          {/* Logo */}
+          <div className="bg-gradient-to-br from-green-400 to-emerald-600 rounded-2xl p-3 shadow-lg shadow-green-500/20">
+            <i className="fas fa-compass text-white text-xl"></i>
           </div>
+          
+          {/* Navigation Icons */}
+          <div className="flex flex-col space-y-4">
+            <button
+              className={`p-3 rounded-xl transition-all ${location === '/admin' ? 'bg-slate-700/50 text-green-400' : 'text-slate-400 hover:text-white hover:bg-slate-800/50'}`}
+              onClick={() => handleNavigation('/admin')}
+              data-testid="nav-dashboard"
+            >
+              <i className="fas fa-home text-xl"></i>
+            </button>
+            <button
+              className={`p-3 rounded-xl transition-all ${location === '/admin/users' ? 'bg-slate-700/50 text-green-400' : 'text-slate-400 hover:text-white hover:bg-slate-800/50'}`}
+              onClick={() => handleNavigation('/admin/users')}
+              data-testid="nav-users"
+            >
+              <i className="fas fa-users text-xl"></i>
+            </button>
+            <button
+              className={`p-3 rounded-xl transition-all ${location === '/admin/portals' ? 'bg-slate-700/50 text-green-400' : 'text-slate-400 hover:text-white hover:bg-slate-800/50'}`}
+              onClick={() => handleNavigation('/admin/portals')}
+              data-testid="nav-portals"
+            >
+              <i className="fas fa-globe text-xl"></i>
+            </button>
+          </div>
+          
+          {/* Bottom Icons */}
+          <div className="mt-auto flex flex-col space-y-4 pb-6">
+            <button
+              className="p-3 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/50 transition-all"
+              onClick={() => logout()}
+              data-testid="nav-logout"
+            >
+              <i className="fas fa-sign-out-alt text-xl"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <div className="ml-20 p-8">
+        <div className="max-w-7xl mx-auto">
+          {/* Header */}
+          <div className="flex justify-between items-center mb-8">
+            <div>
+              <h1 className="text-4xl font-bold bg-gradient-to-r from-purple-400 via-blue-400 to-indigo-400 bg-clip-text text-transparent">
+                User Management
+              </h1>
+              <p className="text-gray-400 mt-2">Manage system users and their access permissions</p>
+            </div>
           
           <Dialog open={isAddUserOpen} onOpenChange={setIsAddUserOpen}>
             <DialogTrigger asChild>
@@ -202,9 +259,9 @@ export default function AdminUsers() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="bg-gray-900 border-gray-700">
-                      <SelectItem value="user">User</SelectItem>
-                      <SelectItem value="manager">Manager</SelectItem>
-                      <SelectItem value="admin">Admin</SelectItem>
+                      <SelectItem value="user" className="text-white focus:bg-gray-800">User</SelectItem>
+                      <SelectItem value="manager" className="text-white focus:bg-gray-800">Manager</SelectItem>
+                      <SelectItem value="admin" className="text-white focus:bg-gray-800">Admin</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -215,9 +272,9 @@ export default function AdminUsers() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="bg-gray-900 border-gray-700">
-                      <SelectItem value="pending">Pending</SelectItem>
-                      <SelectItem value="active">Active</SelectItem>
-                      <SelectItem value="disabled">Disabled</SelectItem>
+                      <SelectItem value="pending" className="text-white focus:bg-gray-800">Pending</SelectItem>
+                      <SelectItem value="active" className="text-white focus:bg-gray-800">Active</SelectItem>
+                      <SelectItem value="disabled" className="text-white focus:bg-gray-800">Disabled</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -342,9 +399,9 @@ export default function AdminUsers() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="bg-gray-900 border-gray-700">
-                      <SelectItem value="user">User</SelectItem>
-                      <SelectItem value="manager">Manager</SelectItem>
-                      <SelectItem value="admin">Admin</SelectItem>
+                      <SelectItem value="user" className="text-white focus:bg-gray-800">User</SelectItem>
+                      <SelectItem value="manager" className="text-white focus:bg-gray-800">Manager</SelectItem>
+                      <SelectItem value="admin" className="text-white focus:bg-gray-800">Admin</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -358,9 +415,9 @@ export default function AdminUsers() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="bg-gray-900 border-gray-700">
-                      <SelectItem value="pending">Pending</SelectItem>
-                      <SelectItem value="active">Active</SelectItem>
-                      <SelectItem value="disabled">Disabled</SelectItem>
+                      <SelectItem value="pending" className="text-white focus:bg-gray-800">Pending</SelectItem>
+                      <SelectItem value="active" className="text-white focus:bg-gray-800">Active</SelectItem>
+                      <SelectItem value="disabled" className="text-white focus:bg-gray-800">Disabled</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -390,6 +447,7 @@ export default function AdminUsers() {
             </DialogContent>
           </Dialog>
         )}
+        </div>
       </div>
     </div>
   );
