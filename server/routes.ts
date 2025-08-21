@@ -282,6 +282,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get('/api/user/portals', requireAuth, async (req: any, res) => {
     try {
+      // Demo user handling
+      if (req.user.id === 'demo-user-001') {
+        // Demo user gets access to first 2 portals for testing
+        const allPortals = await storage.getAllPortals();
+        const demoPortals = allPortals.slice(0, 2); // Give demo user access to first 2 portals
+        res.json(demoPortals);
+        return;
+      }
+      
       // Admin users get access to all portals
       if (req.user.role === 'admin') {
         const allPortals = await storage.getAllPortals();
@@ -410,7 +419,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/admin/users', requireAdmin, async (req, res) => {
     try {
       const users = await storage.getAllUsers();
-      res.json(users);
+      
+      // Add demo users if in development mode
+      if (process.env.NODE_ENV !== 'production') {
+        const demoUsers = [
+          {
+            id: 'demo-admin-001',
+            googleId: null,
+            email: 'admin@demo.voyager',
+            name: 'Demo Admin',
+            avatar: 'https://ui-avatars.com/api/?name=Demo+Admin&background=10b981&color=ffffff',
+            role: 'admin' as const,
+            status: 'active' as const,
+            createdAt: new Date(),
+            updatedAt: new Date()
+          },
+          {
+            id: 'demo-user-001',
+            googleId: null,
+            email: 'user@demo.voyager',
+            name: 'Demo User',
+            avatar: 'https://ui-avatars.com/api/?name=Demo+User&background=3b82f6&color=ffffff',
+            role: 'user' as const,
+            status: 'active' as const,
+            createdAt: new Date(),
+            updatedAt: new Date()
+          }
+        ];
+        res.json([...users, ...demoUsers]);
+      } else {
+        res.json(users);
+      }
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch users" });
     }
@@ -419,6 +458,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get user portal permissions
   app.get('/api/admin/users/:id/portals', requireAdmin, async (req, res) => {
     try {
+      // Handle demo users
+      if (req.params.id === 'demo-user-001') {
+        // Demo user has access to first 2 portals
+        const allPortals = await storage.getAllPortals();
+        const demoPortalIds = allPortals.slice(0, 2).map(p => p.id);
+        res.json(demoPortalIds);
+        return;
+      }
+      if (req.params.id === 'demo-admin-001') {
+        // Demo admin has access to all portals
+        const allPortals = await storage.getAllPortals();
+        res.json(allPortals.map(p => p.id));
+        return;
+      }
+      
       const portalIds = await storage.getUserPortalIds(req.params.id);
       res.json(portalIds);
     } catch (error) {
@@ -433,6 +487,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!Array.isArray(portalIds)) {
         return res.status(400).json({ message: "portalIds must be an array" });
       }
+      
+      // Handle demo users - just return success without actually updating
+      if (req.params.id === 'demo-user-001' || req.params.id === 'demo-admin-001') {
+        res.json({ 
+          success: true, 
+          message: "Demo user permissions simulated (not persisted)" 
+        });
+        return;
+      }
+      
       await storage.updateUserPortals(req.params.id, portalIds);
       res.json({ success: true, message: "Portal permissions updated" });
     } catch (error) {
