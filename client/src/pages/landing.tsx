@@ -7,6 +7,47 @@ export default function LandingPage() {
   const { toast } = useToast();
 
   useEffect(() => {
+    // Check for error parameters in URL
+    const urlParams = new URLSearchParams(window.location.search);
+    const error = urlParams.get('error');
+    
+    if (error === 'not_registered') {
+      toast({
+        variant: "destructive",
+        title: "Access Denied",
+        description: "No account found for your email. Please contact your administrator to request access.",
+        duration: 8000,
+      });
+      // Clean up URL
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (error === 'session_error') {
+      toast({
+        variant: "destructive",
+        title: "Session Error",
+        description: "There was a problem with your login session. Please try again.",
+        duration: 5000,
+      });
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (error === 'disabled') {
+      toast({
+        variant: "destructive",
+        title: "Account Disabled",
+        description: "Your account has been disabled. Please contact your administrator.",
+        duration: 8000,
+      });
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (error === 'pending') {
+      toast({
+        variant: "destructive",
+        title: "Account Pending",
+        description: "Your account is pending approval. Please contact your administrator to activate your account.",
+        duration: 8000,
+      });
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  }, [toast]);
+
+  useEffect(() => {
     // Initialize GSAP animations with delay for DOM ready
     const initAnimations = () => {
       if (typeof window !== 'undefined' && (window as any).gsap) {
@@ -120,6 +161,12 @@ export default function LandingPage() {
         <div className="relative z-10 text-center px-12">
           <h1 className="text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-purple-400 via-blue-400 to-indigo-400 mb-4">Welcome to Voyager</h1>
           <p className="text-xl text-gray-400">Your Enterprise Gateway for Logistics Excellence</p>
+          <div className="mt-8 p-4 rounded-lg bg-white/5 backdrop-blur-sm border border-white/10">
+            <p className="text-sm text-purple-300">
+              <i className="fas fa-info-circle mr-2"></i>
+              Access restricted to authorized @ldplogistic.com accounts
+            </p>
+          </div>
         </div>
       </div>
 

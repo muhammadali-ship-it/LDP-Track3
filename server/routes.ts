@@ -38,10 +38,12 @@ if (googleClientId && googleClientSecret) {
     if (user) {
       // User exists - check their status
       if (user.status === 'disabled') {
-        return done(null, false, { message: 'Your account has been disabled. Please contact administrator.' });
+        console.log(`Login blocked for disabled user: ${email}`);
+        return done(null, false, { message: 'disabled' });
       }
       if (user.status === 'pending') {
-        return done(null, false, { message: 'Your account is pending approval. Please contact administrator to activate your account.' });
+        console.log(`Login blocked for pending user: ${email}`);
+        return done(null, false, { message: 'pending' });
       }
       
       // Update Google ID if needed
@@ -80,8 +82,9 @@ if (googleClientId && googleClientSecret) {
       }
       
       // For all other users, they must be added by admin first
+      console.log(`Login blocked for unregistered user: ${email}`);
       return done(null, false, { 
-        message: 'No account found. Please contact your administrator to create an account for you.' 
+        message: 'not_registered' 
       });
     }
   } catch (error) {
@@ -147,31 +150,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
       passport.authenticate('google', { scope: ['profile', 'email'] })
     );
 
-    app.get('/api/auth/google/callback', 
-      passport.authenticate('google', { 
-        failureRedirect: '/',
-        session: true 
-      }),
-      (req: any, res) => {
-        // Successful authentication - save session and redirect
-        req.session.save((err: any) => {
+    app.get('/api/auth/google/callback', (req, res, next) => {
+      passport.authenticate('google', (err: any, user: any, info: any) => {
+        if (err) {
+          console.error('Authentication error:', err);
+          return res.redirect('/?error=auth_error');
+        }
+        
+        if (!user) {
+          // Handle different failure reasons
+          const errorMessage = info?.message || 'not_registered';
+          console.log(`Authentication failed with message: ${errorMessage}`);
+          return res.redirect(`/?error=${errorMessage}`);
+        }
+        
+        // Log in the user
+        req.logIn(user, (err) => {
           if (err) {
-            console.error('Session save error:', err);
-            return res.redirect('/');
+            console.error('Login error:', err);
+            return res.redirect('/?error=session_error');
           }
           
-          // Log successful authentication
-          console.log(`User authenticated: ${req.user?.email} with role: ${req.user?.role}`);
-          
-          // Redirect based on user role
-          const redirectPath = req.user?.role === 'admin' ? '/admin' : '/dashboard';
-          
-          // Always redirect to production domain to maintain session
-          // The session cookie will work across subdomains
-          res.redirect(`https://voyagerldp.replit.app${redirectPath}`);
+          // Save session and redirect
+          req.session.save((err: any) => {
+            if (err) {
+              console.error('Session save error:', err);
+              return res.redirect('/?error=session_error');
+            }
+            
+            // Log successful authentication
+            console.log(`User authenticated: ${user.email} with role: ${user.role}`);
+            
+            // Redirect based on user role
+            const redirectPath = user.role === 'admin' ? '/admin' : '/dashboard';
+            
+            // Always redirect to production domain to maintain session
+            res.redirect(`https://voyagerldp.replit.app${redirectPath}`);
+          });
         });
-      }
-    );
+      })(req, res, next);
+    });
   } else {
     // Fallback routes when Google OAuth is not configured
     app.get('/api/auth/google', (req, res) => {
