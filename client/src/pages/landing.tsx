@@ -6,6 +6,7 @@ import { useToast } from "@/hooks/use-toast";
 export default function LandingPage() {
   const [isInitializing, setIsInitializing] = useState(false);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [demoMode, setDemoMode] = useState(false);
   const { toast } = useToast();
 
 
@@ -83,23 +84,36 @@ export default function LandingPage() {
     setIsInitializing(false);
   };
 
-  const handleDemoLogin = async (email: string) => {
+  const handleDemoLogin = async () => {
     setIsLoggingIn(true);
     try {
-      const response = await apiRequest('POST', '/api/auth/demo-login', { email });
-      const data = await response.json();
-      
-      toast({
-        title: "Success",
-        description: "Demo login successful!",
+      const response = await fetch('/api/auth/demo', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        credentials: 'include',
       });
       
-      // Redirect to dashboard
-      window.location.href = '/dashboard';
+      const data = await response.json();
+      
+      if (data.success) {
+        toast({
+          title: "Demo Mode Activated",
+          description: "Logged in as demo admin user",
+        });
+        
+        // Redirect to admin dashboard
+        setTimeout(() => {
+          window.location.href = '/admin';
+        }, 500);
+      } else {
+        throw new Error(data.message || 'Demo login failed');
+      }
     } catch (error) {
       toast({
-        title: "Error",
-        description: "Demo login failed. Please initialize the system first.",
+        title: "Demo Login Failed",
+        description: "Unable to start demo mode. Please try again.",
         variant: "destructive",
       });
     }
@@ -193,11 +207,24 @@ export default function LandingPage() {
                 className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold py-4 px-6 rounded-2xl shadow-lg hover:shadow-blue-500/25 transition-all duration-300 flex items-center justify-center space-x-3 group"
                 onClick={handleGoogleLogin}
                 data-testid="button-google-login"
+                disabled={isLoggingIn}
               >
                 <i className="fab fa-google text-xl group-hover:scale-110 transition-transform"></i>
                 <span>Access via Google</span>
                 <i className="fas fa-arrow-right ml-auto group-hover:translate-x-1 transition-transform"></i>
               </Button>
+              
+              {/* Demo Mode Button (Development Only) */}
+              <Button
+                  className="w-full bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-400 hover:to-emerald-500 text-white font-semibold py-4 px-6 rounded-2xl shadow-lg hover:shadow-green-500/25 transition-all duration-300 flex items-center justify-center space-x-3 group"
+                  onClick={handleDemoLogin}
+                  data-testid="button-demo-login"
+                  disabled={isLoggingIn}
+                >
+                  <i className="fas fa-user-shield text-xl group-hover:scale-110 transition-transform"></i>
+                  <span>{isLoggingIn ? 'Activating Demo Mode...' : 'Demo Admin Access'}</span>
+                  <i className="fas fa-magic ml-auto group-hover:rotate-12 transition-transform"></i>
+                </Button>
               
               <Button
                 className="w-full bg-gradient-to-r from-gray-300 to-gray-400 text-white font-semibold py-4 px-6 rounded-2xl shadow-lg transition-all duration-300 flex items-center justify-center space-x-3 opacity-60 cursor-not-allowed"
@@ -209,6 +236,16 @@ export default function LandingPage() {
                 <span className="ml-auto text-xs bg-white/20 px-2 py-1 rounded-full">Soon</span>
               </Button>
 
+              {/* Demo Mode Indicator */}
+              <div className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-xl">
+                <div className="flex items-center space-x-2 text-amber-700 text-sm">
+                  <i className="fas fa-info-circle"></i>
+                  <span className="font-medium">Development Mode</span>
+                </div>
+                <p className="text-xs text-amber-600 mt-1">
+                  Demo admin access available for testing before deployment
+                </p>
+              </div>
 
             </div>
           </div>

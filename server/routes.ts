@@ -87,6 +87,19 @@ passport.deserializeUser(async (id: string, done) => {
 
 // Middleware for authentication
 const requireAuth = (req: any, res: any, next: any) => {
+  // Check for demo user in development
+  if (process.env.NODE_ENV !== 'production' && (req.session as any)?.userId === 'demo-admin-001') {
+    req.user = {
+      id: 'demo-admin-001',
+      email: 'admin@demo.voyager',
+      name: 'Demo Admin',
+      avatar: 'https://ui-avatars.com/api/?name=Demo+Admin&background=10b981&color=ffffff',
+      role: 'admin',
+      createdAt: new Date()
+    };
+    return next();
+  }
+  
   if (!req.isAuthenticated()) {
     return res.status(401).json({ message: "Authentication required" });
   }
@@ -162,6 +175,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   }
 
+  // Demo authentication endpoint (development only)
+  app.post('/api/auth/demo', async (req, res) => {
+    // Only allow demo mode in development
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(403).json({ message: 'Demo mode disabled in production' });
+    }
+
+    // Create a demo admin user
+    const demoUser = {
+      id: 'demo-admin-001',
+      email: 'admin@demo.voyager',
+      name: 'Demo Admin',
+      avatar: 'https://ui-avatars.com/api/?name=Demo+Admin&background=10b981&color=ffffff',
+      role: 'admin' as const,
+      createdAt: new Date()
+    };
+
+    // Store user in session
+    (req.session as any).userId = demoUser.id;
+    req.user = demoUser as any;
+    
+    req.session.save((err) => {
+      if (err) {
+        console.error('Session save error:', err);
+        return res.status(500).json({ message: 'Failed to create demo session' });
+      }
+      
+      res.json({ 
+        success: true, 
+        user: demoUser,
+        message: 'Demo mode activated' 
+      });
+    });
+  });
+
   app.post('/api/auth/logout', (req, res) => {
     req.logout(() => {
       res.json({ message: "Logged out successfully" });
@@ -170,6 +218,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // User routes
   app.get('/api/user/me', requireAuth, (req: any, res) => {
+    // Check for demo user in development
+    if ((req.session as any)?.userId === 'demo-admin-001' && process.env.NODE_ENV !== 'production') {
+      const demoUser = {
+        id: 'demo-admin-001',
+        email: 'admin@demo.voyager',
+        name: 'Demo Admin',
+        avatar: 'https://ui-avatars.com/api/?name=Demo+Admin&background=10b981&color=ffffff',
+        role: 'admin' as const,
+        createdAt: new Date()
+      };
+      return res.json(demoUser);
+    }
     res.json(req.user);
   });
 
