@@ -284,14 +284,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       // Demo user handling
       if (req.user.id === 'demo-user-001') {
-        // Demo user gets pre-configured access (not stored in database)
+        // Demo user gets pre-configured sample portals (not from database selections)
         const allPortals = await storage.getAllPortals();
+        // Filter to show LDP Insights and ShipNexus as demo examples
         const demoPortals = allPortals.filter(p => 
-          p.name === 'ERP System' || p.name === 'Terminal 49'
+          p.name === 'LDP Insights' || p.name === 'ShipNexus'
         ).map(p => ({
           ...p,
-          // Fix Terminal 49 URL to use a valid demo link
-          url: p.name === 'Terminal 49' ? 'https://app.terminal49.com/demo' : p.url
+          // Ensure URLs are valid
+          url: p.url || 'https://example.com'
         }));
         res.json(demoPortals);
         return;
@@ -466,14 +467,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       // Handle demo users
       if (req.params.id === 'demo-user-001') {
-        // Demo user has pre-configured access (not editable)
+        // Demo user has pre-configured sample access (not editable)
         const allPortals = await storage.getAllPortals();
         const demoAccess = allPortals.filter(p => 
-          p.name === 'ERP System' || p.name === 'Terminal 49'
+          p.name === 'LDP Insights' || p.name === 'ShipNexus'
         ).map(p => ({
           portalId: p.id,
           portal: p,
-          customUrl: p.name === 'Terminal 49' ? 'https://app.terminal49.com/demo' : null
+          customUrl: null
         }));
         res.json(demoAccess);
         return;
