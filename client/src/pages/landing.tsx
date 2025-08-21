@@ -108,7 +108,7 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="relative min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-800 overflow-hidden">
+    <div className="relative min-h-screen bg-gradient-to-br from-blue-50 via-white to-gray-50 overflow-hidden">
       {/* Animated Background Elements */}
       <div className="absolute inset-0 opacity-10">
         {/* Shipping containers floating */}
@@ -143,70 +143,70 @@ export default function LandingPage() {
             <div className="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-600 shadow-2xl mb-6 animate-pulse">
               <i className="fas fa-shipping-fast text-3xl text-white" data-testid="icon-hero"></i>
             </div>
-            <h1 className="text-4xl font-bold bg-gradient-to-r from-cyan-400 via-blue-500 to-purple-600 bg-clip-text text-transparent mb-2">
+            <h1 className="text-4xl font-bold bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 bg-clip-text text-transparent mb-2">
               LogiSecure Gateway
             </h1>
-            <p className="text-gray-400 text-lg">
+            <p className="text-gray-600 text-lg">
               Your unified logistics command center
             </p>
           </div>
 
           {/* Login Card */}
-          <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-3xl p-8 shadow-2xl">
+          <div className="bg-white backdrop-blur-xl border border-gray-200 rounded-3xl p-8 shadow-2xl">
             {/* Quick Stats Bar */}
-            <div className="flex justify-between mb-6 p-4 bg-gradient-to-r from-cyan-500/10 to-blue-600/10 rounded-xl border border-cyan-500/20">
+            <div className="flex justify-between mb-6 p-4 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl border border-blue-200">
               <div className="text-center">
-                <i className="fas fa-ship text-cyan-400 text-lg mb-1"></i>
-                <div className="text-xs text-gray-300">Ships</div>
-                <div className="text-sm font-semibold text-white">247</div>
+                <i className="fas fa-ship text-blue-600 text-lg mb-1"></i>
+                <div className="text-xs text-gray-600">Ships</div>
+                <div className="text-sm font-semibold text-gray-900">247</div>
               </div>
               <div className="text-center">
-                <i className="fas fa-truck text-blue-400 text-lg mb-1"></i>
-                <div className="text-xs text-gray-300">Trucks</div>
-                <div className="text-sm font-semibold text-white">1,823</div>
+                <i className="fas fa-truck text-indigo-600 text-lg mb-1"></i>
+                <div className="text-xs text-gray-600">Trucks</div>
+                <div className="text-sm font-semibold text-gray-900">1,823</div>
               </div>
               <div className="text-center">
-                <i className="fas fa-boxes text-purple-400 text-lg mb-1"></i>
-                <div className="text-xs text-gray-300">Cargo</div>
-                <div className="text-sm font-semibold text-white">45.2K</div>
+                <i className="fas fa-boxes text-purple-600 text-lg mb-1"></i>
+                <div className="text-xs text-gray-600">Cargo</div>
+                <div className="text-sm font-semibold text-gray-900">45.2K</div>
               </div>
               <div className="text-center">
-                <i className="fas fa-globe text-green-400 text-lg mb-1"></i>
-                <div className="text-xs text-gray-300">Ports</div>
-                <div className="text-sm font-semibold text-white">156</div>
+                <i className="fas fa-globe text-green-600 text-lg mb-1"></i>
+                <div className="text-xs text-gray-600">Ports</div>
+                <div className="text-sm font-semibold text-gray-900">156</div>
               </div>
             </div>
 
             {/* ERP Gateway Status */}
-            <div className="mb-4 p-4 bg-emerald-500/10 border border-emerald-500/30 rounded-xl">
+            <div className="mb-4 p-4 bg-emerald-50 border border-emerald-200 rounded-xl">
               <div className="text-sm space-y-2">
-                <div className="text-emerald-200 font-medium flex items-center">
+                <div className="text-emerald-700 font-medium flex items-center">
                   <i className="fas fa-shield-check mr-2"></i>
                   Enterprise Portal Gateway Active
                 </div>
-                <div className="text-emerald-300/80 text-xs">Secure access to all integrated ERP applications</div>
-                <div className="bg-black/20 p-3 rounded text-xs space-y-2">
+                <div className="text-emerald-600 text-xs">Secure access to all integrated ERP applications</div>
+                <div className="bg-gray-50 p-3 rounded text-xs space-y-2">
                   <div className="flex justify-between">
-                    <span className="text-gray-300">Authentication:</span>
-                    <span className="text-green-300">Google OAuth 2.0</span>
+                    <span className="text-gray-600">Authentication:</span>
+                    <span className="text-green-700 font-medium">Google OAuth 2.0</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-gray-300">Admin Access:</span>
-                    <span className="text-green-300">kundan@ldplogistic.com</span>
+                    <span className="text-gray-600">Admin Access:</span>
+                    <span className="text-green-700 font-medium">kundan@ldplogistic.com</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-gray-300">Domain Users:</span>
-                    <span className="text-green-300">@ldplogistic.com</span>
+                    <span className="text-gray-600">Domain Users:</span>
+                    <span className="text-green-700 font-medium">@ldplogistic.com</span>
                   </div>
                 </div>
-                <div className="text-emerald-300/80 text-xs font-medium">Sign in to access your enterprise applications</div>
+                <div className="text-emerald-600 text-xs font-medium">Sign in to access your enterprise applications</div>
               </div>
             </div>
 
             {/* Login Buttons */}
             <div className="space-y-4">
               <Button
-                className="w-full bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-semibold py-4 px-6 rounded-2xl shadow-lg hover:shadow-cyan-500/25 transition-all duration-300 flex items-center justify-center space-x-3 group"
+                className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold py-4 px-6 rounded-2xl shadow-lg hover:shadow-blue-500/25 transition-all duration-300 flex items-center justify-center space-x-3 group"
                 onClick={handleGoogleLogin}
                 data-testid="button-google-login"
               >
@@ -231,20 +231,20 @@ export default function LandingPage() {
 
           {/* Footer Info */}
           <div className="text-center mt-8">
-            <p className="text-gray-500 text-sm">
+            <p className="text-gray-600 text-sm">
               Enterprise Resource Planning Gateway
             </p>
-            <div className="flex items-center justify-center space-x-6 mt-4 text-gray-400">
+            <div className="flex items-center justify-center space-x-6 mt-4 text-gray-500">
               <div className="flex items-center space-x-1">
-                <i className="fas fa-shield-alt text-green-400"></i>
+                <i className="fas fa-shield-alt text-green-600"></i>
                 <span className="text-xs">SSL Secured</span>
               </div>
               <div className="flex items-center space-x-1">
-                <i className="fas fa-lock text-blue-400"></i>
+                <i className="fas fa-lock text-blue-600"></i>
                 <span className="text-xs">SSO Protected</span>
               </div>
               <div className="flex items-center space-x-1">
-                <i className="fas fa-building text-purple-400"></i>
+                <i className="fas fa-building text-purple-600"></i>
                 <span className="text-xs">Enterprise Ready</span>
               </div>
             </div>
