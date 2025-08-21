@@ -25,6 +25,7 @@ export const portals = pgTable("portals", {
   description: text("description"),
   url: text("url").notNull(),
   icon: text("icon").default('fas fa-globe'),
+  category: text("category").default('General'), // Category/tag for organizing portals
   status: statusEnum("status").default('active').notNull(),
   requiresCustomUrl: boolean("requires_custom_url").default(false).notNull(), // Flag for portals that need user-specific URLs
   createdAt: timestamp("created_at").defaultNow().notNull(),

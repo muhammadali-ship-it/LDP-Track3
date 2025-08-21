@@ -47,6 +47,7 @@ export default function AdminPortals() {
     url: '',
     description: '',
     icon: 'fas fa-globe',
+    category: 'General',
     status: 'active' as 'active' | 'inactive',
     requiresCustomUrl: false,
   });
@@ -68,7 +69,7 @@ export default function AdminPortals() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/admin/portals'] });
       setIsAddPortalOpen(false);
-      setNewPortal({ name: '', url: '', description: '', icon: 'fas fa-globe', status: 'active', requiresCustomUrl: false });
+      setNewPortal({ name: '', url: '', description: '', icon: 'fas fa-globe', category: 'General', status: 'active', requiresCustomUrl: false });
       toast({
         title: "Portal created",
         description: "The new portal has been added successfully.",
@@ -270,6 +271,22 @@ export default function AdminPortals() {
                   </Select>
                 </div>
                 <div className="space-y-2">
+                  <Label htmlFor="category">Category</Label>
+                  <Select value={newPortal.category} onValueChange={(value) => setNewPortal({ ...newPortal, category: value })}>
+                    <SelectTrigger className="bg-gray-800/50 border-gray-700 text-white">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="bg-gray-900 border-gray-700">
+                      <SelectItem value="Operations" className="text-white focus:bg-gray-800">Operations</SelectItem>
+                      <SelectItem value="Finance" className="text-white focus:bg-gray-800">Finance</SelectItem>
+                      <SelectItem value="HR" className="text-white focus:bg-gray-800">HR</SelectItem>
+                      <SelectItem value="Marketing" className="text-white focus:bg-gray-800">Marketing</SelectItem>
+                      <SelectItem value="Analytics" className="text-white focus:bg-gray-800">Analytics</SelectItem>
+                      <SelectItem value="General" className="text-white focus:bg-gray-800">General</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
                   <Label htmlFor="status">Status</Label>
                   <Select value={newPortal.status} onValueChange={(value: any) => setNewPortal({ ...newPortal, status: value })}>
                     <SelectTrigger className="bg-gray-800/50 border-gray-700 text-white">
@@ -329,6 +346,7 @@ export default function AdminPortals() {
               <TableHeader>
                 <TableRow className="border-white/10 hover:bg-white/5">
                   <TableHead className="text-gray-400">Portal</TableHead>
+                  <TableHead className="text-gray-400">Category</TableHead>
                   <TableHead className="text-gray-400">URL</TableHead>
                   <TableHead className="text-gray-400">Description</TableHead>
                   <TableHead className="text-gray-400">Status</TableHead>
@@ -354,6 +372,11 @@ export default function AdminPortals() {
                           )}
                         </div>
                       </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge className="bg-purple-500/20 text-purple-400 border-purple-500/30">
+                        {portal.category || 'General'}
+                      </Badge>
                     </TableCell>
                     <TableCell>
                       <a href={portal.url} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:text-blue-300">
@@ -429,6 +452,22 @@ export default function AdminPortals() {
                     onChange={(e) => setEditingPortal({ ...editingPortal, url: e.target.value })}
                     className="bg-gray-800/50 border-gray-700 text-white"
                   />
+                </div>
+                <div className="space-y-2">
+                  <Label>Category</Label>
+                  <Select value={editingPortal.category || 'General'} onValueChange={(value) => setEditingPortal({ ...editingPortal, category: value })}>
+                    <SelectTrigger className="bg-gray-800/50 border-gray-700 text-white">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="bg-gray-900 border-gray-700">
+                      <SelectItem value="Operations" className="text-white focus:bg-gray-800">Operations</SelectItem>
+                      <SelectItem value="Finance" className="text-white focus:bg-gray-800">Finance</SelectItem>
+                      <SelectItem value="HR" className="text-white focus:bg-gray-800">HR</SelectItem>
+                      <SelectItem value="Marketing" className="text-white focus:bg-gray-800">Marketing</SelectItem>
+                      <SelectItem value="Analytics" className="text-white focus:bg-gray-800">Analytics</SelectItem>
+                      <SelectItem value="General" className="text-white focus:bg-gray-800">General</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div className="space-y-2">
                   <Label>Description</Label>

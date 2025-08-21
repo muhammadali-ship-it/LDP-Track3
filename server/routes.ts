@@ -325,6 +325,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Admin endpoint to get portals with user counts
+  app.get('/api/admin/portals-with-users', requireAdmin, async (req, res) => {
+    try {
+      const portalsWithUsers = await storage.getAllPortalsWithUsers();
+      res.json(portalsWithUsers);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch portals with users" });
+    }
+  });
+
   // User Management Routes
   app.get('/api/admin/users', requireAdmin, async (req, res) => {
     try {
@@ -410,13 +420,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post('/api/admin/portals', requireAdmin, async (req, res) => {
     try {
-      const { name, url, description, icon, status } = req.body;
+      const { name, url, description, icon, category, status, requiresCustomUrl } = req.body;
       const newPortal = await storage.createPortal({
         name,
         url,
         description,
         icon: icon || 'fas fa-globe',
-        status: status || 'active'
+        category: category || 'General',
+        status: status || 'active',
+        requiresCustomUrl: requiresCustomUrl || false
       });
       res.json(newPortal);
     } catch (error: any) {

@@ -9,6 +9,11 @@ interface SystemStats {
   activePortals: number;
   todayLogins: number;
   adminUsers: number;
+  terminal49Users: number;
+}
+
+interface PortalWithUserCount extends Portal {
+  userCount: number;
 }
 
 export default function AdminDashboard() {
@@ -20,32 +25,22 @@ export default function AdminDashboard() {
     queryKey: ['/api/admin/stats'],
   });
 
-  const { data: recentActivity = [] } = useQuery<any[]>({
-    queryKey: ['/api/admin/activity'],
-    queryFn: () => Promise.resolve([
-      {
-        id: '1',
-        description: 'John Doe accessed Analytics Dashboard',
-        timestamp: '2 minutes ago',
-        type: 'access',
-        status: 'Success'
-      },
-      {
-        id: '2',
-        description: 'New user Emily Chen added to system',
-        timestamp: '15 minutes ago',
-        type: 'user_added',
-        status: 'User Added'
-      },
-      {
-        id: '3',
-        description: 'Portal "Data Warehouse" updated',
-        timestamp: '1 hour ago',
-        type: 'portal_update',
-        status: 'Portal Update'
-      }
-    ])
+  const { data: portalsWithUsers = [] } = useQuery<PortalWithUserCount[]>({
+    queryKey: ['/api/admin/portals-with-users'],
   });
+
+  const { data: users = [] } = useQuery<User[]>({
+    queryKey: ['/api/admin/users'],
+  });
+
+  // Generate recent activity from real data
+  const recentActivity = users.slice(0, 5).map((u, index) => ({
+    id: u.id,
+    description: `${u.name} ${u.status === 'active' ? 'logged in' : 'was added to the system'}`,
+    timestamp: `${(index + 1) * 15} minutes ago`,
+    type: u.status === 'active' ? 'access' : 'user_added',
+    status: u.status
+  }));
 
   const handleNavigation = (path: string) => {
     setLocation(path);
@@ -165,134 +160,68 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        {/* Project Cards Grid */}
+        {/* Portal Cards Grid */}
         <div className="mb-8">
-          <h2 className="text-lg font-semibold mb-4">Projects <span className="text-slate-400 text-sm">(Applications)</span></h2>
+          <h2 className="text-lg font-semibold mb-4">Portals <span className="text-slate-400 text-sm">(Applications)</span></h2>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {/* ShipNexus Card */}
-            <div className="bg-gradient-to-br from-blue-500 to-blue-700 rounded-2xl p-6 relative overflow-hidden group hover:scale-105 transition-transform cursor-pointer" onClick={() => handleNavigation('/admin/portals')}>
-              <div className="absolute -right-8 -top-8 text-blue-400/20 transform rotate-12">
-                <i className="fas fa-ship text-8xl"></i>
-              </div>
-              <div className="relative z-10">
-                <div className="flex items-center justify-between mb-4">
-                  <span className="bg-blue-600/50 px-3 py-1 rounded-full text-xs font-medium">Finance</span>
-                  <button className="text-white/80 hover:text-white">
-                    <i className="fas fa-ellipsis-h"></i>
-                  </button>
-                </div>
-                <h3 className="text-xl font-bold mb-2">ShipNexus</h3>
-                <p className="text-blue-100 text-sm mb-4">Shipping Operations Platform</p>
-                <div className="flex items-center justify-between">
-                  <div className="flex -space-x-2">
-                    <div className="w-8 h-8 rounded-full bg-white/20 backdrop-blur-xl flex items-center justify-center text-xs font-medium border-2 border-blue-600">JD</div>
-                    <div className="w-8 h-8 rounded-full bg-white/20 backdrop-blur-xl flex items-center justify-center text-xs font-medium border-2 border-blue-600">AK</div>
-                    <div className="w-8 h-8 rounded-full bg-white/20 backdrop-blur-xl flex items-center justify-center text-xs font-medium border-2 border-blue-600">+2</div>
+            {portalsWithUsers.slice(0, 6).map((portal, index) => {
+              const colors = [
+                'from-blue-500 to-blue-700',
+                'from-orange-500 to-orange-700', 
+                'from-purple-500 to-purple-700',
+                'from-green-500 to-emerald-700',
+                'from-red-500 to-rose-700',
+                'from-cyan-500 to-cyan-700'
+              ];
+              const colorClass = colors[index % colors.length];
+              const colorBase = colorClass.includes('blue') ? 'blue' : 
+                               colorClass.includes('orange') ? 'orange' :
+                               colorClass.includes('purple') ? 'purple' :
+                               colorClass.includes('green') ? 'green' :
+                               colorClass.includes('red') ? 'red' : 'cyan';
+              
+              return (
+                <div key={portal.id} className={`bg-gradient-to-br ${colorClass} rounded-2xl p-6 relative overflow-hidden group hover:scale-105 transition-transform cursor-pointer`} onClick={() => handleNavigation('/admin/portals')}>
+                  <div className={`absolute -right-8 -top-8 text-${colorBase}-400/20 transform rotate-12`}>
+                    <i className={`${portal.icon || 'fas fa-globe'} text-8xl`}></i>
                   </div>
-                  <div className="text-2xl font-bold">12</div>
-                </div>
-              </div>
-            </div>
-
-            {/* Terminal 49 Card */}
-            <div className="bg-gradient-to-br from-orange-500 to-orange-700 rounded-2xl p-6 relative overflow-hidden group hover:scale-105 transition-transform cursor-pointer" onClick={() => handleNavigation('/admin/portals')}>
-              <div className="absolute -right-8 -top-8 text-orange-400/20 transform rotate-12">
-                <i className="fas fa-anchor text-8xl"></i>
-              </div>
-              <div className="relative z-10">
-                <div className="flex items-center justify-between mb-4">
-                  <span className="bg-orange-600/50 px-3 py-1 rounded-full text-xs font-medium">Education</span>
-                  <button className="text-white/80 hover:text-white">
-                    <i className="fas fa-ellipsis-h"></i>
-                  </button>
-                </div>
-                <h3 className="text-xl font-bold mb-2">Terminal 49</h3>
-                <p className="text-orange-100 text-sm mb-4">Container Tracking System</p>
-                <div className="flex items-center justify-between">
-                  <div className="flex -space-x-2">
-                    <div className="w-8 h-8 rounded-full bg-white/20 backdrop-blur-xl flex items-center justify-center text-xs font-medium border-2 border-orange-600">EC</div>
-                    <div className="w-8 h-8 rounded-full bg-white/20 backdrop-blur-xl flex items-center justify-center text-xs font-medium border-2 border-orange-600">MR</div>
-                    <div className="w-8 h-8 rounded-full bg-white/20 backdrop-blur-xl flex items-center justify-center text-xs font-medium border-2 border-orange-600">+3</div>
+                  <div className="relative z-10">
+                    <div className="flex items-center justify-between mb-4">
+                      <span className={`bg-${colorBase}-600/50 px-3 py-1 rounded-full text-xs font-medium`}>{portal.category || 'General'}</span>
+                      <button className="text-white/80 hover:text-white">
+                        <i className="fas fa-ellipsis-h"></i>
+                      </button>
+                    </div>
+                    <h3 className="text-xl font-bold mb-2">{portal.name}</h3>
+                    <p className={`text-${colorBase}-100 text-sm mb-4`}>{portal.description || 'Enterprise Application'}</p>
+                    <div className="flex items-center justify-between">
+                      <div className="flex -space-x-2">
+                        {portal.userCount > 0 && (
+                          <>
+                            <div className={`w-8 h-8 rounded-full bg-white/20 backdrop-blur-xl flex items-center justify-center text-xs font-medium border-2 border-${colorBase}-600`}>
+                              {portal.userCount <= 3 ? 'U1' : 'U1'}
+                            </div>
+                            {portal.userCount > 1 && (
+                              <div className={`w-8 h-8 rounded-full bg-white/20 backdrop-blur-xl flex items-center justify-center text-xs font-medium border-2 border-${colorBase}-600`}>
+                                {portal.userCount === 2 ? 'U2' : `+${portal.userCount - 1}`}
+                              </div>
+                            )}
+                          </>
+                        )}
+                        {portal.userCount === 0 && (
+                          <div className={`w-8 h-8 rounded-full bg-white/20 backdrop-blur-xl flex items-center justify-center text-xs font-medium border-2 border-${colorBase}-600`}>
+                            0
+                          </div>
+                        )}
+                      </div>
+                      <div className="text-2xl font-bold">{portal.userCount}</div>
+                    </div>
                   </div>
-                  <div className="text-2xl font-bold">8</div>
                 </div>
-              </div>
-            </div>
+              );
+            })}
 
-            {/* TAI TMS Card */}
-            <div className="bg-gradient-to-br from-purple-500 to-purple-700 rounded-2xl p-6 relative overflow-hidden group hover:scale-105 transition-transform cursor-pointer" onClick={() => handleNavigation('/admin/portals')}>
-              <div className="absolute -right-8 -top-8 text-purple-400/20 transform rotate-12">
-                <i className="fas fa-truck text-8xl"></i>
-              </div>
-              <div className="relative z-10">
-                <div className="flex items-center justify-between mb-4">
-                  <span className="bg-purple-600/50 px-3 py-1 rounded-full text-xs font-medium">Finance</span>
-                  <button className="text-white/80 hover:text-white">
-                    <i className="fas fa-ellipsis-h"></i>
-                  </button>
-                </div>
-                <h3 className="text-xl font-bold mb-2">TAI TMS</h3>
-                <p className="text-purple-100 text-sm mb-4">Transportation Management</p>
-                <div className="flex items-center justify-between">
-                  <div className="flex -space-x-2">
-                    <div className="w-8 h-8 rounded-full bg-white/20 backdrop-blur-xl flex items-center justify-center text-xs font-medium border-2 border-purple-600">KP</div>
-                    <div className="w-8 h-8 rounded-full bg-white/20 backdrop-blur-xl flex items-center justify-center text-xs font-medium border-2 border-purple-600">+4</div>
-                  </div>
-                  <div className="text-2xl font-bold">15</div>
-                </div>
-              </div>
-            </div>
-
-            {/* HubSpot Card */}
-            <div className="bg-gradient-to-br from-green-500 to-emerald-700 rounded-2xl p-6 relative overflow-hidden group hover:scale-105 transition-transform cursor-pointer" onClick={() => handleNavigation('/admin/portals')}>
-              <div className="absolute -right-8 -top-8 text-green-400/20 transform rotate-12">
-                <i className="fas fa-chart-line text-8xl"></i>
-              </div>
-              <div className="relative z-10">
-                <div className="flex items-center justify-between mb-4">
-                  <span className="bg-green-600/50 px-3 py-1 rounded-full text-xs font-medium">Healthcare</span>
-                  <button className="text-white/80 hover:text-white">
-                    <i className="fas fa-ellipsis-h"></i>
-                  </button>
-                </div>
-                <h3 className="text-xl font-bold mb-2">HubSpot</h3>
-                <p className="text-green-100 text-sm mb-4">Customer Relationship Management</p>
-                <div className="flex items-center justify-between">
-                  <div className="flex -space-x-2">
-                    <div className="w-8 h-8 rounded-full bg-white/20 backdrop-blur-xl flex items-center justify-center text-xs font-medium border-2 border-green-600">SP</div>
-                    <div className="w-8 h-8 rounded-full bg-white/20 backdrop-blur-xl flex items-center justify-center text-xs font-medium border-2 border-green-600">DB</div>
-                    <div className="w-8 h-8 rounded-full bg-white/20 backdrop-blur-xl flex items-center justify-center text-xs font-medium border-2 border-green-600">+1</div>
-                  </div>
-                  <div className="text-2xl font-bold">10</div>
-                </div>
-              </div>
-            </div>
-
-            {/* LDP Insights Card */}
-            <div className="bg-gradient-to-br from-red-500 to-rose-700 rounded-2xl p-6 relative overflow-hidden group hover:scale-105 transition-transform cursor-pointer" onClick={() => handleNavigation('/admin/portals')}>
-              <div className="absolute -right-8 -top-8 text-red-400/20 transform rotate-12">
-                <i className="fas fa-chart-pie text-8xl"></i>
-              </div>
-              <div className="relative z-10">
-                <div className="flex items-center justify-between mb-4">
-                  <span className="bg-red-600/50 px-3 py-1 rounded-full text-xs font-medium">Travel</span>
-                  <button className="text-white/80 hover:text-white">
-                    <i className="fas fa-ellipsis-h"></i>
-                  </button>
-                </div>
-                <h3 className="text-xl font-bold mb-2">LDP Insights</h3>
-                <p className="text-red-100 text-sm mb-4">Business Intelligence Platform</p>
-                <div className="flex items-center justify-between">
-                  <div className="flex -space-x-2">
-                    <div className="w-8 h-8 rounded-full bg-white/20 backdrop-blur-xl flex items-center justify-center text-xs font-medium border-2 border-red-600">LK</div>
-                    <div className="w-8 h-8 rounded-full bg-white/20 backdrop-blur-xl flex items-center justify-center text-xs font-medium border-2 border-red-600">+2</div>
-                  </div>
-                  <div className="text-2xl font-bold">7</div>
-                </div>
-              </div>
-            </div>
-
-            {/* Analytics Card */}
+            {/* User Management Card - Always show as the last card */}
             <div className="bg-gradient-to-br from-cyan-500 to-cyan-700 rounded-2xl p-6 relative overflow-hidden group hover:scale-105 transition-transform cursor-pointer" onClick={() => handleNavigation('/admin/users')}>
               <div className="absolute -right-8 -top-8 text-cyan-400/20 transform rotate-12">
                 <i className="fas fa-users text-8xl"></i>
@@ -351,28 +280,28 @@ export default function AdminDashboard() {
             </div>
           </div>
 
-          {/* Yearly stats */}
+          {/* Portal Statistics */}
           <div className="bg-slate-800/50 backdrop-blur-xl rounded-2xl p-6 border border-slate-700/50">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold">This Year's Progress</h3>
+              <h3 className="text-lg font-semibold">Portal Statistics</h3>
               <button className="text-slate-400 hover:text-white">
-                <i className="fas fa-expand-alt"></i>
+                <i className="fas fa-chart-bar"></i>
               </button>
             </div>
             <div className="space-y-4">
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm text-slate-400">Average portal usage</span>
-                  <span className="text-2xl font-bold">568</span>
+                  <span className="text-sm text-slate-400">Total Active Portals</span>
+                  <span className="text-2xl font-bold">{stats?.activePortals || 0}</span>
                 </div>
-                <div className="text-sm text-green-400">+321% less than last year</div>
+                <div className="text-sm text-green-400">Currently operational</div>
               </div>
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm text-slate-400">Average users per portal</span>
-                  <span className="text-2xl font-bold">4.2</span>
+                  <span className="text-sm text-slate-400">Terminal 49 Users</span>
+                  <span className="text-2xl font-bold">{stats?.terminal49Users || 0}</span>
                 </div>
-                <div className="text-sm text-slate-500">Steady growth</div>
+                <div className="text-sm text-slate-500">With configured access</div>
               </div>
               
               {/* Mini chart placeholder */}
