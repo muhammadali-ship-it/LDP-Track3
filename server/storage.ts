@@ -27,6 +27,8 @@ export interface IStorage {
   revokeUserPortalAccess(userId: string, portalId: string): Promise<boolean>;
   getUserPortalIds(userId: string): Promise<string[]>;
   updateUserPortals(userId: string, portalIds: string[]): Promise<void>;
+  getUserPortalAccess(userId: string): Promise<any[]>;
+  updateUserPortalAccess(userId: string, portalAccess: Array<{portalId: string, customUrl?: string | null}>): Promise<void>;
   
   // System stats
   getSystemStats(): Promise<{
@@ -84,14 +86,23 @@ export class DatabaseStorage implements IStorage {
     if (!user) return undefined;
 
     const userPortals = await db
-      .select({ portal: portals })
+      .select({ 
+        portal: portals,
+        customUrl: userPortalAccess.customUrl 
+      })
       .from(userPortalAccess)
       .innerJoin(portals, eq(userPortalAccess.portalId, portals.id))
       .where(eq(userPortalAccess.userId, userId));
 
+    // Map portals with custom URLs if available
+    const portalsWithCustomUrls = userPortals.map(up => ({
+      ...up.portal,
+      url: up.customUrl || up.portal.url // Use custom URL if available, otherwise default
+    }));
+
     return {
       ...user,
-      portals: userPortals.map(up => up.portal)
+      portals: portalsWithCustomUrls
     };
   }
 
@@ -187,6 +198,36 @@ export class DatabaseStorage implements IStorage {
         portalIds.map(portalId => ({
           userId,
           portalId
+        }))
+      );
+    }
+  }
+  
+  async getUserPortalAccess(userId: string): Promise<any[]> {
+    const access = await db
+      .select({
+        id: userPortalAccess.id,
+        portalId: userPortalAccess.portalId,
+        customUrl: userPortalAccess.customUrl,
+        portal: portals
+      })
+      .from(userPortalAccess)
+      .innerJoin(portals, eq(userPortalAccess.portalId, portals.id))
+      .where(eq(userPortalAccess.userId, userId));
+    return access;
+  }
+  
+  async updateUserPortalAccess(userId: string, portalAccess: Array<{portalId: string, customUrl?: string | null}>): Promise<void> {
+    // First, delete all existing access for this user
+    await db.delete(userPortalAccess).where(eq(userPortalAccess.userId, userId));
+    
+    // Then, add new access with custom URLs if provided
+    if (portalAccess.length > 0) {
+      await db.insert(userPortalAccess).values(
+        portalAccess.map(access => ({
+          userId,
+          portalId: access.portalId,
+          customUrl: access.customUrl || null
         }))
       );
     }

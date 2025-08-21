@@ -284,9 +284,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       // Demo user handling
       if (req.user.id === 'demo-user-001') {
-        // Demo user gets access to first 2 portals for testing
+        // Demo user gets access to first 2 portals with sample custom URLs
         const allPortals = await storage.getAllPortals();
-        const demoPortals = allPortals.slice(0, 2); // Give demo user access to first 2 portals
+        const demoPortals = allPortals.slice(0, 2).map(p => ({
+          ...p,
+          url: p.name === 'Terminal 49' ? 'https://terminal49.com/demo-dashboard' : p.url
+        }));
         res.json(demoPortals);
         return;
       }
@@ -296,7 +299,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const allPortals = await storage.getAllPortals();
         res.json(allPortals);
       } else {
-        // Regular users get only their assigned portals
+        // Regular users get only their assigned portals with custom URLs if available
         const userWithPortals = await storage.getUserWithPortals(req.user.id);
         res.json(userWithPortals?.portals || []);
       }
@@ -455,37 +458,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  // Get user portal permissions
+  // Get user portal permissions with custom URLs
   app.get('/api/admin/users/:id/portals', requireAdmin, async (req, res) => {
     try {
       // Handle demo users
       if (req.params.id === 'demo-user-001') {
-        // Demo user has access to first 2 portals
+        // Demo user has access to first 2 portals with sample custom URL
         const allPortals = await storage.getAllPortals();
-        const demoPortalIds = allPortals.slice(0, 2).map(p => p.id);
-        res.json(demoPortalIds);
+        const demoAccess = allPortals.slice(0, 2).map(p => ({
+          portalId: p.id,
+          portal: p,
+          customUrl: p.name === 'Terminal 49' ? 'https://terminal49.com/demo-dashboard' : null
+        }));
+        res.json(demoAccess);
         return;
       }
       if (req.params.id === 'demo-admin-001') {
         // Demo admin has access to all portals
         const allPortals = await storage.getAllPortals();
-        res.json(allPortals.map(p => p.id));
+        const adminAccess = allPortals.map(p => ({
+          portalId: p.id,
+          portal: p,
+          customUrl: null
+        }));
+        res.json(adminAccess);
         return;
       }
       
-      const portalIds = await storage.getUserPortalIds(req.params.id);
-      res.json(portalIds);
+      const portalAccess = await storage.getUserPortalAccess(req.params.id);
+      res.json(portalAccess);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch user portals" });
     }
   });
   
-  // Update user portal permissions
+  // Update user portal permissions with custom URLs
   app.put('/api/admin/users/:id/portals', requireAdmin, async (req, res) => {
     try {
-      const { portalIds } = req.body;
-      if (!Array.isArray(portalIds)) {
-        return res.status(400).json({ message: "portalIds must be an array" });
+      const { portalAccess } = req.body;
+      if (!Array.isArray(portalAccess)) {
+        return res.status(400).json({ message: "portalAccess must be an array" });
+      }
+      
+      // Validate URLs if provided
+      for (const access of portalAccess) {
+        if (access.customUrl) {
+          try {
+            new URL(access.customUrl);
+          } catch {
+            return res.status(400).json({ 
+              message: `Invalid URL provided: ${access.customUrl}` 
+            });
+          }
+        }
       }
       
       // Handle demo users - just return success without actually updating
@@ -497,7 +522,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return;
       }
       
-      await storage.updateUserPortals(req.params.id, portalIds);
+      await storage.updateUserPortalAccess(req.params.id, portalAccess);
       res.json({ success: true, message: "Portal permissions updated" });
     } catch (error) {
       res.status(500).json({ message: "Failed to update portal permissions" });

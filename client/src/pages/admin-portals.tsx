@@ -48,6 +48,7 @@ export default function AdminPortals() {
     description: '',
     icon: 'fas fa-globe',
     status: 'active' as 'active' | 'inactive',
+    requiresCustomUrl: false,
   });
 
   const handleNavigation = (path: string) => {
@@ -67,7 +68,7 @@ export default function AdminPortals() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/admin/portals'] });
       setIsAddPortalOpen(false);
-      setNewPortal({ name: '', url: '', description: '', icon: 'fas fa-globe', status: 'active' });
+      setNewPortal({ name: '', url: '', description: '', icon: 'fas fa-globe', status: 'active', requiresCustomUrl: false });
       toast({
         title: "Portal created",
         description: "The new portal has been added successfully.",
@@ -280,6 +281,19 @@ export default function AdminPortals() {
                     </SelectContent>
                   </Select>
                 </div>
+                <div className="flex items-center space-x-2">
+                  <input
+                    type="checkbox"
+                    id="requiresCustomUrl"
+                    checked={newPortal.requiresCustomUrl}
+                    onChange={(e) => setNewPortal({ ...newPortal, requiresCustomUrl: e.target.checked })}
+                    className="h-4 w-4 text-purple-600 focus:ring-purple-500 border-gray-700 rounded bg-gray-800"
+                  />
+                  <Label htmlFor="requiresCustomUrl" className="flex items-center gap-2 cursor-pointer">
+                    Requires User-Specific URLs
+                    <span className="text-xs text-gray-400">(e.g., Terminal 49)</span>
+                  </Label>
+                </div>
               </div>
               <DialogFooter>
                 <Button variant="outline" onClick={() => setIsAddPortalOpen(false)} className="border-gray-700 text-gray-300">
@@ -330,7 +344,15 @@ export default function AdminPortals() {
                         <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-purple-600/20 to-blue-600/20 flex items-center justify-center">
                           <i className={`${portal.icon} text-purple-400`}></i>
                         </div>
-                        <span className="font-medium">{portal.name}</span>
+                        <div>
+                          <span className="font-medium">{portal.name}</span>
+                          {portal.requiresCustomUrl && (
+                            <div className="text-xs text-orange-400 mt-1">
+                              <i className="fas fa-link mr-1"></i>
+                              Custom URLs Required
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </TableCell>
                     <TableCell>

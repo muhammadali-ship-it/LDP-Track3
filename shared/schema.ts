@@ -25,6 +25,7 @@ export const portals = pgTable("portals", {
   url: text("url").notNull(),
   icon: text("icon").default('fas fa-globe'),
   status: statusEnum("status").default('active').notNull(),
+  requiresCustomUrl: boolean("requires_custom_url").default(false).notNull(), // Flag for portals that need user-specific URLs
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -33,7 +34,9 @@ export const userPortalAccess = pgTable("user_portal_access", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").references(() => users.id, { onDelete: 'cascade' }).notNull(),
   portalId: varchar("portal_id").references(() => portals.id, { onDelete: 'cascade' }).notNull(),
+  customUrl: text("custom_url"), // User-specific URL override for this portal
   createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
 export const sessions = pgTable("sessions", {
@@ -96,4 +99,9 @@ export type UserWithPortals = User & {
 export type PortalWithUsers = Portal & {
   users: User[];
   userCount: number;
+};
+
+export type UserPortalWithDetails = UserPortalAccess & {
+  portal: Portal;
+  customUrl?: string | null;
 };

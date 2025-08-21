@@ -147,6 +147,7 @@ export default function Dashboard() {
                       className="w-full bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white font-semibold py-2 px-4 rounded-lg shadow-lg hover:shadow-purple-500/25 transition-all duration-300 flex items-center justify-center space-x-2 group"
                       onClick={() => handleOpenPortal(portal.url)}
                       data-testid={`button-access-portal-${portal.id}`}
+                      title={portal.url}
                     >
                       <ExternalLink className="w-4 h-4" />
                       <span>Launch Application</span>
