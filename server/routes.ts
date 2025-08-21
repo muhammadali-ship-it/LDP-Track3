@@ -104,15 +104,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Session configuration
   app.use(session({
     secret: process.env.SESSION_SECRET || 'secure-gateway-secret-2025',
-    resave: false,
-    saveUninitialized: false,
+    resave: true, // Force session save
+    saveUninitialized: true, // Save uninitialized sessions
     cookie: {
-      secure: process.env.NODE_ENV === 'production', // Only secure in production
+      secure: false, // Allow cookies over HTTP in development
       httpOnly: true,
       maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-      sameSite: 'lax', // Allow cookies on same-site requests
+      sameSite: 'lax', // Allow cookies on OAuth redirects
+      path: '/', // Cookie available on all paths
       domain: undefined // Let browser handle domain
-    }
+    },
+    name: 'securegateway.sid' // Custom session cookie name
   }));
 
   app.use(passport.initialize());
@@ -125,12 +127,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
     );
 
     app.get('/api/auth/google/callback', 
-      passport.authenticate('google', { failureRedirect: '/' }),
+      passport.authenticate('google', { 
+        failureRedirect: '/',
+        session: true 
+      }),
       (req: any, res) => {
-        // Successful authentication - redirect based on user role
-        // Admin users go to admin dashboard, regular users to dashboard
-        const redirectPath = req.user?.role === 'admin' ? '/admin' : '/dashboard';
-        res.redirect(`https://voyagerldp.replit.app${redirectPath}`);
+        // Successful authentication - save session and redirect
+        req.session.save((err: any) => {
+          if (err) {
+            console.error('Session save error:', err);
+            return res.redirect('/');
+          }
+          
+          // Log successful authentication
+          console.log(`User authenticated: ${req.user?.email} with role: ${req.user?.role}`);
+          
+          // Redirect based on user role
+          const redirectPath = req.user?.role === 'admin' ? '/admin' : '/dashboard';
+          
+          // Always redirect to production domain to maintain session
+          // The session cookie will work across subdomains
+          res.redirect(`https://voyagerldp.replit.app${redirectPath}`);
+        });
       }
     );
   } else {
