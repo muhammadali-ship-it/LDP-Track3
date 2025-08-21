@@ -106,17 +106,33 @@ passport.deserializeUser(async (id: string, done) => {
 
 // Middleware for authentication
 const requireAuth = (req: any, res: any, next: any) => {
-  // Check for demo user in development
-  if (process.env.NODE_ENV !== 'production' && (req.session as any)?.userId === 'demo-admin-001') {
-    req.user = {
-      id: 'demo-admin-001',
-      email: 'admin@demo.voyager',
-      name: 'Demo Admin',
-      avatar: 'https://ui-avatars.com/api/?name=Demo+Admin&background=10b981&color=ffffff',
-      role: 'admin',
-      createdAt: new Date()
-    };
-    return next();
+  // Check for demo users in development
+  if (process.env.NODE_ENV !== 'production') {
+    const sessionUserId = (req.session as any)?.userId;
+    
+    if (sessionUserId === 'demo-admin-001') {
+      req.user = {
+        id: 'demo-admin-001',
+        email: 'admin@demo.voyager',
+        name: 'Demo Admin',
+        avatar: 'https://ui-avatars.com/api/?name=Demo+Admin&background=10b981&color=ffffff',
+        role: 'admin',
+        createdAt: new Date()
+      };
+      return next();
+    }
+    
+    if (sessionUserId === 'demo-user-001') {
+      req.user = {
+        id: 'demo-user-001',
+        email: 'user@demo.voyager',
+        name: 'Demo User',
+        avatar: 'https://ui-avatars.com/api/?name=Demo+User&background=3b82f6&color=ffffff',
+        role: 'user',
+        createdAt: new Date()
+      };
+      return next();
+    }
   }
   
   if (!req.isAuthenticated()) {
@@ -214,13 +230,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return res.status(403).json({ message: 'Demo mode disabled in production' });
     }
 
-    // Create a demo admin user
-    const demoUser = {
+    // Get the role from request body (default to admin for backward compatibility)
+    const { role = 'admin' } = req.body;
+
+    // Create demo user based on role
+    const demoUser = role === 'admin' ? {
       id: 'demo-admin-001',
       email: 'admin@demo.voyager',
       name: 'Demo Admin',
       avatar: 'https://ui-avatars.com/api/?name=Demo+Admin&background=10b981&color=ffffff',
       role: 'admin' as const,
+      createdAt: new Date()
+    } : {
+      id: 'demo-user-001',
+      email: 'user@demo.voyager',
+      name: 'Demo User',
+      avatar: 'https://ui-avatars.com/api/?name=Demo+User&background=3b82f6&color=ffffff',
+      role: 'user' as const,
       createdAt: new Date()
     };
 
@@ -250,18 +276,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // User routes
   app.get('/api/user/me', requireAuth, (req: any, res) => {
-    // Check for demo user in development
-    if ((req.session as any)?.userId === 'demo-admin-001' && process.env.NODE_ENV !== 'production') {
-      const demoUser = {
-        id: 'demo-admin-001',
-        email: 'admin@demo.voyager',
-        name: 'Demo Admin',
-        avatar: 'https://ui-avatars.com/api/?name=Demo+Admin&background=10b981&color=ffffff',
-        role: 'admin' as const,
-        createdAt: new Date()
-      };
-      return res.json(demoUser);
-    }
+    // Demo users are already handled in requireAuth middleware
     res.json(req.user);
   });
 

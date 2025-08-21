@@ -84,7 +84,7 @@ export default function LandingPage() {
     setIsInitializing(false);
   };
 
-  const handleDemoLogin = async () => {
+  const handleDemoLogin = async (role: 'admin' | 'user' = 'admin') => {
     setIsLoggingIn(true);
     try {
       const response = await fetch('/api/auth/demo', {
@@ -92,6 +92,7 @@ export default function LandingPage() {
         headers: {
           'Content-Type': 'application/json',
         },
+        body: JSON.stringify({ role }),
         credentials: 'include',
       });
       
@@ -100,12 +101,12 @@ export default function LandingPage() {
       if (data.success) {
         toast({
           title: "Demo Mode Activated",
-          description: "Logged in as demo admin user",
+          description: `Logged in as demo ${role} user`,
         });
         
-        // Redirect to admin dashboard
+        // Redirect to appropriate dashboard
         setTimeout(() => {
-          window.location.href = '/admin';
+          window.location.href = role === 'admin' ? '/admin' : '/dashboard';
         }, 500);
       } else {
         throw new Error(data.message || 'Demo login failed');
@@ -214,16 +215,25 @@ export default function LandingPage() {
                 <i className="fas fa-arrow-right ml-auto group-hover:translate-x-1 transition-transform"></i>
               </Button>
               
-              {/* Demo Mode Button (Development Only) */}
+              {/* Demo Mode Buttons (Development Only) */}
               <Button
                   className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold py-4 px-6 rounded-2xl shadow-lg hover:shadow-emerald-500/25 transition-all duration-300 flex items-center justify-center space-x-3 group"
-                  onClick={handleDemoLogin}
-                  data-testid="button-demo-login"
+                  onClick={() => handleDemoLogin('admin')}
+                  data-testid="button-demo-admin"
                   disabled={isLoggingIn}
                 >
                   <i className="fas fa-user-shield text-xl group-hover:scale-110 transition-transform"></i>
                   <span>{isLoggingIn ? 'Activating Demo Mode...' : 'Demo Admin Access'}</span>
-                  <i className="fas fa-magic ml-auto group-hover:rotate-12 transition-transform"></i>
+                </Button>
+                
+                <Button
+                  className="w-full bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white font-semibold py-4 px-6 rounded-2xl shadow-lg hover:shadow-blue-500/25 transition-all duration-300 flex items-center justify-center space-x-3 group"
+                  onClick={() => handleDemoLogin('user')}
+                  data-testid="button-demo-user"
+                  disabled={isLoggingIn}
+                >
+                  <i className="fas fa-user text-xl group-hover:scale-110 transition-transform"></i>
+                  <span>{isLoggingIn ? 'Activating Demo Mode...' : 'Demo User Access'}</span>
                 </Button>
               
               <Button
