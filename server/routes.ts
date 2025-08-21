@@ -284,13 +284,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       // Demo user handling
       if (req.user.id === 'demo-user-001') {
-        // Demo user gets access to specific demo portals only
+        // Demo user gets pre-configured access (not stored in database)
         const allPortals = await storage.getAllPortals();
         const demoPortals = allPortals.filter(p => 
           p.name === 'ERP System' || p.name === 'Terminal 49'
         ).map(p => ({
           ...p,
-          url: p.name === 'Terminal 49' ? 'https://terminal49.com/demo-dashboard' : p.url
+          // Fix Terminal 49 URL to use a valid demo link
+          url: p.name === 'Terminal 49' ? 'https://app.terminal49.com/demo' : p.url
         }));
         res.json(demoPortals);
         return;
@@ -465,14 +466,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       // Handle demo users
       if (req.params.id === 'demo-user-001') {
-        // Demo user has access to specific demo portals only
+        // Demo user has pre-configured access (not editable)
         const allPortals = await storage.getAllPortals();
         const demoAccess = allPortals.filter(p => 
           p.name === 'ERP System' || p.name === 'Terminal 49'
         ).map(p => ({
           portalId: p.id,
           portal: p,
-          customUrl: p.name === 'Terminal 49' ? 'https://terminal49.com/demo-dashboard' : null
+          customUrl: p.name === 'Terminal 49' ? 'https://app.terminal49.com/demo' : null
         }));
         res.json(demoAccess);
         return;

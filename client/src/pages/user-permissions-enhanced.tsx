@@ -227,6 +227,12 @@ export default function UserPermissionsEnhanced() {
                   <div>
                     <h2 className="text-2xl font-bold">{user.name}</h2>
                     <p className="text-gray-400">{user.email}</p>
+                    {user.email.includes('@demo.voyager') && (
+                      <p className="text-yellow-400 text-sm mt-1">
+                        <i className="fas fa-info-circle mr-1"></i>
+                        Demo user - permissions are pre-configured and not editable
+                      </p>
+                    )}
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
