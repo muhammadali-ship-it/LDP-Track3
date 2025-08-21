@@ -8,16 +8,16 @@ SecureGateway is a modern, enterprise-grade web application that serves as a sec
 - Legacy: ldplogistic.com
 
 **Recent Updates (Aug 21, 2025):**
-- Fixed session persistence issue by adjusting cookie configuration for development environment
-- Removed all demo features and buttons to focus on ERP gateway functionality
+- Enhanced security for Terminal 49 user-specific dashboard URLs
+- Implemented secure proxy route `/api/proxy/terminal49` for Terminal 49 access
+- Added `terminal49Url` field to users table for storing secure user-specific URLs
+- Admin interface now includes Terminal 49 URL management for each user
+- Terminal 49 URLs are validated to ensure HTTPS and correct domain
+- User dashboard hides actual Terminal 49 URLs and uses secure proxy instead
+- Access attempts are logged for security auditing without exposing full URLs
+- Removed all demo functionality for production deployment
+- Fixed session persistence issue by adjusting cookie configuration
 - Updated role assignment: kundan@ldplogistic.com gets admin role automatically
-- All other @ldplogistic.com emails receive user access
-- Admin dashboard includes portal management and user management features
-- Added admin stats endpoint for dashboard metrics
-- Application simplified to serve as secure ERP login portal only
-- Implemented Demo Mode for local development testing (admin@demo.voyager)
-- Updated login page to match dark theme of dashboard with glass morphism effects
-- Dark theme features purple/blue gradients and transparent glass cards throughout
 
 # User Preferences
 

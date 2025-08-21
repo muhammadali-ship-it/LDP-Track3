@@ -432,6 +432,27 @@ export default function AdminUsers() {
                     </SelectContent>
                   </Select>
                 </div>
+                <div className="space-y-2">
+                  <Label htmlFor="terminal49Url">Terminal 49 Dashboard URL</Label>
+                  <div className="space-y-1">
+                    <Input
+                      id="terminal49Url"
+                      type="url"
+                      value={editingUser.terminal49Url || ''}
+                      onChange={(e) => setEditingUser({ ...editingUser, terminal49Url: e.target.value })}
+                      className="bg-gray-800/50 border-gray-700 text-white"
+                      placeholder="https://app.terminal49.com/user-specific-dashboard"
+                    />
+                    <p className="text-xs text-gray-400">
+                      <i className="fas fa-lock text-yellow-500 mr-1"></i>
+                      Secure user-specific Terminal 49 URL. Leave empty to disable access.
+                    </p>
+                    <p className="text-xs text-blue-400">
+                      <i className="fas fa-info-circle mr-1"></i>
+                      This URL will be accessed through a secure proxy to hide the actual link
+                    </p>
+                  </div>
+                </div>
               </div>
               <DialogFooter>
                 <Button
@@ -447,6 +468,7 @@ export default function AdminUsers() {
                     updates: {
                       role: editingUser.role,
                       status: editingUser.status,
+                      terminal49Url: editingUser.terminal49Url || null,
                     },
                   })}
                   disabled={updateUserMutation.isPending}

@@ -14,6 +14,7 @@ export const users = pgTable("users", {
   avatar: text("avatar"),
   role: roleEnum("role").default('user').notNull(),
   status: statusEnum("status").default('active').notNull(),
+  terminal49Url: text("terminal49_url"), // Secure storage for user-specific Terminal 49 dashboard URL
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

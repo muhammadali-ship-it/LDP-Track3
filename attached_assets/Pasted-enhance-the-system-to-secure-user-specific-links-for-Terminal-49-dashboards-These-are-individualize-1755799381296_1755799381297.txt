@@ -1,0 +1,38 @@
+enhance the system to secure user-specific links for Terminal 49 dashboards. These are individualized URLs (e.g., https://app.terminal49.com/user-specific-path) that lack built-in security and could leak if shared directly.
+Implement the following:
+
+Database Updates:
+
+Add a new column to the User model: terminal49_url (string, nullable) to store each user's unique Terminal 49 dashboard link securely.
+
+
+Admin Interface for Managing Terminal 49 Links:
+
+In the existing user management routes (e.g., /admin/users and /admin/assign_portals/<user_id>), add a form field for admins to input/edit the Terminal 49 URL for a specific user.
+Validate the input as a valid URL and save it to the user's record in the DB.
+Ensure only admins can access this (using role checks).
+
+
+Proxy Route for Secure Access:
+
+Create a new protected route, e.g., /proxy/terminal49, decorated with @login_required.
+In this route: Check if the current_user has a terminal49_url set; if yes, redirect to it; if not, show an access denied message.
+To hide the URL: Do not display the raw link in the dashboard; instead, show a button/link that points to /proxy/terminal49, which handles the redirect after auth verification.
+Optionally, generate a short-lived token (using secrets module) and append it to the redirect URL for extra security if Terminal 49 supports token validation.
+
+
+User Dashboard Integration:
+
+In the user_dashboard.html template, if the user has a terminal49_url (checked server-side), display a "Access Terminal 49 Dashboard" button that links to /proxy/terminal49.
+For admins/managers, allow viewing/editing these links in their interfaces, but prevent direct URL exposure.
+
+
+Security Enhancements:
+
+Enforce HTTPS in redirects.
+Log access attempts for auditing.
+If possible, obfuscate or avoid logging the full URL to prevent leaks.
+
+
+
+Generate the necessary code modifications, including model updates (with db migration if needed), new routes, form handling, and template changes. Provide examples for integration into the existing app.

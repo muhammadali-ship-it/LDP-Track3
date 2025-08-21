@@ -15,8 +15,15 @@ export default function Dashboard() {
     enabled: !!user,
   });
 
-  const handleOpenPortal = (url: string) => {
-    window.open(url, '_blank', 'noopener,noreferrer');
+  const handleOpenPortal = (portal: any) => {
+    // Check if this is a secure proxy (Terminal 49)
+    if (portal.isSecureProxy) {
+      // Open the secure proxy URL in a new tab - this will redirect to the actual Terminal 49 URL
+      window.open(portal.url, '_blank', 'noopener,noreferrer');
+    } else {
+      // Regular portal - open directly
+      window.open(portal.url, '_blank', 'noopener,noreferrer');
+    }
   };
   
   const handleNavigation = (path: string) => {
@@ -146,12 +153,19 @@ export default function Dashboard() {
                     
                     <Button
                       className="w-full bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white font-semibold py-2 px-4 rounded-lg shadow-lg hover:shadow-purple-500/25 transition-all duration-300 flex items-center justify-center space-x-2 group"
-                      onClick={() => handleOpenPortal(portal.url)}
+                      onClick={() => handleOpenPortal(portal)}
                       data-testid={`button-access-portal-${portal.id}`}
-                      title={portal.url}
+                      title={portal.isSecureProxy ? 'Secure Terminal 49 Access' : portal.url}
                     >
                       <ExternalLink className="w-4 h-4" />
-                      <span>Launch Application</span>
+                      <span>
+                        {portal.isSecureProxy ? (
+                          <>
+                            <i className="fas fa-lock mr-1"></i>
+                            Secure Access
+                          </>
+                        ) : 'Launch Application'}
+                      </span>
                     </Button>
                   </div>
                 ))}

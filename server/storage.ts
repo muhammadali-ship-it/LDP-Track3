@@ -173,10 +173,13 @@ export class DatabaseStorage implements IStorage {
   }
 
   async revokeUserPortalAccess(userId: string, portalId: string): Promise<boolean> {
+    const { and } = await import('drizzle-orm');
     const result = await db
       .delete(userPortalAccess)
-      .where(eq(userPortalAccess.userId, userId))
-      .where(eq(userPortalAccess.portalId, portalId));
+      .where(and(
+        eq(userPortalAccess.userId, userId),
+        eq(userPortalAccess.portalId, portalId)
+      ));
     return (result.rowCount || 0) > 0;
   }
   

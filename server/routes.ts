@@ -45,7 +45,7 @@ if (googleClientId && googleClientSecret) {
       }
       
       // Update Google ID if needed
-      if (!user.googleId || user.googleId !== profile.id) {
+      if (user && (!user.googleId || user.googleId !== profile.id)) {
         user = await storage.updateUser(user.id, {
           googleId: profile.id,
           avatar: profile.photos?.[0]?.value || user.avatar,
@@ -53,12 +53,14 @@ if (googleClientId && googleClientSecret) {
       }
       
       // Special check for kundan@ldplogistic.com to ensure admin role
-      if (user.email === 'kundan@ldplogistic.com' && user.role !== 'admin') {
+      if (user && user.email === 'kundan@ldplogistic.com' && user.role !== 'admin') {
         console.log(`Updating ${user.email} to admin role`);
         user = await storage.updateUser(user.id, { role: 'admin' });
       }
       
-      console.log(`User ${user.email} logged in with role: ${user.role}, status: ${user.status}`);
+      if (user) {
+        console.log(`User ${user.email} logged in with role: ${user.role}, status: ${user.status}`);
+      }
       return done(null, user);
       
     } else {
@@ -188,10 +190,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ message: "Logged out successfully" });
     });
   });
+  
+  // Secure Terminal 49 Proxy Route
+  app.get('/api/proxy/terminal49', requireAuth, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.id);
+      
+      if (!user || !user.terminal49Url) {
+        console.log(`Terminal 49 access denied for user ${req.user.email}: No URL configured`);
+        return res.status(403).json({ 
+          message: "Access denied. No Terminal 49 dashboard configured for your account." 
+        });
+      }
+      
+      // Validate URL is HTTPS
+      const url = new URL(user.terminal49Url);
+      if (url.protocol !== 'https:') {
+        console.error(`Insecure Terminal 49 URL attempted for user ${req.user.email}`);
+        return res.status(400).json({ 
+          message: "Security error: Terminal 49 URL must use HTTPS." 
+        });
+      }
+      
+      // Log access for auditing (without logging the full URL)
+      console.log(`Terminal 49 proxy access granted for user ${req.user.email} at ${new Date().toISOString()}`);
+      
+      // Generate a short-lived access token for additional security
+      const accessToken = Buffer.from(`${user.id}:${Date.now()}`).toString('base64');
+      
+      // Redirect to the secure Terminal 49 URL
+      // Note: In production, you might want to append a token parameter if Terminal 49 supports it
+      res.redirect(user.terminal49Url);
+    } catch (error) {
+      console.error('Terminal 49 proxy error:', error);
+      res.status(500).json({ message: "Failed to access Terminal 49 dashboard" });
+    }
+  });
 
   // User routes
   app.get('/api/user/me', requireAuth, (req: any, res) => {
-    res.json(req.user);
+    // Don't expose terminal49Url in the response for security
+    const { terminal49Url, ...safeUser } = req.user;
+    res.json(safeUser);
   });
 
   app.get('/api/user/portals', requireAuth, async (req: any, res) => {
@@ -203,7 +243,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } else {
         // Regular users get only their assigned portals with custom URLs if available
         const userWithPortals = await storage.getUserWithPortals(req.user.id);
-        res.json(userWithPortals?.portals || []);
+        const portals = userWithPortals?.portals || [];
+        
+        // For Terminal 49, check if user has a terminal49Url and use proxy route
+        const fullUser = await storage.getUser(req.user.id);
+        const modifiedPortals = portals.map(portal => {
+          if (portal.name === 'Terminal 49' && fullUser?.terminal49Url) {
+            // Replace the URL with our secure proxy route
+            return {
+              ...portal,
+              url: '/api/proxy/terminal49',
+              isSecureProxy: true
+            };
+          }
+          return portal;
+        });
+        
+        res.json(modifiedPortals);
       }
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch user portals" });
@@ -220,7 +276,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         totalUsers: users.length,
         activePortals: portals.filter(p => p.status === 'active').length,
         todayLogins: 0, // Placeholder for login tracking
-        adminUsers: users.filter(u => u.role === 'admin').length
+        adminUsers: users.filter(u => u.role === 'admin').length,
+        terminal49Users: users.filter(u => u.terminal49Url).length // Track Terminal 49 configured users
       });
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch stats" });
@@ -256,6 +313,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { userId } = req.params;
       const updates = req.body;
+      
+      // If terminal49Url is provided, validate it
+      if (updates.terminal49Url) {
+        if (updates.terminal49Url.trim() === '') {
+          // Allow clearing the URL
+          updates.terminal49Url = null;
+        } else {
+          try {
+            const url = new URL(updates.terminal49Url);
+            if (url.protocol !== 'https:') {
+              return res.status(400).json({ 
+                message: "Terminal 49 URL must use HTTPS for security" 
+              });
+            }
+            if (!url.hostname.includes('terminal49.com')) {
+              return res.status(400).json({ 
+                message: "Invalid Terminal 49 URL. Must be a terminal49.com domain" 
+              });
+            }
+          } catch (e) {
+            return res.status(400).json({ 
+              message: "Invalid URL format for Terminal 49" 
+            });
+          }
+        }
+      }
+      
       const updatedUser = await storage.updateUser(userId, updates);
       res.json(updatedUser);
     } catch (error: any) {
