@@ -28,13 +28,25 @@ if (googleClientId && googleClientSecret) {
     let user = await storage.getUserByGoogleId(profile.id);
     
     if (!user) {
-      // Create new user
+      // Determine role based on email domain
+      const email = profile.emails?.[0]?.value || "";
+      let role: 'admin' | 'user' = 'user';
+      
+      // Admin access for kundan@ldplogistic.com
+      if (email === 'kundan@ldplogistic.com') {
+        role = 'admin';
+      } else if (email.endsWith('@ldplogistic.com')) {
+        // User access for all other @ldplogistic.com emails
+        role = 'user';
+      }
+      
+      // Create new user with appropriate role
       const newUser = await storage.createUser({
         googleId: profile.id,
-        email: profile.emails?.[0]?.value || "",
+        email: email,
         name: profile.displayName || "",
         avatar: profile.photos?.[0]?.value || "",
-        role: 'user',
+        role: role,
         status: 'active'
       });
       return done(null, newUser);
@@ -80,14 +92,15 @@ const requireAdmin = (req: any, res: any, next: any) => {
 export async function registerRoutes(app: Express): Promise<Server> {
   // Session configuration
   app.use(session({
-    secret: process.env.SESSION_SECRET || 'your-secret-key',
+    secret: process.env.SESSION_SECRET || 'secure-gateway-secret-2025',
     resave: false,
     saveUninitialized: false,
     cookie: {
-      secure: process.env.NODE_ENV === 'production',
-      maxAge: 24 * 60 * 60 * 1000, // 24 hours
-      sameSite: 'lax', // Allow cookies across OAuth redirects
-      domain: process.env.NODE_ENV === 'production' ? '.replit.app' : undefined // Share cookies across subdomains
+      secure: true, // Always use secure cookies for OAuth
+      httpOnly: true,
+      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+      sameSite: 'none', // Required for cross-domain OAuth
+      domain: undefined // Let browser handle domain
     }
   }));
 
@@ -102,10 +115,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
     app.get('/api/auth/google/callback', 
       passport.authenticate('google', { failureRedirect: '/' }),
-      (req, res) => {
-        // Successful authentication - always redirect to production domain
-        // This ensures consistent behavior across all environments
-        res.redirect('https://voyagerldp.replit.app/dashboard');
+      (req: any, res) => {
+        // Successful authentication - redirect based on user role
+        // Admin users go to admin dashboard, regular users to dashboard
+        const redirectPath = req.user?.role === 'admin' ? '/admin' : '/dashboard';
+        res.redirect(`https://voyagerldp.replit.app${redirectPath}`);
       }
     );
   } else {
