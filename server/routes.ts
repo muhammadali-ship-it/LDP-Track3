@@ -35,9 +35,11 @@ if (googleClientId && googleClientSecret) {
       // Admin access for kundan@ldplogistic.com
       if (email === 'kundan@ldplogistic.com') {
         role = 'admin';
+        console.log(`Creating admin account for ${email}`);
       } else if (email.endsWith('@ldplogistic.com')) {
         // User access for all other @ldplogistic.com emails
         role = 'user';
+        console.log(`Creating user account for ${email}`);
       }
       
       // Create new user with appropriate role
@@ -49,11 +51,20 @@ if (googleClientId && googleClientSecret) {
         role: role,
         status: 'active'
       });
+      console.log(`User created successfully: ${newUser.email} with role: ${newUser.role}`);
       return done(null, newUser);
+    } else {
+      // Update role if user exists but role needs to be updated
+      if (user.email === 'kundan@ldplogistic.com' && user.role !== 'admin') {
+        console.log(`Updating ${user.email} to admin role`);
+        await storage.updateUser(user.id, { role: 'admin' });
+        user.role = 'admin';
+      }
     }
     
     return done(null, user ?? undefined);
   } catch (error) {
+    console.error('OAuth error:', error);
     return done(error, undefined);
   }
   }));
@@ -302,6 +313,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ message: "Access revoked successfully" });
     } catch (error) {
       res.status(500).json({ message: "Failed to revoke access" });
+    }
+  });
+
+  // Test endpoint to verify authentication
+  app.get('/api/test/verify-auth', (req: any, res) => {
+    res.json({
+      authenticated: req.isAuthenticated(),
+      user: req.user || null,
+      sessionID: req.sessionID,
+      cookies: req.cookies
+    });
+  });
+
+  // Test endpoint to create admin user manually (remove in production)
+  app.post('/api/test/create-admin', async (req, res) => {
+    try {
+      const { email } = req.body;
+      if (email === 'kundan@ldplogistic.com') {
+        // Check if user exists
+        let user = await storage.getUserByEmail(email);
+        if (!user) {
+          // Create admin user
+          user = await storage.createUser({
+            googleId: 'test-google-id-' + Date.now(),
+            email: email,
+            name: 'Kundan (Admin)',
+            avatar: null,
+            role: 'admin',
+            status: 'active'
+          });
+          res.json({ message: 'Admin user created', user });
+        } else {
+          // Update to admin if not already
+          if (user.role !== 'admin') {
+            await storage.updateUser(user.id, { role: 'admin' });
+            user.role = 'admin';
+          }
+          res.json({ message: 'User updated to admin', user });
+        }
+      } else {
+        res.status(400).json({ message: 'Invalid email for admin creation' });
+      }
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to create admin user', error });
     }
   });
 
