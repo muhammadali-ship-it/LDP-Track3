@@ -9,6 +9,7 @@ import Dashboard from "@/pages/dashboard";
 import AdminDashboard from "@/pages/admin-dashboard";
 import AdminUsers from "@/pages/admin-users";
 import AdminPortals from "@/pages/admin-portals";
+import UserPermissions from "@/pages/user-permissions";
 import NotFound from "@/pages/not-found";
 import ParticleBackground from "@/components/effects/particle-background";
 
@@ -23,6 +24,7 @@ function Router() {
       <Route path="/dashboard" component={user ? Dashboard : LandingPage} />
       <Route path="/admin" component={user?.role === 'admin' ? AdminDashboard : LandingPage} />
       <Route path="/admin/users" component={user?.role === 'admin' ? AdminUsers : LandingPage} />
+      <Route path="/admin/users/:id/permissions" component={user?.role === 'admin' ? UserPermissions : LandingPage} />
       <Route path="/admin/portals" component={user?.role === 'admin' ? AdminPortals : LandingPage} />
       <Route component={NotFound} />
     </Switch>

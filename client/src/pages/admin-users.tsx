@@ -351,8 +351,18 @@ export default function AdminUsers() {
                         <Button
                           size="sm"
                           variant="ghost"
+                          onClick={() => setLocation(`/admin/users/${user.id}/permissions`)}
+                          className="text-purple-400 hover:text-purple-300 hover:bg-purple-500/10"
+                          title="Manage Portal Permissions"
+                        >
+                          <i className="fas fa-shield-alt"></i>
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
                           onClick={() => setEditingUser(user)}
                           className="text-blue-400 hover:text-blue-300 hover:bg-blue-500/10"
+                          title="Edit User"
                         >
                           <i className="fas fa-edit"></i>
                         </Button>
@@ -366,6 +376,7 @@ export default function AdminUsers() {
                           }}
                           className="text-red-400 hover:text-red-300 hover:bg-red-500/10"
                           data-testid={`button-delete-user-${user.id}`}
+                          title="Delete User"
                         >
                           <i className="fas fa-trash"></i>
                         </Button>

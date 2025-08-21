@@ -25,6 +25,8 @@ export interface IStorage {
   // Access control
   grantUserPortalAccess(userId: string, portalId: string): Promise<any>;
   revokeUserPortalAccess(userId: string, portalId: string): Promise<boolean>;
+  getUserPortalIds(userId: string): Promise<string[]>;
+  updateUserPortals(userId: string, portalIds: string[]): Promise<void>;
   
   // System stats
   getSystemStats(): Promise<{
@@ -162,8 +164,32 @@ export class DatabaseStorage implements IStorage {
   async revokeUserPortalAccess(userId: string, portalId: string): Promise<boolean> {
     const result = await db
       .delete(userPortalAccess)
-      .where(eq(userPortalAccess.userId, userId) && eq(userPortalAccess.portalId, portalId));
+      .where(eq(userPortalAccess.userId, userId))
+      .where(eq(userPortalAccess.portalId, portalId));
     return (result.rowCount || 0) > 0;
+  }
+  
+  async getUserPortalIds(userId: string): Promise<string[]> {
+    const userPortals = await db
+      .select({ portalId: userPortalAccess.portalId })
+      .from(userPortalAccess)
+      .where(eq(userPortalAccess.userId, userId));
+    return userPortals.map(up => up.portalId);
+  }
+  
+  async updateUserPortals(userId: string, portalIds: string[]): Promise<void> {
+    // First, delete all existing access for this user
+    await db.delete(userPortalAccess).where(eq(userPortalAccess.userId, userId));
+    
+    // Then, add new access for selected portals
+    if (portalIds.length > 0) {
+      await db.insert(userPortalAccess).values(
+        portalIds.map(portalId => ({
+          userId,
+          portalId
+        }))
+      );
+    }
   }
 
   async getSystemStats(): Promise<{

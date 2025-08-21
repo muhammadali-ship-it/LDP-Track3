@@ -415,6 +415,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ message: "Failed to fetch users" });
     }
   });
+  
+  // Get user portal permissions
+  app.get('/api/admin/users/:id/portals', requireAdmin, async (req, res) => {
+    try {
+      const portalIds = await storage.getUserPortalIds(req.params.id);
+      res.json(portalIds);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch user portals" });
+    }
+  });
+  
+  // Update user portal permissions
+  app.put('/api/admin/users/:id/portals', requireAdmin, async (req, res) => {
+    try {
+      const { portalIds } = req.body;
+      if (!Array.isArray(portalIds)) {
+        return res.status(400).json({ message: "portalIds must be an array" });
+      }
+      await storage.updateUserPortals(req.params.id, portalIds);
+      res.json({ success: true, message: "Portal permissions updated" });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update portal permissions" });
+    }
+  });
 
   app.post('/api/admin/users', requireAdmin, async (req, res) => {
     try {
