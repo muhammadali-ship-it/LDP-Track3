@@ -191,8 +191,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   });
   
-  // Secure Terminal 49 Proxy Route
-  app.get('/api/proxy/terminal49', requireAuth, async (req: any, res) => {
+  // Secure Terminal 49 Proxy Route - Returns URL for iframe
+  app.get('/api/proxy/terminal49/url', requireAuth, async (req: any, res) => {
     try {
       const user = await storage.getUser(req.user.id);
       
@@ -213,17 +213,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Log access for auditing (without logging the full URL)
-      console.log(`Terminal 49 proxy access granted for user ${req.user.email} at ${new Date().toISOString()}`);
+      console.log(`Terminal 49 secure access granted for user ${req.user.email} at ${new Date().toISOString()}`);
       
-      // Generate a short-lived access token for additional security
-      const accessToken = Buffer.from(`${user.id}:${Date.now()}`).toString('base64');
-      
-      // Redirect to the secure Terminal 49 URL
-      // Note: In production, you might want to append a token parameter if Terminal 49 supports it
-      res.redirect(user.terminal49Url);
+      // Return the URL for iframe use (not a redirect)
+      res.json({ 
+        url: user.terminal49Url,
+        user: user.email,
+        timestamp: new Date().toISOString()
+      });
     } catch (error) {
       console.error('Terminal 49 proxy error:', error);
       res.status(500).json({ message: "Failed to access Terminal 49 dashboard" });
+    }
+  });
+
+  // Legacy redirect endpoint (now redirects to secure viewer)
+  app.get('/api/proxy/terminal49', requireAuth, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.id);
+      
+      if (!user || !user.terminal49Url) {
+        console.log(`Terminal 49 access denied for user ${req.user.email}: No URL configured`);
+        // Redirect to dashboard with error message instead of JSON
+        return res.redirect('/dashboard?error=terminal49_not_configured');
+      }
+      
+      // Log access for auditing
+      console.log(`Terminal 49 redirect to secure viewer for user ${req.user.email} at ${new Date().toISOString()}`);
+      
+      // Redirect to secure viewer instead of directly to Terminal 49
+      res.redirect('/secure-viewer/terminal49');
+    } catch (error) {
+      console.error('Terminal 49 proxy error:', error);
+      // Redirect to dashboard with error
+      res.redirect('/dashboard?error=terminal49_error');
     }
   });
 

@@ -12,6 +12,7 @@ import AdminPortals from "@/pages/admin-portals";
 import UserPermissionsEnhanced from "@/pages/user-permissions-enhanced";
 import NotFound from "@/pages/not-found";
 import ParticleBackground from "@/components/effects/particle-background";
+import SecureViewer from "@/pages/secure-viewer";
 
 function Router() {
   const { user, isLoading } = useAuth();
@@ -26,6 +27,7 @@ function Router() {
       <Route path="/admin/users" component={user?.role === 'admin' ? AdminUsers : LandingPage} />
       <Route path="/admin/users/:id/permissions" component={user?.role === 'admin' ? UserPermissionsEnhanced : LandingPage} />
       <Route path="/admin/portals" component={user?.role === 'admin' ? AdminPortals : LandingPage} />
+      <Route path="/secure-viewer/terminal49" component={user ? SecureViewer : LandingPage} />
       <Route component={NotFound} />
     </Switch>
   );

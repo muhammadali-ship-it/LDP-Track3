@@ -6,20 +6,24 @@ import { useLocation } from "wouter";
 import type { Portal } from "@shared/schema";
 import { Globe, Home, LogOut, Compass, ExternalLink, Shield, Activity } from "lucide-react";
 
+interface PortalWithProxy extends Portal {
+  isSecureProxy?: boolean;
+}
+
 export default function Dashboard() {
   const { user, logout } = useAuth();
   const [location, setLocation] = useLocation();
 
-  const { data: portals = [], isLoading } = useQuery<Portal[]>({
+  const { data: portals = [], isLoading } = useQuery<PortalWithProxy[]>({
     queryKey: ['/api/user/portals'],
     enabled: !!user,
   });
 
-  const handleOpenPortal = (portal: any) => {
+  const handleOpenPortal = (portal: PortalWithProxy) => {
     // Check if this is a secure proxy (Terminal 49)
     if (portal.isSecureProxy) {
-      // Open the secure proxy URL in a new tab - this will redirect to the actual Terminal 49 URL
-      window.open(portal.url, '_blank', 'noopener,noreferrer');
+      // For Terminal 49, open a secure viewer page instead of direct redirect
+      setLocation(`/secure-viewer/terminal49`);
     } else {
       // Regular portal - open directly
       window.open(portal.url, '_blank', 'noopener,noreferrer');
