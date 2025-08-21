@@ -1,15 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
 export default function LandingPage() {
-  const [isInitializing, setIsInitializing] = useState(false);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
-  const [demoMode, setDemoMode] = useState(false);
   const { toast } = useToast();
-
-
 
   useEffect(() => {
     // Initialize GSAP animations with delay for DOM ready
@@ -58,67 +53,12 @@ export default function LandingPage() {
 
   const handleGoogleLogin = async () => {
     try {
+      setIsLoggingIn(true);
       window.location.href = '/api/auth/google';
     } catch (error) {
       console.error('Login error:', error);
+      setIsLoggingIn(false);
     }
-  };
-
-  const handleInitializeSystem = async () => {
-    setIsInitializing(true);
-    try {
-      const response = await apiRequest('POST', '/api/system/init');
-      const data = await response.json();
-      
-      toast({
-        title: "Success",
-        description: "Demo system initialized! You can now try logging in.",
-      });
-    } catch (error) {
-      toast({
-        title: "Error", 
-        description: "Failed to initialize system",
-        variant: "destructive",
-      });
-    }
-    setIsInitializing(false);
-  };
-
-  const handleDemoLogin = async (role: 'admin' | 'user' = 'admin') => {
-    setIsLoggingIn(true);
-    try {
-      const response = await fetch('/api/auth/demo', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ role }),
-        credentials: 'include',
-      });
-      
-      const data = await response.json();
-      
-      if (data.success) {
-        toast({
-          title: "Demo Mode Activated",
-          description: `Logged in as demo ${role} user`,
-        });
-        
-        // Redirect to appropriate dashboard
-        setTimeout(() => {
-          window.location.href = role === 'admin' ? '/admin' : '/dashboard';
-        }, 500);
-      } else {
-        throw new Error(data.message || 'Demo login failed');
-      }
-    } catch (error) {
-      toast({
-        title: "Demo Login Failed",
-        description: "Unable to start demo mode. Please try again.",
-        variant: "destructive",
-      });
-    }
-    setIsLoggingIn(false);
   };
 
   return (
@@ -211,30 +151,9 @@ export default function LandingPage() {
                 disabled={isLoggingIn}
               >
                 <i className="fab fa-google text-xl group-hover:scale-110 transition-transform"></i>
-                <span>Access via Google</span>
+                <span>{isLoggingIn ? 'Redirecting...' : 'Access via Google'}</span>
                 <i className="fas fa-arrow-right ml-auto group-hover:translate-x-1 transition-transform"></i>
               </Button>
-              
-              {/* Demo Mode Buttons (Development Only) */}
-              <Button
-                  className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold py-4 px-6 rounded-2xl shadow-lg hover:shadow-emerald-500/25 transition-all duration-300 flex items-center justify-center space-x-3 group"
-                  onClick={() => handleDemoLogin('admin')}
-                  data-testid="button-demo-admin"
-                  disabled={isLoggingIn}
-                >
-                  <i className="fas fa-user-shield text-xl group-hover:scale-110 transition-transform"></i>
-                  <span>{isLoggingIn ? 'Activating Demo Mode...' : 'Demo Admin Access'}</span>
-                </Button>
-                
-                <Button
-                  className="w-full bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white font-semibold py-4 px-6 rounded-2xl shadow-lg hover:shadow-blue-500/25 transition-all duration-300 flex items-center justify-center space-x-3 group"
-                  onClick={() => handleDemoLogin('user')}
-                  data-testid="button-demo-user"
-                  disabled={isLoggingIn}
-                >
-                  <i className="fas fa-user text-xl group-hover:scale-110 transition-transform"></i>
-                  <span>{isLoggingIn ? 'Activating Demo Mode...' : 'Demo User Access'}</span>
-                </Button>
               
               <Button
                 className="w-full bg-gray-800/50 border border-gray-700 text-gray-400 font-semibold py-4 px-6 rounded-2xl shadow-lg transition-all duration-300 flex items-center justify-center space-x-3 opacity-60 cursor-not-allowed"
@@ -245,18 +164,6 @@ export default function LandingPage() {
                 <span>Microsoft Access</span>
                 <span className="ml-auto text-xs bg-gray-700/50 px-2 py-1 rounded-full">Soon</span>
               </Button>
-
-              {/* Demo Mode Indicator */}
-              <div className="mt-4 p-3 bg-gradient-to-r from-amber-900/20 to-orange-900/20 border border-amber-500/20 rounded-xl backdrop-blur-sm">
-                <div className="flex items-center space-x-2 text-amber-400 text-sm">
-                  <i className="fas fa-info-circle"></i>
-                  <span className="font-medium">Development Mode</span>
-                </div>
-                <p className="text-xs text-amber-500 mt-1">
-                  Demo admin access available for testing before deployment
-                </p>
-              </div>
-
             </div>
           </div>
 
@@ -275,12 +182,19 @@ export default function LandingPage() {
                 <span className="text-xs">SSO Protected</span>
               </div>
               <div className="flex items-center space-x-1">
-                <i className="fas fa-building text-purple-500"></i>
-                <span className="text-xs">Enterprise Ready</span>
+                <i className="fas fa-globe text-purple-500"></i>
+                <span className="text-xs">Global Access</span>
               </div>
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Animated Background Elements */}
+      <div className="fixed inset-0 pointer-events-none overflow-hidden">
+        <div className="absolute -top-10 -right-10 w-72 h-72 bg-purple-500 rounded-full opacity-10 blur-3xl animate-pulse"></div>
+        <div className="absolute -bottom-10 -left-10 w-96 h-96 bg-blue-500 rounded-full opacity-10 blur-3xl animate-pulse" style={{ animationDelay: '2s' }}></div>
+        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-indigo-500 rounded-full opacity-5 blur-3xl animate-pulse" style={{ animationDelay: '4s' }}></div>
       </div>
     </div>
   );

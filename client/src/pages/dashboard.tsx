@@ -83,14 +83,7 @@ export default function Dashboard() {
               Welcome back, <span data-testid="text-welcome-name">{user?.name?.split(' ')[0]}</span>!
             </h1>
             <p className="text-gray-400">Access your authorized enterprise applications</p>
-            {user?.email?.includes('@demo.voyager') && (
-              <div className="mt-4 p-3 bg-yellow-500/10 border border-yellow-500/30 rounded-lg">
-                <p className="text-yellow-400 text-sm">
-                  <i className="fas fa-info-circle mr-2"></i>
-                  Demo Mode: Showing sample portals. Admin selections don't apply to demo users. Log in with a real account to use custom permissions.
-                </p>
-              </div>
-            )}
+
           </div>
 
           {/* Portal Access Grid */}

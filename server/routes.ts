@@ -106,35 +106,6 @@ passport.deserializeUser(async (id: string, done) => {
 
 // Middleware for authentication
 const requireAuth = (req: any, res: any, next: any) => {
-  // Check for demo users in development
-  if (process.env.NODE_ENV !== 'production') {
-    const sessionUserId = (req.session as any)?.userId;
-    
-    if (sessionUserId === 'demo-admin-001') {
-      req.user = {
-        id: 'demo-admin-001',
-        email: 'admin@demo.voyager',
-        name: 'Demo Admin',
-        avatar: 'https://ui-avatars.com/api/?name=Demo+Admin&background=10b981&color=ffffff',
-        role: 'admin',
-        createdAt: new Date()
-      };
-      return next();
-    }
-    
-    if (sessionUserId === 'demo-user-001') {
-      req.user = {
-        id: 'demo-user-001',
-        email: 'user@demo.voyager',
-        name: 'Demo User',
-        avatar: 'https://ui-avatars.com/api/?name=Demo+User&background=3b82f6&color=ffffff',
-        role: 'user',
-        createdAt: new Date()
-      };
-      return next();
-    }
-  }
-  
   if (!req.isAuthenticated()) {
     return res.status(401).json({ message: "Authentication required" });
   }
@@ -142,19 +113,6 @@ const requireAuth = (req: any, res: any, next: any) => {
 };
 
 const requireAdmin = (req: any, res: any, next: any) => {
-  // Check for demo admin in development
-  if (process.env.NODE_ENV !== 'production' && (req.session as any)?.userId === 'demo-admin-001') {
-    req.user = {
-      id: 'demo-admin-001',
-      email: 'admin@demo.voyager',
-      name: 'Demo Admin',
-      avatar: 'https://ui-avatars.com/api/?name=Demo+Admin&background=10b981&color=ffffff',
-      role: 'admin',
-      createdAt: new Date()
-    };
-    return next();
-  }
-  
   if (!req.isAuthenticated() || req.user.role !== 'admin') {
     return res.status(403).json({ message: "Admin access required" });
   }
@@ -223,50 +181,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   }
 
-  // Demo authentication endpoint (development only)
-  app.post('/api/auth/demo', async (req, res) => {
-    // Only allow demo mode in development
-    if (process.env.NODE_ENV === 'production') {
-      return res.status(403).json({ message: 'Demo mode disabled in production' });
-    }
 
-    // Get the role from request body (default to admin for backward compatibility)
-    const { role = 'admin' } = req.body;
-
-    // Create demo user based on role
-    const demoUser = role === 'admin' ? {
-      id: 'demo-admin-001',
-      email: 'admin@demo.voyager',
-      name: 'Demo Admin',
-      avatar: 'https://ui-avatars.com/api/?name=Demo+Admin&background=10b981&color=ffffff',
-      role: 'admin' as const,
-      createdAt: new Date()
-    } : {
-      id: 'demo-user-001',
-      email: 'user@demo.voyager',
-      name: 'Demo User',
-      avatar: 'https://ui-avatars.com/api/?name=Demo+User&background=3b82f6&color=ffffff',
-      role: 'user' as const,
-      createdAt: new Date()
-    };
-
-    // Store user in session
-    (req.session as any).userId = demoUser.id;
-    req.user = demoUser as any;
-    
-    req.session.save((err) => {
-      if (err) {
-        console.error('Session save error:', err);
-        return res.status(500).json({ message: 'Failed to create demo session' });
-      }
-      
-      res.json({ 
-        success: true, 
-        user: demoUser,
-        message: 'Demo mode activated' 
-      });
-    });
-  });
 
   app.post('/api/auth/logout', (req, res) => {
     req.logout(() => {
@@ -276,28 +191,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // User routes
   app.get('/api/user/me', requireAuth, (req: any, res) => {
-    // Demo users are already handled in requireAuth middleware
     res.json(req.user);
   });
 
   app.get('/api/user/portals', requireAuth, async (req: any, res) => {
     try {
-      // Demo user handling
-      if (req.user.id === 'demo-user-001') {
-        // Demo user gets pre-configured sample portals (not from database selections)
-        const allPortals = await storage.getAllPortals();
-        // Filter to show LDP Insights and ShipNexus as demo examples
-        const demoPortals = allPortals.filter(p => 
-          p.name === 'LDP Insights' || p.name === 'ShipNexus'
-        ).map(p => ({
-          ...p,
-          // Ensure URLs are valid
-          url: p.url || 'https://example.com'
-        }));
-        res.json(demoPortals);
-        return;
-      }
-      
       // Admin users get access to all portals
       if (req.user.role === 'admin') {
         const allPortals = await storage.getAllPortals();
@@ -465,31 +363,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get user portal permissions with custom URLs
   app.get('/api/admin/users/:id/portals', requireAdmin, async (req, res) => {
     try {
-      // Handle demo users
-      if (req.params.id === 'demo-user-001') {
-        // Demo user has pre-configured sample access (not editable)
-        const allPortals = await storage.getAllPortals();
-        const demoAccess = allPortals.filter(p => 
-          p.name === 'LDP Insights' || p.name === 'ShipNexus'
-        ).map(p => ({
-          portalId: p.id,
-          portal: p,
-          customUrl: null
-        }));
-        res.json(demoAccess);
-        return;
-      }
-      if (req.params.id === 'demo-admin-001') {
-        // Demo admin has access to all portals
-        const allPortals = await storage.getAllPortals();
-        const adminAccess = allPortals.map(p => ({
-          portalId: p.id,
-          portal: p,
-          customUrl: null
-        }));
-        res.json(adminAccess);
-        return;
-      }
+
       
       const portalAccess = await storage.getUserPortalAccess(req.params.id);
       res.json(portalAccess);
@@ -519,14 +393,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
-      // Handle demo users - just return success without actually updating
-      if (req.params.id === 'demo-user-001' || req.params.id === 'demo-admin-001') {
-        res.json({ 
-          success: true, 
-          message: "Demo user permissions simulated (not persisted)" 
-        });
-        return;
-      }
+
       
       await storage.updateUserPortalAccess(req.params.id, portalAccess);
       res.json({ success: true, message: "Portal permissions updated" });
