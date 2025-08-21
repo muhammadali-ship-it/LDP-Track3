@@ -1,6 +1,6 @@
-import { users, portals, userPortalAccess, type User, type InsertUser, type Portal, type InsertPortal, type UserWithPortals, type PortalWithUsers } from "@shared/schema";
+import { users, portals, userPortalAccess, activityLogs, type User, type InsertUser, type Portal, type InsertPortal, type UserWithPortals, type PortalWithUsers, type ActivityLog, type InsertActivityLog } from "@shared/schema";
 import { db } from "./db";
-import { eq, count } from "drizzle-orm";
+import { eq, count, desc } from "drizzle-orm";
 
 // Storage interface definition
 export interface IStorage {
@@ -37,6 +37,12 @@ export interface IStorage {
     todayLogins: number;
     adminUsers: number;
   }>;
+  
+  // Activity logging
+  logActivity(activity: InsertActivityLog): Promise<ActivityLog>;
+  getActivityLogs(limit?: number): Promise<ActivityLog[]>;
+  getUserActivityLogs(userId: string, limit?: number): Promise<ActivityLog[]>;
+  getPortalActivityLogs(portalId: string, limit?: number): Promise<ActivityLog[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -252,6 +258,40 @@ export class DatabaseStorage implements IStorage {
       todayLogins: 0, // Would need session tracking for this
       adminUsers: adminUsersResult?.count || 0
     };
+  }
+
+  async logActivity(activity: InsertActivityLog): Promise<ActivityLog> {
+    const [log] = await db
+      .insert(activityLogs)
+      .values(activity)
+      .returning();
+    return log;
+  }
+
+  async getActivityLogs(limit: number = 100): Promise<ActivityLog[]> {
+    return await db
+      .select()
+      .from(activityLogs)
+      .orderBy(desc(activityLogs.timestamp))
+      .limit(limit);
+  }
+
+  async getUserActivityLogs(userId: string, limit: number = 100): Promise<ActivityLog[]> {
+    return await db
+      .select()
+      .from(activityLogs)
+      .where(eq(activityLogs.userId, userId))
+      .orderBy(desc(activityLogs.timestamp))
+      .limit(limit);
+  }
+
+  async getPortalActivityLogs(portalId: string, limit: number = 100): Promise<ActivityLog[]> {
+    return await db
+      .select()
+      .from(activityLogs)
+      .where(eq(activityLogs.portalId, portalId))
+      .orderBy(desc(activityLogs.timestamp))
+      .limit(limit);
   }
 }
 

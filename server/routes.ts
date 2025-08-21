@@ -165,14 +165,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
         
         // Log in the user
-        req.logIn(user, (err) => {
+        req.logIn(user, async (err) => {
           if (err) {
             console.error('Login error:', err);
             return res.redirect('/?error=session_error');
           }
           
           // Save session and redirect
-          req.session.save((err: any) => {
+          req.session.save(async (err: any) => {
             if (err) {
               console.error('Session save error:', err);
               return res.redirect('/?error=session_error');
@@ -180,6 +180,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
             
             // Log successful authentication
             console.log(`User authenticated: ${user.email} with role: ${user.role}`);
+            
+            // Log login activity
+            try {
+              const ipAddress = req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'Unknown';
+              const userAgent = req.headers['user-agent'] || 'Unknown';
+              
+              await storage.logActivity({
+                userId: user.id,
+                userName: user.name,
+                action: 'login',
+                ipAddress: String(ipAddress),
+                userAgent: String(userAgent),
+                metadata: JSON.stringify({ 
+                  role: user.role,
+                  authMethod: 'google_oauth'
+                })
+              });
+            } catch (logError) {
+              console.error('Failed to log activity:', logError);
+              // Don't fail login if logging fails
+            }
             
             // Redirect based on user role
             const redirectPath = user.role === 'admin' ? '/admin' : '/dashboard';
@@ -203,7 +224,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
 
 
-  app.post('/api/auth/logout', (req, res) => {
+  app.post('/api/auth/logout', async (req, res) => {
+    if (req.user) {
+      // Log logout activity
+      try {
+        const ipAddress = req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'Unknown';
+        const userAgent = req.headers['user-agent'] || 'Unknown';
+        
+        await storage.logActivity({
+          userId: (req.user as any).id,
+          userName: (req.user as any).name,
+          action: 'logout',
+          ipAddress: String(ipAddress),
+          userAgent: String(userAgent),
+          metadata: JSON.stringify({ 
+            role: (req.user as any).role
+          })
+        });
+      } catch (logError) {
+        console.error('Failed to log logout activity:', logError);
+      }
+    }
+    
     req.logout(() => {
       res.json({ message: "Logged out successfully" });
     });
@@ -232,6 +274,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Log access for auditing (without logging the full URL)
       console.log(`Terminal 49 secure access granted for user ${req.user.email} at ${new Date().toISOString()}`);
+      
+      // Log portal access activity
+      try {
+        const ipAddress = req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'Unknown';
+        const userAgent = req.headers['user-agent'] || 'Unknown';
+        
+        // Find Terminal 49 portal
+        const portals = await storage.getAllPortals();
+        const terminal49Portal = portals.find(p => p.name === 'Terminal 49');
+        
+        await storage.logActivity({
+          userId: user.id,
+          userName: user.name,
+          action: 'portal_access',
+          portalId: terminal49Portal?.id || null,
+          portalName: 'Terminal 49',
+          ipAddress: String(ipAddress),
+          userAgent: String(userAgent),
+          metadata: JSON.stringify({ 
+            accessType: 'secure_viewer'
+          })
+        });
+      } catch (logError) {
+        console.error('Failed to log portal access:', logError);
+      }
       
       // Return the URL for iframe use (not a redirect)
       res.json({ 
@@ -332,6 +399,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(portalsWithUsers);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch portals with users" });
+    }
+  });
+
+  // Activity logs endpoints
+  app.get('/api/admin/activity-logs', requireAdmin, async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 100;
+      const logs = await storage.getActivityLogs(limit);
+      res.json(logs);
+    } catch (error) {
+      console.error('Failed to fetch activity logs:', error);
+      res.status(500).json({ message: "Failed to fetch activity logs" });
+    }
+  });
+
+  app.get('/api/admin/activity-logs/user/:userId', requireAdmin, async (req, res) => {
+    try {
+      const { userId } = req.params;
+      const limit = parseInt(req.query.limit as string) || 100;
+      const logs = await storage.getUserActivityLogs(userId, limit);
+      res.json(logs);
+    } catch (error) {
+      console.error('Failed to fetch user activity logs:', error);
+      res.status(500).json({ message: "Failed to fetch user activity logs" });
+    }
+  });
+
+  app.get('/api/admin/activity-logs/portal/:portalId', requireAdmin, async (req, res) => {
+    try {
+      const { portalId } = req.params;
+      const limit = parseInt(req.query.limit as string) || 100;
+      const logs = await storage.getPortalActivityLogs(portalId, limit);
+      res.json(logs);
+    } catch (error) {
+      console.error('Failed to fetch portal activity logs:', error);
+      res.status(500).json({ message: "Failed to fetch portal activity logs" });
     }
   });
 

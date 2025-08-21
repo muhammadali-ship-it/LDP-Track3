@@ -2,6 +2,7 @@ import { sql, relations } from "drizzle-orm";
 import { pgTable, text, varchar, boolean, timestamp, pgEnum } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+import { nanoid } from "nanoid";
 
 export const roleEnum = pgEnum('role', ['admin', 'user', 'manager']);
 export const statusEnum = pgEnum('status', ['active', 'inactive', 'pending', 'disabled']);
@@ -48,14 +49,30 @@ export const sessions = pgTable("sessions", {
   expiresAt: timestamp("expires_at").notNull(),
 });
 
+// Activity logs table for tracking user actions
+export const activityLogs = pgTable("activity_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  userName: text("user_name").notNull(), // Denormalized for faster queries
+  action: text("action").notNull(), // 'login', 'logout', 'portal_access', etc.
+  portalId: varchar("portal_id").references(() => portals.id, { onDelete: 'set null' }),
+  portalName: text("portal_name"), // Denormalized for faster queries
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  metadata: text("metadata"), // JSON string for additional data
+  timestamp: timestamp("timestamp").defaultNow().notNull(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   userPortalAccess: many(userPortalAccess),
   sessions: many(sessions),
+  activityLogs: many(activityLogs),
 }));
 
 export const portalsRelations = relations(portals, ({ many }) => ({
   userPortalAccess: many(userPortalAccess),
+  activityLogs: many(activityLogs),
 }));
 
 export const userPortalAccessRelations = relations(userPortalAccess, ({ one }) => ({
@@ -65,6 +82,11 @@ export const userPortalAccessRelations = relations(userPortalAccess, ({ one }) =
 
 export const sessionsRelations = relations(sessions, ({ one }) => ({
   user: one(users, { fields: [sessions.userId], references: [users.id] }),
+}));
+
+export const activityLogsRelations = relations(activityLogs, ({ one }) => ({
+  user: one(users, { fields: [activityLogs.userId], references: [users.id] }),
+  portal: one(portals, { fields: [activityLogs.portalId], references: [portals.id] }),
 }));
 
 // Insert schemas
@@ -85,6 +107,11 @@ export const insertUserPortalAccessSchema = createInsertSchema(userPortalAccess)
   createdAt: true,
 });
 
+export const insertActivityLogSchema = createInsertSchema(activityLogs).omit({
+  id: true,
+  timestamp: true,
+});
+
 // Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
@@ -92,6 +119,8 @@ export type InsertPortal = z.infer<typeof insertPortalSchema>;
 export type Portal = typeof portals.$inferSelect;
 export type InsertUserPortalAccess = z.infer<typeof insertUserPortalAccessSchema>;
 export type UserPortalAccess = typeof userPortalAccess.$inferSelect;
+export type InsertActivityLog = z.infer<typeof insertActivityLogSchema>;
+export type ActivityLog = typeof activityLogs.$inferSelect;
 
 // Extended types for API responses
 export type UserWithPortals = User & {

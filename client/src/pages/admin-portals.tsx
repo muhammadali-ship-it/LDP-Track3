@@ -179,6 +179,13 @@ export default function AdminPortals() {
             >
               <i className="fas fa-globe text-xl"></i>
             </button>
+            <button
+              className={`p-3 rounded-xl transition-all ${location === '/admin/activity' ? 'bg-slate-700/50 text-green-400' : 'text-slate-400 hover:text-white hover:bg-slate-800/50'}`}
+              onClick={() => handleNavigation('/admin/activity')}
+              data-testid="nav-activity"
+            >
+              <i className="fas fa-history text-xl"></i>
+            </button>
           </div>
           
           {/* Bottom Icons */}
