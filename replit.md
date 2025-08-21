@@ -15,6 +15,9 @@ SecureGateway is a modern, enterprise-grade web application that serves as a sec
 - Admin dashboard includes portal management and user management features
 - Added admin stats endpoint for dashboard metrics
 - Application simplified to serve as secure ERP login portal only
+- Implemented Demo Mode for local development testing (admin@demo.voyager)
+- Updated login page to match dark theme of dashboard with glass morphism effects
+- Dark theme features purple/blue gradients and transparent glass cards throughout
 
 # User Preferences
 

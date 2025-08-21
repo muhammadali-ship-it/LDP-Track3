@@ -121,32 +121,32 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="relative min-h-screen flex">
+    <div className="relative min-h-screen flex bg-gray-950">
       {/* Left Side - Animated Graphics */}
-      <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-600 relative overflow-hidden items-center justify-center">
+      <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-purple-900/20 via-blue-900/20 to-indigo-900/20 backdrop-blur-xl relative overflow-hidden items-center justify-center border-r border-white/5">
         {/* Animated logistics elements */}
         <div className="absolute inset-0">
           {/* Ships */}
-          <div className="absolute top-20 left-10 text-white/30 animate-float" style={{ animationDelay: '0s', animationDuration: '6s' }}>
+          <div className="absolute top-20 left-10 text-purple-400/30 animate-float" style={{ animationDelay: '0s', animationDuration: '6s' }}>
             <i className="fas fa-ship text-6xl"></i>
           </div>
-          <div className="absolute bottom-32 right-20 text-white/20 animate-float" style={{ animationDelay: '2s', animationDuration: '8s' }}>
+          <div className="absolute bottom-32 right-20 text-blue-400/20 animate-float" style={{ animationDelay: '2s', animationDuration: '8s' }}>
             <i className="fas fa-ship text-4xl"></i>
           </div>
           
           {/* Airplanes */}
-          <div className="absolute top-40 right-32 text-white/25 animate-float" style={{ animationDelay: '1s', animationDuration: '7s' }}>
+          <div className="absolute top-40 right-32 text-indigo-400/25 animate-float" style={{ animationDelay: '1s', animationDuration: '7s' }}>
             <i className="fas fa-plane text-5xl"></i>
           </div>
-          <div className="absolute bottom-48 left-24 text-white/30 animate-float" style={{ animationDelay: '3s', animationDuration: '9s' }}>
+          <div className="absolute bottom-48 left-24 text-purple-400/30 animate-float" style={{ animationDelay: '3s', animationDuration: '9s' }}>
             <i className="fas fa-plane text-4xl transform rotate-45"></i>
           </div>
           
           {/* Trucks */}
-          <div className="absolute top-64 left-32 text-white/20 animate-float" style={{ animationDelay: '1.5s', animationDuration: '6.5s' }}>
+          <div className="absolute top-64 left-32 text-blue-400/20 animate-float" style={{ animationDelay: '1.5s', animationDuration: '6.5s' }}>
             <i className="fas fa-truck text-5xl"></i>
           </div>
-          <div className="absolute bottom-20 right-40 text-white/25 animate-float" style={{ animationDelay: '2.5s', animationDuration: '7.5s' }}>
+          <div className="absolute bottom-20 right-40 text-indigo-400/25 animate-float" style={{ animationDelay: '2.5s', animationDuration: '7.5s' }}>
             <i className="fas fa-truck text-4xl"></i>
           </div>
           
@@ -177,29 +177,29 @@ export default function LandingPage() {
         
         {/* Center text on left side */}
         <div className="relative z-10 text-center px-12">
-          <h1 className="text-5xl font-bold text-white mb-4">Welcome to Voyager</h1>
-          <p className="text-xl text-white/80">Your Enterprise Gateway for Logistics Excellence</p>
+          <h1 className="text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-purple-400 via-blue-400 to-indigo-400 mb-4">Welcome to Voyager</h1>
+          <p className="text-xl text-gray-400">Your Enterprise Gateway for Logistics Excellence</p>
         </div>
       </div>
 
       {/* Right Side - Login Section */}
-      <div className="w-full lg:w-1/2 flex items-center justify-center px-4 sm:px-6 lg:px-8 bg-gradient-to-br from-gray-50 via-white to-blue-50 min-h-screen">
+      <div className="w-full lg:w-1/2 flex items-center justify-center px-4 sm:px-6 lg:px-8 bg-gray-950 min-h-screen">
         <div className="w-full max-w-md">
           {/* Logo and Header */}
           <div className="text-center mb-8">
-            <div className="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 shadow-2xl mb-6">
+            <div className="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-gradient-to-br from-purple-600 to-blue-600 shadow-2xl shadow-purple-500/25 mb-6">
               <i className="fas fa-compass text-3xl text-white" data-testid="icon-hero"></i>
             </div>
-            <h1 className="text-5xl font-bold bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 bg-clip-text text-transparent mb-3">
+            <h1 className="text-5xl font-bold bg-gradient-to-r from-purple-400 via-blue-400 to-indigo-400 bg-clip-text text-transparent mb-3">
               Voyager
             </h1>
-            <p className="text-gray-600 text-lg">
+            <p className="text-gray-400 text-lg">
               Enterprise Resource Planning Gateway
             </p>
           </div>
 
           {/* Login Card */}
-          <div className="bg-white backdrop-blur-xl border border-gray-200 rounded-3xl p-8 shadow-2xl">
+          <div className="bg-gray-900/50 backdrop-blur-xl border border-white/10 rounded-3xl p-8 shadow-2xl shadow-purple-500/10">
 
             {/* Login Buttons */}
             <div className="space-y-4">
@@ -216,7 +216,7 @@ export default function LandingPage() {
               
               {/* Demo Mode Button (Development Only) */}
               <Button
-                  className="w-full bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-400 hover:to-emerald-500 text-white font-semibold py-4 px-6 rounded-2xl shadow-lg hover:shadow-green-500/25 transition-all duration-300 flex items-center justify-center space-x-3 group"
+                  className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold py-4 px-6 rounded-2xl shadow-lg hover:shadow-emerald-500/25 transition-all duration-300 flex items-center justify-center space-x-3 group"
                   onClick={handleDemoLogin}
                   data-testid="button-demo-login"
                   disabled={isLoggingIn}
@@ -227,22 +227,22 @@ export default function LandingPage() {
                 </Button>
               
               <Button
-                className="w-full bg-gradient-to-r from-gray-300 to-gray-400 text-white font-semibold py-4 px-6 rounded-2xl shadow-lg transition-all duration-300 flex items-center justify-center space-x-3 opacity-60 cursor-not-allowed"
+                className="w-full bg-gray-800/50 border border-gray-700 text-gray-400 font-semibold py-4 px-6 rounded-2xl shadow-lg transition-all duration-300 flex items-center justify-center space-x-3 opacity-60 cursor-not-allowed"
                 disabled
                 data-testid="button-microsoft-login"
               >
                 <i className="fab fa-microsoft text-xl"></i>
                 <span>Microsoft Access</span>
-                <span className="ml-auto text-xs bg-white/20 px-2 py-1 rounded-full">Soon</span>
+                <span className="ml-auto text-xs bg-gray-700/50 px-2 py-1 rounded-full">Soon</span>
               </Button>
 
               {/* Demo Mode Indicator */}
-              <div className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-xl">
-                <div className="flex items-center space-x-2 text-amber-700 text-sm">
+              <div className="mt-4 p-3 bg-gradient-to-r from-amber-900/20 to-orange-900/20 border border-amber-500/20 rounded-xl backdrop-blur-sm">
+                <div className="flex items-center space-x-2 text-amber-400 text-sm">
                   <i className="fas fa-info-circle"></i>
                   <span className="font-medium">Development Mode</span>
                 </div>
-                <p className="text-xs text-amber-600 mt-1">
+                <p className="text-xs text-amber-500 mt-1">
                   Demo admin access available for testing before deployment
                 </p>
               </div>
@@ -252,20 +252,20 @@ export default function LandingPage() {
 
           {/* Footer Info */}
           <div className="text-center mt-8">
-            <p className="text-gray-600 text-sm">
+            <p className="text-gray-500 text-sm">
               Enterprise Resource Planning Gateway
             </p>
-            <div className="flex items-center justify-center space-x-6 mt-4 text-gray-500">
+            <div className="flex items-center justify-center space-x-6 mt-4 text-gray-600">
               <div className="flex items-center space-x-1">
-                <i className="fas fa-shield-alt text-green-600"></i>
+                <i className="fas fa-shield-alt text-emerald-500"></i>
                 <span className="text-xs">SSL Secured</span>
               </div>
               <div className="flex items-center space-x-1">
-                <i className="fas fa-lock text-blue-600"></i>
+                <i className="fas fa-lock text-blue-500"></i>
                 <span className="text-xs">SSO Protected</span>
               </div>
               <div className="flex items-center space-x-1">
-                <i className="fas fa-building text-purple-600"></i>
+                <i className="fas fa-building text-purple-500"></i>
                 <span className="text-xs">Enterprise Ready</span>
               </div>
             </div>
