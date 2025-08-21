@@ -146,8 +146,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get('/api/user/portals', requireAuth, async (req: any, res) => {
     try {
-      const userWithPortals = await storage.getUserWithPortals(req.user.id);
-      res.json(userWithPortals?.portals || []);
+      // Admin users get access to all portals
+      if (req.user.role === 'admin') {
+        const allPortals = await storage.getAllPortals();
+        res.json(allPortals);
+      } else {
+        // Regular users get only their assigned portals
+        const userWithPortals = await storage.getUserWithPortals(req.user.id);
+        res.json(userWithPortals?.portals || []);
+      }
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch user portals" });
     }
