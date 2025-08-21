@@ -96,10 +96,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     resave: false,
     saveUninitialized: false,
     cookie: {
-      secure: true, // Always use secure cookies for OAuth
+      secure: process.env.NODE_ENV === 'production', // Only secure in production
       httpOnly: true,
       maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-      sameSite: 'none', // Required for cross-domain OAuth
+      sameSite: 'lax', // Allow cookies on same-site requests
       domain: undefined // Let browser handle domain
     }
   }));
@@ -150,6 +150,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(userWithPortals?.portals || []);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch user portals" });
+    }
+  });
+
+  // Admin stats endpoint
+  app.get('/api/admin/stats', requireAdmin, async (req, res) => {
+    try {
+      const users = await storage.getAllUsers();
+      const portals = await storage.getAllPortals();
+      
+      res.json({
+        totalUsers: users.length,
+        activePortals: portals.filter(p => p.status === 'active').length,
+        todayLogins: 0, // Placeholder for login tracking
+        adminUsers: users.filter(u => u.role === 'admin').length
+      });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch stats" });
     }
   });
 

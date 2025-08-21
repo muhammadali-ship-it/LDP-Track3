@@ -177,27 +177,29 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* OAuth Configuration - Production URL Only */}
+            {/* ERP Gateway Status */}
             <div className="mb-4 p-4 bg-emerald-500/10 border border-emerald-500/30 rounded-xl">
               <div className="text-sm space-y-2">
                 <div className="text-emerald-200 font-medium flex items-center">
                   <i className="fas fa-shield-check mr-2"></i>
-                  OAuth Configuration - Permanent Solution
+                  Enterprise Portal Gateway Active
                 </div>
-                <div className="text-emerald-300/80 text-xs">Using static production URL to eliminate redirect errors</div>
+                <div className="text-emerald-300/80 text-xs">Secure access to all integrated ERP applications</div>
                 <div className="bg-black/20 p-3 rounded text-xs space-y-2">
-                  <div className="text-yellow-300 font-bold">Google Console Configuration:</div>
-                  <div className="text-cyan-300 font-mono text-xs break-all">
-                    Redirect URI: https://voyagerldp.replit.app/api/auth/google/callback
+                  <div className="flex justify-between">
+                    <span className="text-gray-300">Authentication:</span>
+                    <span className="text-green-300">Google OAuth 2.0</span>
                   </div>
-                  <div className="text-cyan-300 font-mono text-xs">
-                    JavaScript Origin: https://voyagerldp.replit.app
+                  <div className="flex justify-between">
+                    <span className="text-gray-300">Admin Access:</span>
+                    <span className="text-green-300">kundan@ldplogistic.com</span>
                   </div>
-                  <div className="text-green-300 mt-2">✓ No temporary URLs needed</div>
-                  <div className="text-green-300">✓ Works from any domain</div>
-                  <div className="text-green-300">✓ No more redirect_uri_mismatch errors</div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-300">Domain Users:</span>
+                    <span className="text-green-300">@ldplogistic.com</span>
+                  </div>
                 </div>
-                <div className="text-emerald-300/80 text-xs font-medium">Permanent OAuth solution implemented</div>
+                <div className="text-emerald-300/80 text-xs font-medium">Sign in to access your enterprise applications</div>
               </div>
             </div>
 
@@ -223,76 +225,14 @@ export default function LandingPage() {
                 <span className="ml-auto text-xs bg-white/20 px-2 py-1 rounded-full">Soon</span>
               </Button>
 
-              {/* Divider */}
-              <div className="relative my-6">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-white/10"></div>
-                </div>
-                <div className="relative flex justify-center text-sm">
-                  <span className="px-4 bg-white/5 text-gray-400 rounded-full">Demo Environment</span>
-                </div>
-              </div>
 
-              {/* Demo System Initialize - Made More Prominent */}
-              <div className="bg-gradient-to-r from-green-500/10 to-emerald-600/10 rounded-xl p-4 border border-green-500/20">
-                <div className="text-center mb-3">
-                  <div className="text-green-300 font-medium text-sm mb-1">
-                    <i className="fas fa-play-circle mr-2"></i>Try Demo Mode
-                  </div>
-                  <div className="text-green-400/80 text-xs">Experience the full logistics platform instantly</div>
-                </div>
-                <Button
-                  className="w-full bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-400 hover:to-emerald-500 text-white font-semibold py-3 px-6 rounded-2xl shadow-lg hover:shadow-green-500/25 transition-all duration-300 flex items-center justify-center space-x-2"
-                  onClick={handleInitializeSystem}
-                  disabled={isInitializing}
-                  data-testid="button-init-system"
-                >
-                  {isInitializing ? (
-                    <i className="fas fa-spinner animate-spin"></i>
-                  ) : (
-                    <i className="fas fa-rocket"></i>
-                  )}
-                  <span>Launch Demo Fleet</span>
-                </Button>
-              </div>
-              
-              {/* Demo Login Options */}
-              <div className="grid grid-cols-2 gap-3 mt-4">
-                <Button
-                  className="bg-gradient-to-br from-emerald-500/20 to-teal-600/20 hover:from-emerald-500/30 hover:to-teal-600/30 border border-emerald-500/30 text-emerald-300 font-medium py-3 px-4 rounded-xl transition-all duration-300 flex items-center justify-center space-x-2"
-                  onClick={() => handleDemoLogin('admin@demo.com')}
-                  disabled={isLoggingIn}
-                  data-testid="button-demo-admin"
-                >
-                  {isLoggingIn ? (
-                    <i className="fas fa-spinner animate-spin"></i>
-                  ) : (
-                    <i className="fas fa-user-shield"></i>
-                  )}
-                  <span className="text-sm">Fleet Admin</span>
-                </Button>
-                
-                <Button
-                  className="bg-gradient-to-br from-cyan-500/20 to-blue-600/20 hover:from-cyan-500/30 hover:to-blue-600/30 border border-cyan-500/30 text-cyan-300 font-medium py-3 px-4 rounded-xl transition-all duration-300 flex items-center justify-center space-x-2"
-                  onClick={() => handleDemoLogin('user@demo.com')}
-                  disabled={isLoggingIn}
-                  data-testid="button-demo-user"
-                >
-                  {isLoggingIn ? (
-                    <i className="fas fa-spinner animate-spin"></i>
-                  ) : (
-                    <i className="fas fa-user"></i>
-                  )}
-                  <span className="text-sm">Operator</span>
-                </Button>
-              </div>
             </div>
           </div>
 
           {/* Footer Info */}
           <div className="text-center mt-8">
             <p className="text-gray-500 text-sm">
-              Secure access to logistics platforms
+              Enterprise Resource Planning Gateway
             </p>
             <div className="flex items-center justify-center space-x-6 mt-4 text-gray-400">
               <div className="flex items-center space-x-1">
@@ -300,12 +240,12 @@ export default function LandingPage() {
                 <span className="text-xs">SSL Secured</span>
               </div>
               <div className="flex items-center space-x-1">
-                <i className="fas fa-clock text-blue-400"></i>
-                <span className="text-xs">24/7 Access</span>
+                <i className="fas fa-lock text-blue-400"></i>
+                <span className="text-xs">SSO Protected</span>
               </div>
               <div className="flex items-center space-x-1">
-                <i className="fas fa-globe text-purple-400"></i>
-                <span className="text-xs">Global Network</span>
+                <i className="fas fa-building text-purple-400"></i>
+                <span className="text-xs">Enterprise Ready</span>
               </div>
             </div>
           </div>

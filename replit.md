@@ -7,14 +7,14 @@ SecureGateway is a modern, enterprise-grade web application that serves as a sec
 - Development: Dynamic Replit domains (authentication redirects to production)
 - Legacy: ldplogistic.com
 
-**Recent Updates (Aug 20, 2025):**
-- OAuth configuration permanently fixed using static production URL
-- Eliminated redirect_uri_mismatch errors by using voyagerldp.replit.app exclusively
-- Google Console simplified to single redirect URI: https://voyagerldp.replit.app/api/auth/google/callback
-- Removed all temporary .riker.replit.dev URLs from OAuth configuration
-- Authentication works from any domain but always redirects through production
-- OAuth flow tested and verified with permanent solution
-- LogiSecure Gateway ready for enterprise deployment with stable OAuth configuration
+**Recent Updates (Aug 21, 2025):**
+- Fixed session persistence issue by adjusting cookie configuration for development environment
+- Removed all demo features and buttons to focus on ERP gateway functionality
+- Updated role assignment: kundan@ldplogistic.com gets admin role automatically
+- All other @ldplogistic.com emails receive user access
+- Admin dashboard includes portal management and user management features
+- Added admin stats endpoint for dashboard metrics
+- Application simplified to serve as secure ERP login portal only
 
 # User Preferences
 
