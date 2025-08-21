@@ -3,8 +3,8 @@ import { pgTable, text, varchar, boolean, timestamp, pgEnum } from "drizzle-orm/
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-export const roleEnum = pgEnum('role', ['admin', 'user']);
-export const statusEnum = pgEnum('status', ['active', 'inactive']);
+export const roleEnum = pgEnum('role', ['admin', 'user', 'manager']);
+export const statusEnum = pgEnum('status', ['active', 'inactive', 'pending', 'disabled']);
 
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

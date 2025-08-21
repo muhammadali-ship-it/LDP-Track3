@@ -7,8 +7,8 @@ import { useAuth } from "@/hooks/use-auth";
 import LandingPage from "@/pages/landing";
 import Dashboard from "@/pages/dashboard";
 import AdminDashboard from "@/pages/admin-dashboard";
-import UserManagement from "@/pages/user-management";
-import PortalManagement from "@/pages/portal-management";
+import AdminUsers from "@/pages/admin-users";
+import AdminPortals from "@/pages/admin-portals";
 import NotFound from "@/pages/not-found";
 import ParticleBackground from "@/components/effects/particle-background";
 
@@ -22,8 +22,8 @@ function Router() {
       <Route path="/" component={user ? (user.role === 'admin' ? AdminDashboard : Dashboard) : LandingPage} />
       <Route path="/dashboard" component={user ? Dashboard : LandingPage} />
       <Route path="/admin" component={user?.role === 'admin' ? AdminDashboard : LandingPage} />
-      <Route path="/admin/users" component={user?.role === 'admin' ? UserManagement : LandingPage} />
-      <Route path="/admin/portals" component={user?.role === 'admin' ? PortalManagement : LandingPage} />
+      <Route path="/admin/users" component={user?.role === 'admin' ? AdminUsers : LandingPage} />
+      <Route path="/admin/portals" component={user?.role === 'admin' ? AdminPortals : LandingPage} />
       <Route component={NotFound} />
     </Switch>
   );

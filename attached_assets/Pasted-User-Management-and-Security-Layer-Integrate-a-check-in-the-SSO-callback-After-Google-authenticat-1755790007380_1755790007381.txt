@@ -1,0 +1,38 @@
+User Management and Security Layer:
+
+Integrate a check in the SSO callback: After Google authentication, query the internal database for the user's email. If the user doesn't exist, prevent login and display a message like "Contact admin for approval." Optionally, auto-create a pending user entry and notify admins (but require manual approval for activation).
+Add an admin-only interface to create new users manually (form fields: email, name, role). Roles include 'admin' (full access), 'user' (limited to assigned portals), and 'manager' (placeholder for future definitions, e.g., partial access like viewing reports).
+Include routes and views for admins to list, edit, or delete users.
+
+
+Portal Management:
+
+Create a model for portals with fields: name, URL, description.
+Add an admin-only form to add new portals (input: name, URL, optional description).
+Provide a list view for admins to manage (view, edit, delete) existing portals.
+
+
+Permissions and Assignments:
+
+Use a many-to-many relationship to link users to portals (e.g., via an association table).
+For each user, admins can access a permission assignment page with a checklist (or multi-select dropdown) of all portals, allowing selection of which ones the user can access. Save changes to update permissions.
+
+
+Personalized Dashboard:
+
+After successful login, redirect to a user-specific dashboard.
+Display only the portals assigned to the current user (as clickable links with names and descriptions).
+For admins, show an enhanced dashboard with links to user management, portal management, and full portal list.
+Ensure role-based access control: Restrict non-admins from management routes.
+
+
+General Enhancements:
+
+Use Flask-Login or similar for session handling and @login_required decorators.
+Add basic templates (HTML/Jinja) for forms and views, with flash messages for feedback.
+Implement logout functionality.
+For managers, add a basic placeholder (e.g., same as users but with hooks for future expansions like managing subsets).
+
+
+
+Generate code snippets or modifications to integrate these into the existing app, focusing on models, routes, and templates. Ensure security by validating inputs and enforcing role checks.

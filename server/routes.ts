@@ -25,44 +25,63 @@ if (googleClientId && googleClientSecret) {
     callbackURL: getCallbackURL()
   }, async (accessToken, refreshToken, profile, done) => {
   try {
-    let user = await storage.getUserByGoogleId(profile.id);
+    const email = profile.emails?.[0]?.value || "";
     
-    if (!user) {
-      // Determine role based on email domain
-      const email = profile.emails?.[0]?.value || "";
-      let role: 'admin' | 'user' = 'user';
-      
-      // Admin access for kundan@ldplogistic.com
-      if (email === 'kundan@ldplogistic.com') {
-        role = 'admin';
-        console.log(`Creating admin account for ${email}`);
-      } else if (email.endsWith('@ldplogistic.com')) {
-        // User access for all other @ldplogistic.com emails
-        role = 'user';
-        console.log(`Creating user account for ${email}`);
-      }
-      
-      // Create new user with appropriate role
-      const newUser = await storage.createUser({
-        googleId: profile.id,
-        email: email,
-        name: profile.displayName || "",
-        avatar: profile.photos?.[0]?.value || "",
-        role: role,
-        status: 'active'
-      });
-      console.log(`User created successfully: ${newUser.email} with role: ${newUser.role}`);
-      return done(null, newUser);
-    } else {
-      // Update role if user exists but role needs to be updated
-      if (user.email === 'kundan@ldplogistic.com' && user.role !== 'admin') {
-        console.log(`Updating ${user.email} to admin role`);
-        await storage.updateUser(user.id, { role: 'admin' });
-        user.role = 'admin';
-      }
+    // Check if user is from allowed domain
+    if (!email.endsWith('@ldplogistic.com')) {
+      return done(null, false, { message: 'Access restricted to @ldplogistic.com domain only' });
     }
     
-    return done(null, user ?? undefined);
+    // Check if user exists in database by email first
+    let user = await storage.getUserByEmail(email);
+    
+    if (user) {
+      // User exists - check their status
+      if (user.status === 'disabled') {
+        return done(null, false, { message: 'Your account has been disabled. Please contact administrator.' });
+      }
+      if (user.status === 'pending') {
+        return done(null, false, { message: 'Your account is pending approval. Please contact administrator to activate your account.' });
+      }
+      
+      // Update Google ID if needed
+      if (!user.googleId || user.googleId !== profile.id) {
+        user = await storage.updateUser(user.id, {
+          googleId: profile.id,
+          avatar: profile.photos?.[0]?.value || user.avatar,
+        });
+      }
+      
+      // Special check for kundan@ldplogistic.com to ensure admin role
+      if (user.email === 'kundan@ldplogistic.com' && user.role !== 'admin') {
+        console.log(`Updating ${user.email} to admin role`);
+        user = await storage.updateUser(user.id, { role: 'admin' });
+      }
+      
+      console.log(`User ${user.email} logged in with role: ${user.role}, status: ${user.status}`);
+      return done(null, user);
+      
+    } else {
+      // New user - must be created by admin first
+      // Only auto-create for kundan@ldplogistic.com
+      if (email === 'kundan@ldplogistic.com') {
+        const newUser = await storage.createUser({
+          googleId: profile.id,
+          email: email,
+          name: profile.displayName || "",
+          avatar: profile.photos?.[0]?.value || "",
+          role: 'admin',
+          status: 'active'
+        });
+        console.log(`Admin account auto-created for ${email}`);
+        return done(null, newUser);
+      }
+      
+      // For all other users, they must be added by admin first
+      return done(null, false, { 
+        message: 'No account found. Please contact your administrator to create an account for you.' 
+      });
+    }
   } catch (error) {
     console.error('OAuth error:', error);
     return done(error, undefined);
@@ -107,6 +126,19 @@ const requireAuth = (req: any, res: any, next: any) => {
 };
 
 const requireAdmin = (req: any, res: any, next: any) => {
+  // Check for demo admin in development
+  if (process.env.NODE_ENV !== 'production' && (req.session as any)?.userId === 'demo-admin-001') {
+    req.user = {
+      id: 'demo-admin-001',
+      email: 'admin@demo.voyager',
+      name: 'Demo Admin',
+      avatar: 'https://ui-avatars.com/api/?name=Demo+Admin&background=10b981&color=ffffff',
+      role: 'admin',
+      createdAt: new Date()
+    };
+    return next();
+  }
+  
   if (!req.isAuthenticated() || req.user.role !== 'admin') {
     return res.status(403).json({ message: "Admin access required" });
   }
@@ -263,6 +295,99 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch stats" });
+    }
+  });
+
+  // User Management Routes
+  app.get('/api/admin/users', requireAdmin, async (req, res) => {
+    try {
+      const users = await storage.getAllUsers();
+      res.json(users);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch users" });
+    }
+  });
+
+  app.post('/api/admin/users', requireAdmin, async (req, res) => {
+    try {
+      const { email, name, role, status } = req.body;
+      const newUser = await storage.createUser({
+        email,
+        name,
+        role: role || 'user',
+        status: status || 'pending'
+      });
+      res.json(newUser);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message || "Failed to create user" });
+    }
+  });
+
+  app.patch('/api/admin/users/:userId', requireAdmin, async (req, res) => {
+    try {
+      const { userId } = req.params;
+      const updates = req.body;
+      const updatedUser = await storage.updateUser(userId, updates);
+      res.json(updatedUser);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message || "Failed to update user" });
+    }
+  });
+
+  app.delete('/api/admin/users/:userId', requireAdmin, async (req, res) => {
+    try {
+      const { userId } = req.params;
+      await storage.deleteUser(userId);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(400).json({ message: error.message || "Failed to delete user" });
+    }
+  });
+
+  // Portal Management Routes
+  app.get('/api/admin/portals', requireAdmin, async (req, res) => {
+    try {
+      const portals = await storage.getAllPortals();
+      res.json(portals);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch portals" });
+    }
+  });
+
+  app.post('/api/admin/portals', requireAdmin, async (req, res) => {
+    try {
+      const { name, url, description, icon, status } = req.body;
+      const newPortal = await storage.createPortal({
+        name,
+        url,
+        description,
+        icon: icon || 'fas fa-globe',
+        status: status || 'active'
+      });
+      res.json(newPortal);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message || "Failed to create portal" });
+    }
+  });
+
+  app.patch('/api/admin/portals/:portalId', requireAdmin, async (req, res) => {
+    try {
+      const { portalId } = req.params;
+      const updates = req.body;
+      const updatedPortal = await storage.updatePortal(portalId, updates);
+      res.json(updatedPortal);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message || "Failed to update portal" });
+    }
+  });
+
+  app.delete('/api/admin/portals/:portalId', requireAdmin, async (req, res) => {
+    try {
+      const { portalId } = req.params;
+      await storage.deletePortal(portalId);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(400).json({ message: error.message || "Failed to delete portal" });
     }
   });
 
