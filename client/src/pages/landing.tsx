@@ -212,6 +212,17 @@ export default function LandingPage() {
                 <span className="ml-auto text-xs bg-gray-700/50 px-2 py-1 rounded-full">Soon</span>
               </Button>
             </div>
+            
+            {/* Test Access - For Development */}
+            <div className="mt-6 pt-6 border-t border-gray-800">
+              <a
+                href="/api/auth/test"
+                className="w-full flex items-center justify-center text-gray-600 hover:text-gray-400 text-sm transition-colors duration-200"
+              >
+                <i className="fas fa-flask mr-2"></i>
+                <span>Test Access (Development)</span>
+              </a>
+            </div>
           </div>
 
           {/* Footer Info */}

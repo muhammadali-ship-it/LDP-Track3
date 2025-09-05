@@ -144,6 +144,64 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.use(passport.initialize());
   app.use(passport.session());
 
+  // Test authentication route (for development)
+  app.get('/api/auth/test', async (req: any, res) => {
+    try {
+      // Create or get test user
+      let testUser = await storage.getUserByEmail('test@ldplogistic.com');
+      
+      if (!testUser) {
+        // Create test user if doesn't exist
+        const userId = await storage.createUser({
+          email: 'test@ldplogistic.com',
+          name: 'Test User',
+          googleId: 'test-google-id-123',
+          avatar: 'https://ui-avatars.com/api/?name=Test+User&background=0D8ABC&color=fff',
+          role: 'admin' // Give admin access for testing
+        });
+        testUser = await storage.getUser(userId);
+      }
+      
+      if (!testUser) {
+        return res.status(500).json({ message: 'Failed to create test user' });
+      }
+      
+      // Log in the test user
+      req.logIn(testUser, (err: any) => {
+        if (err) {
+          console.error('Test login error:', err);
+          return res.status(500).json({ message: 'Failed to create test session' });
+        }
+        
+        // Save session
+        req.session.save(async (saveErr: any) => {
+          if (saveErr) {
+            console.error('Session save error:', saveErr);
+            return res.status(500).json({ message: 'Failed to save session' });
+          }
+          
+          // Log the test access
+          storage.logActivity({
+            userId: testUser!.id,
+            userName: testUser!.name,
+            action: 'test_login',
+            portalId: null,
+            portalName: null,
+            ipAddress: req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'Unknown',
+            userAgent: req.headers['user-agent'] || 'Unknown',
+            metadata: JSON.stringify({ testAccess: true })
+          }).catch(console.error);
+          
+          console.log('Test user logged in:', testUser!.email);
+          res.redirect('/dashboard');
+        });
+      });
+    } catch (error) {
+      console.error('Test auth error:', error);
+      res.status(500).json({ message: 'Test authentication failed' });
+    }
+  });
+
   // Auth routes
   if (googleClientId && googleClientSecret) {
     app.get('/api/auth/google', 
