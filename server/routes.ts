@@ -147,27 +147,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Test authentication route (for development)
   app.get('/api/auth/test', async (req: any, res) => {
     try {
-      // Create or get test user
-      let testUser = await storage.getUserByEmail('test@ldplogistic.com');
+      // Create or get test user with Muhammad Ali's email
+      let testUser = await storage.getUserByEmail('muhammad.ali@ldplogistic.com');
       
       if (!testUser) {
         // Create test user if doesn't exist
-        const userId = await storage.createUser({
-          email: 'test@ldplogistic.com',
-          name: 'Test User',
-          googleId: 'test-google-id-123',
-          avatar: 'https://ui-avatars.com/api/?name=Test+User&background=0D8ABC&color=fff',
+        await storage.createUser({
+          email: 'muhammad.ali@ldplogistic.com',
+          name: 'Muhammad Ali',
+          googleId: 'test-google-id-456',
+          avatar: 'https://ui-avatars.com/api/?name=Muhammad+Ali&background=0D8ABC&color=fff',
           role: 'admin' // Give admin access for testing
         });
-        testUser = await storage.getUser(userId);
+        // Fetch the created user
+        testUser = await storage.getUserByEmail('muhammad.ali@ldplogistic.com');
       }
       
       if (!testUser) {
         return res.status(500).json({ message: 'Failed to create test user' });
       }
       
-      // Log in the test user
-      req.logIn(testUser, (err: any) => {
+      // Log in the test user - ensure user object has all required properties
+      const userForSession = {
+        id: testUser.id,
+        email: testUser.email,
+        name: testUser.name,
+        googleId: testUser.googleId,
+        avatar: testUser.avatar,
+        role: testUser.role,
+        status: testUser.status,
+        terminal49Url: testUser.terminal49Url,
+        createdAt: testUser.createdAt,
+        updatedAt: testUser.updatedAt
+      };
+      
+      req.logIn(userForSession, (err: any) => {
         if (err) {
           console.error('Test login error:', err);
           return res.status(500).json({ message: 'Failed to create test session' });
