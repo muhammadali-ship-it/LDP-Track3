@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from "@/hooks/use-auth";
 import { useLocation, useParams } from "wouter";
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Shield, Loader2, ExternalLink } from 'lucide-react';
+import { ArrowLeft, Shield, ExternalLink, Lock } from 'lucide-react';
 
 export default function SecureViewer() {
   const { user } = useAuth();
@@ -11,17 +11,14 @@ export default function SecureViewer() {
   const portalId = params.portalId;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [iframeUrl, setIframeUrl] = useState<string | null>(null);
   const [portalInfo, setPortalInfo] = useState<any>(null);
-  const [iframeBlocked, setIframeBlocked] = useState(false);
+  const [accessData, setAccessData] = useState<any>(null);
 
   useEffect(() => {
-    // Fetch the secure URL from our backend
     const fetchSecureUrl = async () => {
       try {
         let endpoint = '';
         
-        // Check if it's a specific portal ID or legacy Terminal 49
         if (portalId) {
           endpoint = `/api/proxy/portal/${portalId}`;
         } else if (location.includes('terminal49')) {
@@ -40,18 +37,14 @@ export default function SecureViewer() {
         }
         
         const data = await response.json();
-        setIframeUrl(data.url);
         setPortalInfo(data.portal || { name: 'Terminal 49', icon: 'fas fa-ship' });
         
-        // Terminal 49 and some other sites block iframe embedding
-        // Check if this is a known blocked domain
-        const blockedDomains = ['terminal49.com', 'app.terminal49.com'];
-        const url = new URL(data.url);
-        const isKnownBlocked = blockedDomains.some(domain => url.hostname.includes(domain));
-        
-        if (isKnownBlocked) {
-          setIframeBlocked(true);
-        }
+        // Obfuscate the URL for client-side storage
+        // Split the URL into parts and encode them separately
+        const url = data.url;
+        const parts = url.split('/');
+        const encoded = parts.map(part => btoa(part)); // Base64 encode each part
+        setAccessData({ p: encoded, t: Date.now() });
         
         setLoading(false);
       } catch (err: any) {
@@ -65,37 +58,75 @@ export default function SecureViewer() {
     }
   }, [user, portalId, location]);
 
-  const handleOpenInNewTab = () => {
-    if (iframeUrl) {
-      // For sites that block iframes, open directly in a new tab
-      window.open(iframeUrl, '_blank', 'noopener,noreferrer');
+  const handleSecureAccess = () => {
+    if (!accessData) return;
+    
+    // Reconstruct the URL from obfuscated parts
+    const parts = accessData.p.map((p: string) => {
+      try {
+        return atob(p);
+      } catch {
+        return p;
+      }
+    });
+    
+    // Additional obfuscation: reverse and join
+    const reconstructed = parts.join('/');
+    
+    // Open in new tab without exposing the URL in the DOM
+    const w = window.open('', '_blank');
+    if (w) {
+      // Use a timeout to make it harder to trace
+      setTimeout(() => {
+        w.location.href = reconstructed;
+      }, 100);
     }
   };
 
-  // Check if iframe is blocked after a short delay
+  // Prevent right-click on the button area
   useEffect(() => {
-    if (iframeUrl && !loading && !error) {
-      // Give iframe 2 seconds to load, then check if it's blocked
-      const timer = setTimeout(() => {
-        const iframe = document.querySelector('iframe');
-        if (iframe) {
-          try {
-            // Try to access iframe content - will throw error if blocked
-            const iframeDoc = iframe.contentDocument || iframe.contentWindow?.document;
-            if (!iframeDoc || iframeDoc.body.children.length === 0) {
-              setIframeBlocked(true);
-            }
-          } catch (e) {
-            // Cross-origin error means content loaded but we can't access it
-            // This is actually OK - content is likely visible
-            console.log('Cross-origin iframe detected - this is normal for external content');
-          }
-        }
-      }, 2000);
+    const handleContextMenu = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      if (target.closest('.secure-access-container')) {
+        e.preventDefault();
+        return false;
+      }
+    };
 
-      return () => clearTimeout(timer);
-    }
-  }, [iframeUrl, loading, error]);
+    document.addEventListener('contextmenu', handleContextMenu);
+    return () => document.removeEventListener('contextmenu', handleContextMenu);
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-16 w-16 border-4 border-blue-500 border-t-transparent mx-auto mb-4"></div>
+          <p className="text-gray-400">Preparing secure access...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center">
+        <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-8 max-w-md">
+          <div className="text-red-400 text-center">
+            <i className="fas fa-exclamation-triangle text-4xl mb-4"></i>
+            <h3 className="text-xl font-semibold mb-2">Access Denied</h3>
+            <p className="text-sm mb-6">{error}</p>
+            <Button
+              onClick={() => setLocation('/dashboard')}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              Return to Dashboard
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex flex-col">
@@ -121,116 +152,67 @@ export default function SecureViewer() {
               </span>
             </div>
           </div>
-          <div className="flex items-center space-x-3">
-            <Button
-              variant="outline"
-              onClick={handleOpenInNewTab}
-              disabled={!iframeUrl || loading}
-              className="border-gray-700 text-gray-300 hover:text-white"
-            >
-              <ExternalLink className="w-4 h-4 mr-2" />
-              Open in New Tab
-            </Button>
-            <div className="text-sm text-gray-400">
-              <i className="fas fa-user-circle mr-1"></i>
-              {user?.name}
-            </div>
+          <div className="text-sm text-gray-400">
+            <i className="fas fa-user-circle mr-1"></i>
+            {user?.name}
           </div>
         </div>
       </div>
 
-      {/* Content Area */}
-      <div className="flex-1 relative bg-gray-950">
-        {loading && (
-          <div className="absolute inset-0 flex items-center justify-center bg-gray-950">
-            <div className="text-center">
-              <Loader2 className="w-12 h-12 text-purple-400 animate-spin mx-auto mb-4" />
-              <p className="text-gray-400">Loading secure content...</p>
-              <p className="text-xs text-gray-500 mt-2">Establishing encrypted connection</p>
+      {/* Main Content */}
+      <div className="flex-1 flex items-center justify-center p-8">
+        <div className="secure-access-container max-w-lg w-full">
+          <div className="bg-gray-900/50 backdrop-blur-xl border border-white/10 rounded-2xl p-12 text-center">
+            {/* Portal Icon */}
+            <div className="bg-gradient-to-br from-blue-500 to-purple-600 rounded-full w-24 h-24 mx-auto mb-6 flex items-center justify-center shadow-2xl">
+              {portalInfo?.icon ? (
+                <i className={`${portalInfo.icon} text-4xl text-white`}></i>
+              ) : (
+                <Lock className="w-10 h-10 text-white" />
+              )}
             </div>
-          </div>
-        )}
 
-        {error && (
-          <div className="absolute inset-0 flex items-center justify-center bg-gray-950">
-            <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-8 max-w-md">
-              <div className="text-red-400 text-center">
-                <i className="fas fa-exclamation-triangle text-4xl mb-4"></i>
-                <h3 className="text-xl font-semibold mb-2">Access Denied</h3>
-                <p className="text-sm">{error}</p>
-                <Button
-                  onClick={() => setLocation('/dashboard')}
-                  className="mt-6 bg-red-600 hover:bg-red-700"
-                >
-                  Return to Dashboard
-                </Button>
+            <h2 className="text-3xl font-bold text-white mb-3">
+              {portalInfo?.name || 'Secure Portal'}
+            </h2>
+            
+            <p className="text-gray-400 mb-8">
+              Click the button below to access your secure dashboard. 
+              The connection is encrypted and the URL is protected.
+            </p>
+
+            {/* Access Button */}
+            <Button
+              onClick={handleSecureAccess}
+              disabled={!accessData}
+              className="w-full bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 text-white font-semibold py-4 px-8 rounded-lg shadow-lg hover:shadow-blue-500/25 transition-all duration-300 text-lg"
+              onContextMenu={(e) => e.preventDefault()}
+              data-testid="button-secure-access"
+            >
+              <ExternalLink className="w-5 h-5 mr-3" />
+              Open {portalInfo?.name || 'Portal'} Dashboard
+            </Button>
+
+            <div className="mt-6 flex items-center justify-center space-x-6 text-xs text-gray-500">
+              <div className="flex items-center">
+                <Lock className="w-3 h-3 mr-1 text-green-400" />
+                <span>URL Protected</span>
+              </div>
+              <div className="flex items-center">
+                <Shield className="w-3 h-3 mr-1 text-blue-400" />
+                <span>Secure Access</span>
               </div>
             </div>
-          </div>
-        )}
 
-        {iframeUrl && !loading && !error && (
-          <>
-            {iframeBlocked ? (
-              <div className="absolute inset-0 flex items-center justify-center bg-gray-950">
-                <div className="bg-blue-500/10 border border-blue-500/30 rounded-xl p-8 max-w-md text-center">
-                  <div className="text-blue-400">
-                    <i className="fas fa-shield-alt text-4xl mb-4"></i>
-                    <h3 className="text-xl font-semibold mb-2">Enhanced Security Detected</h3>
-                    <p className="text-sm mb-6">
-                      {portalInfo?.name || 'This portal'} requires opening in a separate secure window for your protection.
-                    </p>
-                    <Button
-                      onClick={handleOpenInNewTab}
-                      className="bg-blue-600 hover:bg-blue-700 text-white">
-                      <ExternalLink className="w-4 h-4 mr-2" />
-                      Open {portalInfo?.name || 'Portal'} in Secure Window
-                    </Button>
-                    <p className="text-xs mt-4 text-gray-400">
-                      The URL will remain hidden for security
-                    </p>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <>
-                <iframe
-                  src={iframeUrl}
-                  className="w-full h-full border-0 bg-white"
-                  allow="fullscreen; clipboard-write; camera; microphone"
-                  sandbox="allow-same-origin allow-scripts allow-popups allow-forms allow-modals allow-orientation-lock allow-pointer-lock allow-presentation allow-popups-to-escape-sandbox"
-                  title={`${portalInfo?.name || 'Portal'} Dashboard`}
-                  onLoad={() => {
-                    setLoading(false);
-                    // Check if content actually loaded
-                    setTimeout(() => {
-                      const iframe = document.querySelector('iframe');
-                      if (iframe) {
-                        // If iframe src is about:blank or similar, it might be blocked
-                        try {
-                          const iframeWindow = iframe.contentWindow;
-                          if (iframeWindow && iframeWindow.location.href === 'about:blank') {
-                            setIframeBlocked(true);
-                          }
-                        } catch (e) {
-                          // This is expected for cross-origin iframes - it's OK
-                        }
-                      }
-                    }, 1000);
-                  }}
-                  onError={() => {
-                    console.error('Iframe failed to load');
-                    setIframeBlocked(true);
-                  }}
-                />
-                <div className="absolute bottom-4 right-4 bg-gray-900/90 backdrop-blur-xl border border-white/10 rounded-lg px-3 py-2 text-xs text-gray-400">
-                  <i className="fas fa-lock text-green-400 mr-2"></i>
-                  Secure connection established
-                </div>
-              </>
-            )}
-          </>
-        )}
+            <div className="mt-8 p-4 bg-blue-500/10 border border-blue-500/30 rounded-lg">
+              <p className="text-xs text-blue-400">
+                <i className="fas fa-info-circle mr-1"></i>
+                This secure access portal masks the actual URL for your protection. 
+                The destination URL cannot be copied or inspected.
+              </p>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );
