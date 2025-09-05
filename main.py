@@ -21,20 +21,41 @@ headers = {
 }
 
 try:
-    # Make the API request
-    response = requests.get(api_url, headers=headers)
-    response.raise_for_status()
-
-    # Parse the JSON response
-    shipments_data = response.json()
-
     # Extract and structure the data
     extracted_shipments = []
+    all_shipments_data = []
+    page_url = api_url
+    page_count = 0
     
-    print("Extracting shipment data...")
+    print("Extracting shipment data from all pages...")
     print("=" * 50)
     
-    for shipment in shipments_data.get("data", []):
+    # Fetch all pages of data
+    while page_url:
+        page_count += 1
+        print(f"Fetching page {page_count}...")
+        
+        # Make the API request
+        response = requests.get(page_url, headers=headers)
+        response.raise_for_status()
+        
+        # Parse the JSON response
+        page_data = response.json()
+        all_shipments_data.extend(page_data.get("data", []))
+        
+        # Check for next page
+        links = page_data.get("links", {})
+        page_url = links.get("next")
+        
+        # If next page exists, it might be a relative URL
+        if page_url and not page_url.startswith("http"):
+            page_url = f"https://api.terminal49.com{page_url}"
+    
+    print(f"Total pages fetched: {page_count}")
+    print(f"Total shipments found: {len(all_shipments_data)}")
+    print("=" * 50)
+    
+    for shipment in all_shipments_data:
         shipment_id = shipment.get("id", "")
         attributes = shipment.get("attributes", {})
         
