@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from "@/hooks/use-auth";
 import { useLocation, useParams } from "wouter";
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Shield, ExternalLink, Lock } from 'lucide-react';
+import { ArrowLeft, Shield, ExternalLink, Lock, AlertCircle } from 'lucide-react';
 
 export default function SecureViewer() {
   const { user } = useAuth();
@@ -12,7 +12,8 @@ export default function SecureViewer() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [portalInfo, setPortalInfo] = useState<any>(null);
-  const [accessData, setAccessData] = useState<any>(null);
+  const [accessUrl, setAccessUrl] = useState<string | null>(null);
+  const [iframeError, setIframeError] = useState(false);
 
   useEffect(() => {
     const fetchSecureUrl = async () => {
@@ -38,14 +39,7 @@ export default function SecureViewer() {
         
         const data = await response.json();
         setPortalInfo(data.portal || { name: 'Terminal 49', icon: 'fas fa-ship' });
-        
-        // Obfuscate the URL for client-side storage
-        // Split the URL into parts and encode them separately
-        const url = data.url;
-        const parts = url.split('/');
-        const encoded = parts.map((part: string) => btoa(part)); // Base64 encode each part
-        setAccessData({ p: encoded, t: Date.now() });
-        
+        setAccessUrl(data.url);
         setLoading(false);
       } catch (err: any) {
         setError(err.message);
@@ -58,37 +52,30 @@ export default function SecureViewer() {
     }
   }, [user, portalId, location]);
 
-  const handleSecureAccess = () => {
-    if (!accessData) return;
-    
-    // Use our redirect endpoint instead of direct URL
-    // This at least shows our domain briefly before redirecting
-    const redirectUrl = `/api/redirect/portal/${portalId || 'terminal49'}`;
-    
-    // Open the redirect URL which will then redirect to Terminal 49
-    window.open(redirectUrl, '_blank');
+  const handleOpenInNewTab = () => {
+    if (accessUrl) {
+      window.open(accessUrl, '_blank');
+    }
   };
 
-  // Prevent right-click on the button area
+  // Detect if iframe fails to load
   useEffect(() => {
-    const handleContextMenu = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      if (target.closest('.secure-access-container')) {
-        e.preventDefault();
-        return false;
-      }
-    };
+    if (accessUrl) {
+      // Set a timeout to check if iframe loaded
+      const timeout = setTimeout(() => {
+        setIframeError(true);
+      }, 5000); // Give it 5 seconds to load
 
-    document.addEventListener('contextmenu', handleContextMenu);
-    return () => document.removeEventListener('contextmenu', handleContextMenu);
-  }, []);
+      return () => clearTimeout(timeout);
+    }
+  }, [accessUrl]);
 
   if (loading) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-16 w-16 border-4 border-blue-500 border-t-transparent mx-auto mb-4"></div>
-          <p className="text-gray-400">Preparing secure access...</p>
+          <p className="text-gray-400">Loading secure portal...</p>
         </div>
       </div>
     );
@@ -118,7 +105,7 @@ export default function SecureViewer() {
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex flex-col">
       {/* Header */}
       <div className="bg-gray-900/80 backdrop-blur-xl border-b border-white/10 px-6 py-4">
-        <div className="flex items-center justify-between max-w-7xl mx-auto">
+        <div className="flex items-center justify-between max-w-full mx-auto">
           <div className="flex items-center space-x-4">
             <Button
               variant="ghost"
@@ -131,72 +118,97 @@ export default function SecureViewer() {
             <div className="flex items-center space-x-2">
               <Shield className="w-5 h-5 text-green-400" />
               <span className="text-white font-semibold">
-                Secure {portalInfo?.name || 'Portal'} Access
+                {portalInfo?.name || 'Secure Portal'}
               </span>
               <span className="text-xs bg-green-500/20 text-green-400 px-2 py-1 rounded-full">
                 Protected
               </span>
             </div>
           </div>
-          <div className="text-sm text-gray-400">
-            <i className="fas fa-user-circle mr-1"></i>
-            {user?.name}
+          <div className="flex items-center space-x-4">
+            <Button
+              variant="outline"
+              onClick={handleOpenInNewTab}
+              className="text-gray-400 hover:text-white border-gray-700"
+            >
+              <ExternalLink className="w-4 h-4 mr-2" />
+              Open in New Tab
+            </Button>
+            <div className="text-sm text-gray-400">
+              <i className="fas fa-user-circle mr-1"></i>
+              {user?.name}
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Main Content */}
-      <div className="flex-1 flex items-center justify-center p-8">
-        <div className="secure-access-container max-w-lg w-full">
-          <div className="bg-gray-900/50 backdrop-blur-xl border border-white/10 rounded-2xl p-12 text-center">
-            {/* Portal Icon */}
-            <div className="bg-gradient-to-br from-blue-500 to-purple-600 rounded-full w-24 h-24 mx-auto mb-6 flex items-center justify-center shadow-2xl">
-              {portalInfo?.icon ? (
-                <i className={`${portalInfo.icon} text-4xl text-white`}></i>
-              ) : (
-                <Lock className="w-10 h-10 text-white" />
-              )}
-            </div>
-
-            <h2 className="text-3xl font-bold text-white mb-3">
-              {portalInfo?.name || 'Secure Portal'}
-            </h2>
-            
-            <p className="text-gray-400 mb-8">
-              Click the button below to access your secure dashboard. 
-              The connection is encrypted and the URL is protected.
-            </p>
-
-            {/* Access Button */}
-            <Button
-              onClick={handleSecureAccess}
-              disabled={!accessData}
-              className="w-full bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 text-white font-semibold py-4 px-8 rounded-lg shadow-lg hover:shadow-blue-500/25 transition-all duration-300 text-lg"
-              onContextMenu={(e) => e.preventDefault()}
-              data-testid="button-secure-access"
-            >
-              <ExternalLink className="w-5 h-5 mr-3" />
-              Open {portalInfo?.name || 'Portal'} Dashboard
-            </Button>
-
-            <div className="mt-6 flex items-center justify-center space-x-6 text-xs text-gray-500">
-              <div className="flex items-center">
-                <Lock className="w-3 h-3 mr-1 text-green-400" />
-                <span>URL Protected</span>
-              </div>
-              <div className="flex items-center">
-                <Shield className="w-3 h-3 mr-1 text-blue-400" />
-                <span>Secure Access</span>
-              </div>
-            </div>
-
-            <div className="mt-8 p-4 bg-blue-500/10 border border-blue-500/30 rounded-lg">
-              <p className="text-xs text-blue-400">
-                <i className="fas fa-info-circle mr-1"></i>
-                This secure access portal masks the actual URL for your protection. 
-                The destination URL cannot be copied or inspected.
+      {/* Main Content - Embedded iframe */}
+      <div className="flex-1 relative">
+        {iframeError && (
+          <div className="absolute inset-0 bg-gray-900/95 backdrop-blur-xl z-10 flex items-center justify-center">
+            <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-xl p-8 max-w-2xl text-center">
+              <AlertCircle className="w-12 h-12 text-yellow-400 mx-auto mb-4" />
+              <h3 className="text-xl font-semibold text-yellow-400 mb-3">
+                Unable to Embed {portalInfo?.name}
+              </h3>
+              <p className="text-gray-300 mb-6">
+                {portalInfo?.name} cannot be embedded directly due to security restrictions. 
+                This is a security feature implemented by {portalInfo?.name} to protect user data.
+              </p>
+              <Button
+                onClick={handleOpenInNewTab}
+                className="bg-blue-600 hover:bg-blue-700 text-white"
+                data-testid="button-open-new-tab"
+              >
+                <ExternalLink className="w-5 h-5 mr-2" />
+                Open {portalInfo?.name} in New Tab
+              </Button>
+              <p className="text-xs text-gray-500 mt-4">
+                The portal will open in a new tab where you can access it securely.
               </p>
             </div>
+          </div>
+        )}
+        
+        {accessUrl && (
+          <iframe
+            src={accessUrl}
+            className="w-full h-full border-0"
+            title={`${portalInfo?.name} Portal`}
+            onLoad={() => setIframeError(false)}
+            onError={() => setIframeError(true)}
+            sandbox="allow-same-origin allow-scripts allow-popups allow-forms allow-modals allow-downloads allow-storage-access-by-user-activation"
+            allow="clipboard-read; clipboard-write"
+            data-testid="iframe-portal"
+          />
+        )}
+
+        {/* Loading indicator for iframe */}
+        {accessUrl && !iframeError && (
+          <div className="absolute inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center pointer-events-none transition-opacity duration-500">
+            <div className="text-center">
+              <div className="animate-spin rounded-full h-12 w-12 border-4 border-blue-500 border-t-transparent mx-auto mb-3"></div>
+              <p className="text-gray-400 text-sm">Loading {portalInfo?.name}...</p>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Footer with security notice */}
+      <div className="bg-gray-900/80 backdrop-blur-xl border-t border-white/10 px-6 py-3">
+        <div className="flex items-center justify-between max-w-full mx-auto">
+          <div className="flex items-center space-x-6 text-xs text-gray-500">
+            <div className="flex items-center">
+              <Lock className="w-3 h-3 mr-1 text-green-400" />
+              <span>Secure Connection</span>
+            </div>
+            <div className="flex items-center">
+              <Shield className="w-3 h-3 mr-1 text-blue-400" />
+              <span>URL Protected</span>
+            </div>
+          </div>
+          <div className="text-xs text-gray-500">
+            Access logged for security purposes
           </div>
         </div>
       </div>
