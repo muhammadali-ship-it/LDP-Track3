@@ -3,10 +3,10 @@ import requests
 import json
 
 # Retrieve the API key from Replit Secrets
-api_key = os.environ.get('c4Bt5vHNabJKQ8ChS3oSF9R5')
+api_key = os.environ.get('TERMINAL49_API_KEY')
 
 if not api_key:
-    print("Error: API key not found. Make sure you've set it up in Replit Secrets.")
+    print("Error: TERMINAL49_API_KEY not found. Make sure you've set it up in Replit Secrets.")
     exit()
 
 # Define the API endpoint for listing shipments
