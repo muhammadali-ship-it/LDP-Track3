@@ -252,6 +252,53 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   
   // Secure Terminal 49 Proxy Route - Returns URL for iframe
+  // Redirect endpoint for masked portals
+  app.get('/api/redirect/portal/:portalId', requireAuth, async (req: any, res) => {
+    try {
+      const { portalId } = req.params;
+      const userId = req.user.id;
+      
+      // Get user's portal access
+      const userAccess = await storage.getUserPortalAccess(userId);
+      const portalAccess = userAccess.find((access: any) => access.portalId === portalId);
+      
+      if (!portalAccess) {
+        return res.status(403).send('Access denied');
+      }
+      
+      // Get the actual portal URL
+      const portalUrl = portalAccess.customUrl || portalAccess.portal.url;
+      
+      // Log access
+      try {
+        const ipAddress = req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'Unknown';
+        const userAgent = req.headers['user-agent'] || 'Unknown';
+        
+        await storage.logActivity({
+          userId: userId,
+          userName: req.user.name,
+          action: 'portal_access',
+          portalId: portalId,
+          portalName: portalAccess.portal.name,
+          ipAddress: String(ipAddress),
+          userAgent: String(userAgent),
+          metadata: JSON.stringify({ 
+            accessType: 'redirect',
+            masked: true
+          })
+        });
+      } catch (logError) {
+        console.error('Failed to log portal access:', logError);
+      }
+      
+      // Redirect to the actual URL
+      res.redirect(portalUrl);
+    } catch (error) {
+      console.error('Portal redirect error:', error);
+      res.status(500).send('Failed to access portal');
+    }
+  });
+
   // Generic secure proxy endpoint for masked portals
   app.get('/api/proxy/portal/:portalId', requireAuth, async (req: any, res) => {
     try {
@@ -327,6 +374,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Secure portal proxy error:', error);
       res.status(500).json({ message: "Failed to access portal securely" });
+    }
+  });
+
+  // Terminal 49 redirect endpoint
+  app.get('/api/redirect/portal/terminal49', requireAuth, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.id);
+      
+      if (!user || !user.terminal49Url) {
+        return res.status(403).send('Access denied. No Terminal 49 dashboard configured.');
+      }
+      
+      // Log access
+      try {
+        const ipAddress = req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'Unknown';
+        const userAgent = req.headers['user-agent'] || 'Unknown';
+        
+        const portals = await storage.getAllPortals();
+        const terminal49Portal = portals.find(p => p.name === 'Terminal 49');
+        
+        await storage.logActivity({
+          userId: user.id,
+          userName: user.name,
+          action: 'portal_access',
+          portalId: terminal49Portal?.id || null,
+          portalName: 'Terminal 49',
+          ipAddress: String(ipAddress),
+          userAgent: String(userAgent),
+          metadata: JSON.stringify({ 
+            accessType: 'redirect',
+            masked: true
+          })
+        });
+      } catch (logError) {
+        console.error('Failed to log portal access:', logError);
+      }
+      
+      // Redirect to Terminal 49
+      res.redirect(user.terminal49Url);
+    } catch (error) {
+      console.error('Terminal 49 redirect error:', error);
+      res.status(500).send('Failed to access Terminal 49');
     }
   });
 

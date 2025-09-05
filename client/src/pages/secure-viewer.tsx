@@ -43,7 +43,7 @@ export default function SecureViewer() {
         // Split the URL into parts and encode them separately
         const url = data.url;
         const parts = url.split('/');
-        const encoded = parts.map(part => btoa(part)); // Base64 encode each part
+        const encoded = parts.map((part: string) => btoa(part)); // Base64 encode each part
         setAccessData({ p: encoded, t: Date.now() });
         
         setLoading(false);
@@ -61,26 +61,12 @@ export default function SecureViewer() {
   const handleSecureAccess = () => {
     if (!accessData) return;
     
-    // Reconstruct the URL from obfuscated parts
-    const parts = accessData.p.map((p: string) => {
-      try {
-        return atob(p);
-      } catch {
-        return p;
-      }
-    });
+    // Use our redirect endpoint instead of direct URL
+    // This at least shows our domain briefly before redirecting
+    const redirectUrl = `/api/redirect/portal/${portalId || 'terminal49'}`;
     
-    // Additional obfuscation: reverse and join
-    const reconstructed = parts.join('/');
-    
-    // Open in new tab without exposing the URL in the DOM
-    const w = window.open('', '_blank');
-    if (w) {
-      // Use a timeout to make it harder to trace
-      setTimeout(() => {
-        w.location.href = reconstructed;
-      }, 100);
-    }
+    // Open the redirect URL which will then redirect to Terminal 49
+    window.open(redirectUrl, '_blank');
   };
 
   // Prevent right-click on the button area
