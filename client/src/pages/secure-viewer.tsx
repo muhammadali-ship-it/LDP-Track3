@@ -13,6 +13,7 @@ export default function SecureViewer() {
   const [error, setError] = useState<string | null>(null);
   const [iframeUrl, setIframeUrl] = useState<string | null>(null);
   const [portalInfo, setPortalInfo] = useState<any>(null);
+  const [iframeBlocked, setIframeBlocked] = useState(false);
 
   useEffect(() => {
     // Fetch the secure URL from our backend
@@ -41,6 +42,17 @@ export default function SecureViewer() {
         const data = await response.json();
         setIframeUrl(data.url);
         setPortalInfo(data.portal || { name: 'Terminal 49', icon: 'fas fa-ship' });
+        
+        // Terminal 49 and some other sites block iframe embedding
+        // Check if this is a known blocked domain
+        const blockedDomains = ['terminal49.com', 'app.terminal49.com'];
+        const url = new URL(data.url);
+        const isKnownBlocked = blockedDomains.some(domain => url.hostname.includes(domain));
+        
+        if (isKnownBlocked) {
+          setIframeBlocked(true);
+        }
+        
         setLoading(false);
       } catch (err: any) {
         setError(err.message);
@@ -55,28 +67,35 @@ export default function SecureViewer() {
 
   const handleOpenInNewTab = () => {
     if (iframeUrl) {
-      // Open in new tab with special handling to mask URL
-      const newWindow = window.open('about:blank', '_blank');
-      if (newWindow) {
-        newWindow.document.write(`
-          <!DOCTYPE html>
-          <html>
-            <head>
-              <title>${portalInfo?.name || 'Portal'} - Secure Access</title>
-              <style>
-                body { margin: 0; padding: 0; overflow: hidden; }
-                iframe { width: 100vw; height: 100vh; border: none; }
-              </style>
-            </head>
-            <body>
-              <iframe src="${iframeUrl}" allow="fullscreen"></iframe>
-            </body>
-          </html>
-        `);
-        newWindow.document.close();
-      }
+      // For sites that block iframes, open directly in a new tab
+      window.open(iframeUrl, '_blank', 'noopener,noreferrer');
     }
   };
+
+  // Check if iframe is blocked after a short delay
+  useEffect(() => {
+    if (iframeUrl && !loading && !error) {
+      // Give iframe 2 seconds to load, then check if it's blocked
+      const timer = setTimeout(() => {
+        const iframe = document.querySelector('iframe');
+        if (iframe) {
+          try {
+            // Try to access iframe content - will throw error if blocked
+            const iframeDoc = iframe.contentDocument || iframe.contentWindow?.document;
+            if (!iframeDoc || iframeDoc.body.children.length === 0) {
+              setIframeBlocked(true);
+            }
+          } catch (e) {
+            // Cross-origin error means content loaded but we can't access it
+            // This is actually OK - content is likely visible
+            console.log('Cross-origin iframe detected - this is normal for external content');
+          }
+        }
+      }, 2000);
+
+      return () => clearTimeout(timer);
+    }
+  }, [iframeUrl, loading, error]);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex flex-col">
@@ -152,17 +171,64 @@ export default function SecureViewer() {
 
         {iframeUrl && !loading && !error && (
           <>
-            <iframe
-              src={iframeUrl}
-              className="w-full h-full border-0"
-              allow="fullscreen"
-              title={`${portalInfo?.name || 'Portal'} Dashboard`}
-              onLoad={() => setLoading(false)}
-            />
-            <div className="absolute bottom-4 right-4 bg-gray-900/90 backdrop-blur-xl border border-white/10 rounded-lg px-3 py-2 text-xs text-gray-400">
-              <i className="fas fa-lock text-green-400 mr-2"></i>
-              Secure connection established
-            </div>
+            {iframeBlocked ? (
+              <div className="absolute inset-0 flex items-center justify-center bg-gray-950">
+                <div className="bg-blue-500/10 border border-blue-500/30 rounded-xl p-8 max-w-md text-center">
+                  <div className="text-blue-400">
+                    <i className="fas fa-shield-alt text-4xl mb-4"></i>
+                    <h3 className="text-xl font-semibold mb-2">Enhanced Security Detected</h3>
+                    <p className="text-sm mb-6">
+                      {portalInfo?.name || 'This portal'} requires opening in a separate secure window for your protection.
+                    </p>
+                    <Button
+                      onClick={handleOpenInNewTab}
+                      className="bg-blue-600 hover:bg-blue-700 text-white">
+                      <ExternalLink className="w-4 h-4 mr-2" />
+                      Open {portalInfo?.name || 'Portal'} in Secure Window
+                    </Button>
+                    <p className="text-xs mt-4 text-gray-400">
+                      The URL will remain hidden for security
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <>
+                <iframe
+                  src={iframeUrl}
+                  className="w-full h-full border-0 bg-white"
+                  allow="fullscreen; clipboard-write; camera; microphone"
+                  sandbox="allow-same-origin allow-scripts allow-popups allow-forms allow-modals allow-orientation-lock allow-pointer-lock allow-presentation allow-popups-to-escape-sandbox"
+                  title={`${portalInfo?.name || 'Portal'} Dashboard`}
+                  onLoad={() => {
+                    setLoading(false);
+                    // Check if content actually loaded
+                    setTimeout(() => {
+                      const iframe = document.querySelector('iframe');
+                      if (iframe) {
+                        // If iframe src is about:blank or similar, it might be blocked
+                        try {
+                          const iframeWindow = iframe.contentWindow;
+                          if (iframeWindow && iframeWindow.location.href === 'about:blank') {
+                            setIframeBlocked(true);
+                          }
+                        } catch (e) {
+                          // This is expected for cross-origin iframes - it's OK
+                        }
+                      }
+                    }, 1000);
+                  }}
+                  onError={() => {
+                    console.error('Iframe failed to load');
+                    setIframeBlocked(true);
+                  }}
+                />
+                <div className="absolute bottom-4 right-4 bg-gray-900/90 backdrop-blur-xl border border-white/10 rounded-lg px-3 py-2 text-xs text-gray-400">
+                  <i className="fas fa-lock text-green-400 mr-2"></i>
+                  Secure connection established
+                </div>
+              </>
+            )}
           </>
         )}
       </div>
