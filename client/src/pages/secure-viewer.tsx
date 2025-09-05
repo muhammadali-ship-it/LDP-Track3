@@ -1,21 +1,35 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from "@/hooks/use-auth";
-import { useLocation } from "wouter";
+import { useLocation, useParams } from "wouter";
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Shield, Loader2, ExternalLink } from 'lucide-react';
 
 export default function SecureViewer() {
   const { user } = useAuth();
   const [location, setLocation] = useLocation();
+  const params = useParams();
+  const portalId = params.portalId;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [iframeUrl, setIframeUrl] = useState<string | null>(null);
+  const [portalInfo, setPortalInfo] = useState<any>(null);
 
   useEffect(() => {
     // Fetch the secure URL from our backend
     const fetchSecureUrl = async () => {
       try {
-        const response = await fetch('/api/proxy/terminal49/url', {
+        let endpoint = '';
+        
+        // Check if it's a specific portal ID or legacy Terminal 49
+        if (portalId) {
+          endpoint = `/api/proxy/portal/${portalId}`;
+        } else if (location.includes('terminal49')) {
+          endpoint = '/api/proxy/terminal49/url';
+        } else {
+          throw new Error('Invalid secure viewer route');
+        }
+        
+        const response = await fetch(endpoint, {
           credentials: 'include'
         });
         
@@ -26,6 +40,7 @@ export default function SecureViewer() {
         
         const data = await response.json();
         setIframeUrl(data.url);
+        setPortalInfo(data.portal || { name: 'Terminal 49', icon: 'fas fa-ship' });
         setLoading(false);
       } catch (err: any) {
         setError(err.message);
@@ -36,7 +51,7 @@ export default function SecureViewer() {
     if (user) {
       fetchSecureUrl();
     }
-  }, [user]);
+  }, [user, portalId, location]);
 
   const handleOpenInNewTab = () => {
     if (iframeUrl) {
@@ -47,7 +62,7 @@ export default function SecureViewer() {
           <!DOCTYPE html>
           <html>
             <head>
-              <title>Terminal 49 - Secure Access</title>
+              <title>${portalInfo?.name || 'Portal'} - Secure Access</title>
               <style>
                 body { margin: 0; padding: 0; overflow: hidden; }
                 iframe { width: 100vw; height: 100vh; border: none; }
@@ -79,7 +94,9 @@ export default function SecureViewer() {
             </Button>
             <div className="flex items-center space-x-2">
               <Shield className="w-5 h-5 text-green-400" />
-              <span className="text-white font-semibold">Secure Terminal 49 Access</span>
+              <span className="text-white font-semibold">
+                Secure {portalInfo?.name || 'Portal'} Access
+              </span>
               <span className="text-xs bg-green-500/20 text-green-400 px-2 py-1 rounded-full">
                 Protected
               </span>
@@ -139,7 +156,7 @@ export default function SecureViewer() {
               src={iframeUrl}
               className="w-full h-full border-0"
               allow="fullscreen"
-              title="Terminal 49 Dashboard"
+              title={`${portalInfo?.name || 'Portal'} Dashboard`}
               onLoad={() => setLoading(false)}
             />
             <div className="absolute bottom-4 right-4 bg-gray-900/90 backdrop-blur-xl border border-white/10 rounded-lg px-3 py-2 text-xs text-gray-400">

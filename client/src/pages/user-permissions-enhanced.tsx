@@ -10,12 +10,13 @@ import { useAuth } from "@/hooks/use-auth";
 import { Badge } from "@/components/ui/badge";
 import { queryClient, apiRequest } from '@/lib/queryClient';
 import { User, Portal } from '@/../../shared/schema';
-import { ChevronLeft, Save, Shield, Globe, Link, AlertCircle } from 'lucide-react';
+import { ChevronLeft, Save, Shield, Globe, Link, AlertCircle, Eye, EyeOff } from 'lucide-react';
 
 interface PortalAccess {
   portalId: string;
   portal: Portal;
   customUrl?: string | null;
+  maskUrl?: boolean;
 }
 
 export default function UserPermissionsEnhanced() {
@@ -24,7 +25,7 @@ export default function UserPermissionsEnhanced() {
   const [location, setLocation] = useLocation();
   const { logout } = useAuth();
   const { toast } = useToast();
-  const [portalAccess, setPortalAccess] = useState<Map<string, { enabled: boolean; customUrl: string }>>(new Map());
+  const [portalAccess, setPortalAccess] = useState<Map<string, { enabled: boolean; customUrl: string; maskUrl: boolean }>>(new Map());
   
   const handleNavigation = (path: string) => {
     setLocation(path);
@@ -50,21 +51,23 @@ export default function UserPermissionsEnhanced() {
 
   // Initialize portal access when data loads
   useEffect(() => {
-    const newAccess = new Map<string, { enabled: boolean; customUrl: string }>();
+    const newAccess = new Map<string, { enabled: boolean; customUrl: string; maskUrl: boolean }>();
     
     // Initialize all portals as disabled
     portals.forEach(portal => {
       newAccess.set(portal.id, { 
         enabled: false, 
-        customUrl: '' 
+        customUrl: '',
+        maskUrl: false 
       });
     });
     
-    // Enable portals the user has access to and set custom URLs
+    // Enable portals the user has access to and set custom URLs and mask settings
     userPortalAccess.forEach(access => {
       newAccess.set(access.portalId, {
         enabled: true,
-        customUrl: access.customUrl || ''
+        customUrl: access.customUrl || '',
+        maskUrl: access.maskUrl || false
       });
     });
     
@@ -78,7 +81,8 @@ export default function UserPermissionsEnhanced() {
         .filter(([_, access]) => access.enabled)
         .map(([portalId, access]) => ({
           portalId,
-          customUrl: access.customUrl || null
+          customUrl: access.customUrl || null,
+          maskUrl: access.maskUrl
         }));
       
       return apiRequest('PUT', `/api/admin/users/${userId}/portals`, { 
@@ -104,16 +108,50 @@ export default function UserPermissionsEnhanced() {
 
   const handleCheckboxChange = (portalId: string, checked: boolean) => {
     const newAccess = new Map(portalAccess);
-    const current = newAccess.get(portalId) || { enabled: false, customUrl: '' };
+    const current = newAccess.get(portalId) || { enabled: false, customUrl: '', maskUrl: false };
     newAccess.set(portalId, { ...current, enabled: checked });
     setPortalAccess(newAccess);
   };
   
   const handleUrlChange = (portalId: string, url: string) => {
     const newAccess = new Map(portalAccess);
-    const current = newAccess.get(portalId) || { enabled: false, customUrl: '' };
+    const current = newAccess.get(portalId) || { enabled: false, customUrl: '', maskUrl: false };
     newAccess.set(portalId, { ...current, customUrl: url });
     setPortalAccess(newAccess);
+  };
+
+  const handleMaskToggle = async (portalId: string) => {
+    if (!userId) return;
+    
+    const newAccess = new Map(portalAccess);
+    const current = newAccess.get(portalId) || { enabled: false, customUrl: '', maskUrl: false };
+    const newMaskValue = !current.maskUrl;
+    
+    // Update local state optimistically
+    newAccess.set(portalId, { ...current, maskUrl: newMaskValue });
+    setPortalAccess(newAccess);
+    
+    // Update on the server
+    try {
+      await apiRequest('PUT', `/api/admin/users/${userId}/portals/${portalId}/mask`, {
+        maskUrl: newMaskValue
+      });
+      
+      toast({
+        title: newMaskValue ? "URL Masked" : "URL Unmasked",
+        description: `URL for this portal will ${newMaskValue ? 'be hidden' : 'be visible'} to the user.`,
+      });
+    } catch (error: any) {
+      // Revert on error
+      newAccess.set(portalId, current);
+      setPortalAccess(newAccess);
+      
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: error.message || "Failed to update mask status",
+      });
+    }
   };
 
   const handleSavePermissions = () => {
@@ -289,7 +327,7 @@ export default function UserPermissionsEnhanced() {
             ) : (
               <div className="space-y-4">
                 {portals.map((portal) => {
-                  const access = portalAccess.get(portal.id) || { enabled: false, customUrl: '' };
+                  const access = portalAccess.get(portal.id) || { enabled: false, customUrl: '', maskUrl: false };
                   return (
                     <div
                       key={portal.id}
@@ -339,13 +377,38 @@ export default function UserPermissionsEnhanced() {
                           {/* Custom URL Input */}
                           {access.enabled && (
                             <div className="mt-3 ml-11">
-                              <div className="flex items-center gap-2 mb-1">
-                                <Link className="w-4 h-4 text-gray-400" />
-                                <Label className="text-sm text-gray-400">
-                                  {portal.requiresCustomUrl ? 'Custom URL (Required)' : 'Custom URL (Optional)'}
-                                </Label>
-                                {portal.requiresCustomUrl && (
-                                  <AlertCircle className="w-4 h-4 text-orange-400" />
+                              <div className="flex items-center justify-between mb-1">
+                                <div className="flex items-center gap-2">
+                                  <Link className="w-4 h-4 text-gray-400" />
+                                  <Label className="text-sm text-gray-400">
+                                    {portal.requiresCustomUrl ? 'Custom URL (Required)' : 'Custom URL (Optional)'}
+                                  </Label>
+                                  {portal.requiresCustomUrl && (
+                                    <AlertCircle className="w-4 h-4 text-orange-400" />
+                                  )}
+                                </div>
+                                {/* URL Masking Toggle */}
+                                {(access.customUrl || portal.url) && (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => handleMaskToggle(portal.id)}
+                                    className="text-xs flex items-center gap-1 px-2 py-1"
+                                    data-testid={`button-mask-${portal.id}`}
+                                  >
+                                    {access.maskUrl ? (
+                                      <>
+                                        <EyeOff className="w-3 h-3" />
+                                        <span>URL Hidden</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Eye className="w-3 h-3" />
+                                        <span>URL Visible</span>
+                                      </>
+                                    )}
+                                  </Button>
                                 )}
                               </div>
                               <Input
@@ -358,7 +421,15 @@ export default function UserPermissionsEnhanced() {
                                 onChange={(e) => handleUrlChange(portal.id, e.target.value)}
                                 className="bg-gray-900/50 border-gray-600 text-white placeholder-gray-500"
                               />
-                              {!portal.requiresCustomUrl && (
+                              {access.maskUrl && (
+                                <div className="flex items-center gap-2 mt-2 p-2 bg-blue-500/10 border border-blue-500/30 rounded-md">
+                                  <EyeOff className="w-3 h-3 text-blue-400" />
+                                  <p className="text-xs text-blue-400">
+                                    URL will be hidden from the user. Access will be through a secure viewer.
+                                  </p>
+                                </div>
+                              )}
+                              {!portal.requiresCustomUrl && !access.maskUrl && (
                                 <p className="text-xs text-gray-500 mt-1">
                                   Default: {portal.url}
                                 </p>

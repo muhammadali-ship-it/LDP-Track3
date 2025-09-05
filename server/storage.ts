@@ -28,7 +28,8 @@ export interface IStorage {
   getUserPortalIds(userId: string): Promise<string[]>;
   updateUserPortals(userId: string, portalIds: string[]): Promise<void>;
   getUserPortalAccess(userId: string): Promise<any[]>;
-  updateUserPortalAccess(userId: string, portalAccess: Array<{portalId: string, customUrl?: string | null}>): Promise<void>;
+  updateUserPortalAccess(userId: string, portalAccess: Array<{portalId: string, customUrl?: string | null, maskUrl?: boolean}>): Promise<void>;
+  updatePortalMaskStatus(userId: string, portalId: string, maskUrl: boolean): Promise<void>;
   
   // System stats
   getSystemStats(): Promise<{
@@ -218,6 +219,7 @@ export class DatabaseStorage implements IStorage {
         id: userPortalAccess.id,
         portalId: userPortalAccess.portalId,
         customUrl: userPortalAccess.customUrl,
+        maskUrl: userPortalAccess.maskUrl,
         portal: portals
       })
       .from(userPortalAccess)
@@ -226,20 +228,37 @@ export class DatabaseStorage implements IStorage {
     return access;
   }
   
-  async updateUserPortalAccess(userId: string, portalAccess: Array<{portalId: string, customUrl?: string | null}>): Promise<void> {
+  async updateUserPortalAccess(userId: string, portalAccess: Array<{portalId: string, customUrl?: string | null, maskUrl?: boolean}>): Promise<void> {
     // First, delete all existing access for this user
     await db.delete(userPortalAccess).where(eq(userPortalAccess.userId, userId));
     
-    // Then, add new access with custom URLs if provided
+    // Then, add new access with custom URLs and mask settings
     if (portalAccess.length > 0) {
       await db.insert(userPortalAccess).values(
         portalAccess.map(access => ({
           userId,
           portalId: access.portalId,
-          customUrl: access.customUrl || null
+          customUrl: access.customUrl || null,
+          maskUrl: access.maskUrl || false
         }))
       );
     }
+  }
+
+  async updatePortalMaskStatus(userId: string, portalId: string, maskUrl: boolean): Promise<void> {
+    const { and } = await import('drizzle-orm');
+    await db
+      .update(userPortalAccess)
+      .set({ 
+        maskUrl: maskUrl,
+        updatedAt: new Date()
+      })
+      .where(
+        and(
+          eq(userPortalAccess.userId, userId),
+          eq(userPortalAccess.portalId, portalId)
+        )
+      );
   }
 
   async getSystemStats(): Promise<{

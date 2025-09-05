@@ -38,6 +38,7 @@ export const userPortalAccess = pgTable("user_portal_access", {
   userId: varchar("user_id").references(() => users.id, { onDelete: 'cascade' }).notNull(),
   portalId: varchar("portal_id").references(() => portals.id, { onDelete: 'cascade' }).notNull(),
   customUrl: text("custom_url"), // User-specific URL override for this portal
+  maskUrl: boolean("mask_url").default(false).notNull(), // Whether to hide the actual URL from the user
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

@@ -252,6 +252,85 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   
   // Secure Terminal 49 Proxy Route - Returns URL for iframe
+  // Generic secure proxy endpoint for masked portals
+  app.get('/api/proxy/portal/:portalId', requireAuth, async (req: any, res) => {
+    try {
+      const { portalId } = req.params;
+      const userId = req.user.id;
+      
+      // Get user's portal access with mask settings
+      const userAccess = await storage.getUserPortalAccess(userId);
+      const portalAccess = userAccess.find((access: any) => access.portalId === portalId);
+      
+      if (!portalAccess) {
+        console.log(`Portal access denied for user ${req.user.email}: No access to portal ${portalId}`);
+        return res.status(403).json({ 
+          message: "Access denied. You don't have access to this portal." 
+        });
+      }
+      
+      // Check if this portal should be masked
+      if (!portalAccess.maskUrl) {
+        return res.status(400).json({ 
+          message: "This portal doesn't require secure access." 
+        });
+      }
+      
+      // Get the actual portal URL (either custom or default)
+      const portalUrl = portalAccess.customUrl || portalAccess.portal.url;
+      
+      // Validate URL is HTTPS
+      const url = new URL(portalUrl);
+      if (url.protocol !== 'https:') {
+        console.error(`Insecure portal URL attempted for user ${req.user.email}`);
+        return res.status(400).json({ 
+          message: "Security error: Portal URL must use HTTPS." 
+        });
+      }
+      
+      // Log access for auditing (without logging the full URL)
+      console.log(`Secure portal access granted for user ${req.user.email} to ${portalAccess.portal.name} at ${new Date().toISOString()}`);
+      
+      // Log portal access activity
+      try {
+        const ipAddress = req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'Unknown';
+        const userAgent = req.headers['user-agent'] || 'Unknown';
+        
+        await storage.logActivity({
+          userId: userId,
+          userName: req.user.name,
+          action: 'portal_access',
+          portalId: portalId,
+          portalName: portalAccess.portal.name,
+          ipAddress: String(ipAddress),
+          userAgent: String(userAgent),
+          metadata: JSON.stringify({ 
+            accessType: 'secure_viewer',
+            masked: true
+          })
+        });
+      } catch (logError) {
+        console.error('Failed to log portal access:', logError);
+      }
+      
+      // Return the URL and portal info for iframe use
+      res.json({ 
+        url: portalUrl,
+        portal: {
+          id: portalAccess.portal.id,
+          name: portalAccess.portal.name,
+          icon: portalAccess.portal.icon
+        },
+        user: req.user.email,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      console.error('Secure portal proxy error:', error);
+      res.status(500).json({ message: "Failed to access portal securely" });
+    }
+  });
+
+  // Legacy Terminal 49 endpoint (kept for backward compatibility)
   app.get('/api/proxy/terminal49/url', requireAuth, async (req: any, res) => {
     try {
       const user = await storage.getUser(req.user.id);
@@ -349,21 +428,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const allPortals = await storage.getAllPortals();
         res.json(allPortals);
       } else {
-        // Regular users get only their assigned portals with custom URLs if available
+        // Regular users get only their assigned portals with custom URLs and mask settings
+        const userAccess = await storage.getUserPortalAccess(req.user.id);
         const userWithPortals = await storage.getUserWithPortals(req.user.id);
         const portals = userWithPortals?.portals || [];
         
         // For Terminal 49, check if user has a terminal49Url and use proxy route
         const fullUser = await storage.getUser(req.user.id);
         const modifiedPortals = portals.map(portal => {
+          // Find the access settings for this portal
+          const access = userAccess.find((a: any) => a.portalId === portal.id);
+          
+          // Check if URL should be masked
+          if (access?.maskUrl) {
+            return {
+              ...portal,
+              url: access.customUrl || portal.url, // Keep the actual URL for display purposes
+              isSecureProxy: true,
+              maskUrl: true,
+              portalId: portal.id // Pass portal ID for secure viewer
+            };
+          }
+          
+          // Legacy Terminal 49 handling
           if (portal.name === 'Terminal 49' && fullUser?.terminal49Url) {
-            // Replace the URL with our secure proxy route
             return {
               ...portal,
               url: '/api/proxy/terminal49',
-              isSecureProxy: true
+              isSecureProxy: true,
+              isLegacyTerminal49: true // Flag for legacy handling
             };
           }
+          
+          // Use custom URL if available
+          if (access?.customUrl) {
+            return {
+              ...portal,
+              url: access.customUrl
+            };
+          }
+          
           return portal;
         });
         
@@ -639,6 +743,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ success: true, message: "Portal permissions updated" });
     } catch (error) {
       res.status(500).json({ message: "Failed to update portal permissions" });
+    }
+  });
+
+  // Toggle URL masking for a user's portal
+  app.put('/api/admin/users/:userId/portals/:portalId/mask', requireAdmin, async (req, res) => {
+    try {
+      const { userId, portalId } = req.params;
+      const { maskUrl } = req.body;
+      
+      await storage.updatePortalMaskStatus(userId, portalId, maskUrl);
+      res.json({ success: true, maskUrl });
+    } catch (error) {
+      console.error('Error updating portal mask status:', error);
+      res.status(500).json({ message: 'Failed to update portal mask status' });
     }
   });
 

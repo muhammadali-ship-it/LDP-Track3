@@ -30,6 +30,7 @@ function Router() {
       <Route path="/admin/portals" component={user?.role === 'admin' ? AdminPortals : LandingPage} />
       <Route path="/admin/activity" component={user?.role === 'admin' ? AdminActivityLogs : LandingPage} />
       <Route path="/secure-viewer/terminal49" component={user ? SecureViewer : LandingPage} />
+      <Route path="/secure-viewer/portal/:portalId" component={user ? SecureViewer : LandingPage} />
       <Route component={NotFound} />
     </Switch>
   );

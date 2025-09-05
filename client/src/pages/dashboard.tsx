@@ -8,6 +8,9 @@ import { Globe, Home, LogOut, Compass, ExternalLink, Shield, Activity } from "lu
 
 interface PortalWithProxy extends Portal {
   isSecureProxy?: boolean;
+  maskUrl?: boolean;
+  portalId?: string;
+  isLegacyTerminal49?: boolean;
 }
 
 export default function Dashboard() {
@@ -20,10 +23,16 @@ export default function Dashboard() {
   });
 
   const handleOpenPortal = (portal: PortalWithProxy) => {
-    // Check if this is a secure proxy (Terminal 49)
-    if (portal.isSecureProxy) {
-      // For Terminal 49, open a secure viewer page instead of direct redirect
+    // Check if URL is masked and should use secure proxy
+    if (portal.maskUrl && portal.portalId) {
+      // For masked portals, open secure viewer with portal ID
+      setLocation(`/secure-viewer/portal/${portal.portalId}`);
+    } else if (portal.isLegacyTerminal49) {
+      // Legacy Terminal 49 handling
       setLocation(`/secure-viewer/terminal49`);
+    } else if (portal.isSecureProxy) {
+      // Other secure proxy portals
+      setLocation(`/secure-viewer/portal/${portal.id}`);
     } else {
       // Regular portal - open directly
       window.open(portal.url, '_blank', 'noopener,noreferrer');
@@ -159,11 +168,11 @@ export default function Dashboard() {
                       className="w-full bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white font-semibold py-2 px-4 rounded-lg shadow-lg hover:shadow-purple-500/25 transition-all duration-300 flex items-center justify-center space-x-2 group"
                       onClick={() => handleOpenPortal(portal)}
                       data-testid={`button-access-portal-${portal.id}`}
-                      title={portal.isSecureProxy ? 'Secure Terminal 49 Access' : portal.url}
+                      title={portal.maskUrl ? 'Secure Portal Access - URL Hidden' : portal.isSecureProxy ? 'Secure Terminal 49 Access' : portal.url}
                     >
                       <ExternalLink className="w-4 h-4" />
                       <span>
-                        {portal.isSecureProxy ? (
+                        {portal.maskUrl || portal.isSecureProxy ? (
                           <>
                             <i className="fas fa-lock mr-1"></i>
                             Secure Access
