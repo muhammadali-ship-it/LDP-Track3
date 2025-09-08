@@ -1339,6 +1339,45 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // Download CSV file endpoint
+  app.get('/api/download-csv/:filename', async (req, res) => {
+    try {
+      const fs = await import('fs');
+      const path = await import('path');
+      
+      const filename = req.params.filename;
+      const filePath = path.join(process.cwd(), filename);
+      
+      // Check if file exists
+      if (!fs.existsSync(filePath)) {
+        return res.status(404).json({ error: 'File not found' });
+      }
+      
+      // Check if it's a CSV file
+      if (!filename.endsWith('.csv')) {
+        return res.status(400).json({ error: 'Invalid file type' });
+      }
+      
+      // Set proper headers for CSV download
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.setHeader('Cache-Control', 'no-cache');
+      
+      // Send the file
+      res.sendFile(filePath, (err) => {
+        if (err) {
+          console.error('Download error:', err);
+          res.status(500).json({ error: 'Failed to download file' });
+        } else {
+          console.log(`CSV file downloaded: ${filename}`);
+        }
+      });
+    } catch (error) {
+      console.error('Unexpected error in download-csv:', error);
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  });
+  
   // Create fresh Excel file from Terminal49 API
   app.get('/api/create-fresh-excel', async (req, res) => {
     try {
