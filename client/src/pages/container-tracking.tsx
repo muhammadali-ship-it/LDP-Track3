@@ -5,7 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ChevronDown, ChevronRight, RefreshCw, Filter, Search, Download } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ChevronDown, ChevronRight, RefreshCw, Filter, Search, Download, Table2, Grid } from "lucide-react";
+import AllColumnsTable from "@/components/AllColumnsTable";
 import type { Container } from "@shared/schema";
 
 // Hook to fetch real shipment data from your CSV file
@@ -50,8 +52,8 @@ function ContainerRow({ container, isExpanded, onToggle }: ContainerRowProps) {
     }).format(date);
   };
 
-  const getStatusIndicator = (status: string, holds: string) => {
-    if (holds === 'hold-customs' || holds.includes('hold')) {
+  const getStatusIndicator = (status: string | null, holds: string | null) => {
+    if (holds === 'hold-customs' || (holds && holds.includes('hold'))) {
       return <div className="w-2 h-2 bg-yellow-400 rounded-full mr-2"></div>;
     } else if (status === 'active' || container.isActivelyTracked) {
       return <div className="w-2 h-2 bg-green-500 rounded-full mr-2"></div>;
@@ -59,8 +61,8 @@ function ContainerRow({ container, isExpanded, onToggle }: ContainerRowProps) {
     return <div className="w-2 h-2 bg-gray-400 rounded-full mr-2"></div>;
   };
 
-  const getStatusBadge = (holds: string) => {
-    if (holds === 'hold-customs' || holds.includes('customs')) {
+  const getStatusBadge = (holds: string | null) => {
+    if (holds === 'hold-customs' || (holds && holds.includes('customs'))) {
       return <Badge variant="secondary" className="bg-yellow-100 text-yellow-800 border-yellow-200 text-xs">hold: customs</Badge>;
     } else if (holds === 'completed') {
       return <Badge variant="secondary" className="bg-green-100 text-green-800 border-green-200 text-xs">completed</Badge>;
@@ -70,14 +72,16 @@ function ContainerRow({ container, isExpanded, onToggle }: ContainerRowProps) {
     return '';
   };
 
-  const getEquipmentDisplay = (equipment: string) => {
+  const getEquipmentDisplay = (equipment: string | null) => {
+    if (!equipment) return '';
     if (equipment === '40_DH') return "40' DH";
     if (equipment === '20_DS') return "20' DS";
     if (equipment === '40_HC') return "40' HC";
     return equipment.replace('_', "' ");
   };
 
-  const getShipmentNumber = (containerNumber: string) => {
+  const getShipmentNumber = (containerNumber: string | null) => {
+    if (!containerNumber) return '';
     // Extract shipment number from container number or return a formatted version
     return containerNumber.replace(/^[A-Z]{4}/, '').substring(0, 10);
   };
@@ -180,6 +184,7 @@ export default function ContainerTracking() {
   const [activelyTrackedFilter, setActivelyTrackedFilter] = useState('YES');
   const [shipmentTags, setShipmentTags] = useState('CR-DEAN WEST, CR-MASON REED');
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
+  const [currentView, setCurrentView] = useState<'standard' | 'all-columns'>('standard');
   // Fetch real shipment data from your CSV file
   const { data: containers, isLoading, error } = useShipmentData();
 
@@ -188,10 +193,10 @@ export default function ContainerTracking() {
     
     return containers.filter(container => {
       const matchesSearch = searchTerm === '' || 
-        container.containerNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        container.shippingLine.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        container.pol.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        container.pod.toLowerCase().includes(searchTerm.toLowerCase());
+        (container.containerNumber && container.containerNumber.toLowerCase().includes(searchTerm.toLowerCase())) ||
+        (container.shippingLine && container.shippingLine.toLowerCase().includes(searchTerm.toLowerCase())) ||
+        (container.pol && container.pol.toLowerCase().includes(searchTerm.toLowerCase())) ||
+        (container.pod && container.pod.toLowerCase().includes(searchTerm.toLowerCase()));
       
       const matchesActiveFilter = activelyTrackedFilter === 'YES' 
         ? container.isActivelyTracked 
@@ -315,62 +320,96 @@ export default function ContainerTracking() {
                 />
               </div>
             </div>
+            
+            {/* View Toggle */}
+            <div className="flex items-center justify-between mt-4">
+              <div className="text-sm text-gray-600">
+                Showing {filteredContainers.length} containers
+              </div>
+              
+              <div className="flex gap-2">
+                <Button
+                  variant={currentView === 'standard' ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => setCurrentView('standard')}
+                  className="flex items-center gap-2"
+                  data-testid="button-standard-view"
+                >
+                  <Table2 className="w-4 h-4" />
+                  Standard View
+                </Button>
+                <Button
+                  variant={currentView === 'all-columns' ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => setCurrentView('all-columns')}
+                  className="flex items-center gap-2"
+                  data-testid="button-all-columns-view"
+                >
+                  <Grid className="w-4 h-4" />
+                  All Columns (43)
+                </Button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Table */}
+      {/* Container Tables - Conditional rendering based on view */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full" data-testid="table-containers">
-              <thead className="bg-gray-50 border-b border-gray-200">
-                <tr>
-                  <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Container
-                  </th>
-                  <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Shipment
-                  </th>
-                  <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Equipment
-                  </th>
-                  <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Shipping line
-                  </th>
-                  <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    POL
-                  </th>
-                  <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    POD
-                  </th>
-                  <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    POD Arrival
-                  </th>
-                  <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    POD Holds
-                  </th>
-                  <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    POD Fees
-                  </th>
-                  <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    POD Terminal
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {filteredContainers.map((container) => (
-                  <ContainerRow
-                    key={container.id}
-                    container={container}
-                    isExpanded={expandedRows.has(container.id)}
-                    onToggle={() => toggleRow(container.id)}
-                  />
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+        {currentView === 'standard' ? (
+          <Card className="overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full" data-testid="table-containers">
+                <thead className="bg-gray-50 border-b border-gray-200">
+                  <tr>
+                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Container
+                    </th>
+                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Shipment
+                    </th>
+                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Equipment
+                    </th>
+                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Shipping line
+                    </th>
+                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      POL
+                    </th>
+                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      POD
+                    </th>
+                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      POD Arrival
+                    </th>
+                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      POD Holds
+                    </th>
+                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      POD Fees
+                    </th>
+                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      POD Terminal
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white divide-y divide-gray-200">
+                  {filteredContainers.map((container) => (
+                    <ContainerRow
+                      key={container.id}
+                      container={container}
+                      isExpanded={expandedRows.has(container.id)}
+                      onToggle={() => toggleRow(container.id)}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        ) : (
+          <AllColumnsTable containers={filteredContainers} />
+        )}
       </div>
     </div>
   );
