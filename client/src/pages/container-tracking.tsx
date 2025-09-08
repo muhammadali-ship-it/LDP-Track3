@@ -80,10 +80,9 @@ function ContainerRow({ container, isExpanded, onToggle }: ContainerRowProps) {
     return equipment.replace('_', "' ");
   };
 
-  const getShipmentNumber = (containerNumber: string | null) => {
-    if (!containerNumber) return '';
-    // Extract shipment number from container number or return a formatted version
-    return containerNumber.replace(/^[A-Z]{4}/, '').substring(0, 10);
+  const getShipmentNumber = (container: Container) => {
+    // Return the BOL number (MBL) for the shipment column
+    return container.bolNumber || container.shipmentId || '';
   };
 
   return (
@@ -115,7 +114,7 @@ function ContainerRow({ container, isExpanded, onToggle }: ContainerRowProps) {
             href={`/shipment/${container.shipmentId || container.bolNumber || container.containerNumber}`}
             className="text-blue-600 hover:text-blue-800 hover:underline"
           >
-            {getShipmentNumber(container.containerNumber)}
+            {getShipmentNumber(container)}
           </a>
         </td>
         

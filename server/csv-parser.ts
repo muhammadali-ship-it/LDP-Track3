@@ -125,7 +125,7 @@ export function parseCsvData(): ShipmentData[] {
           updatedAt: values[35] || '',
           
           // Legacy fields for backward compatibility
-          containerNumber: values[1] || '', // bol_number
+          containerNumber: getFirstContainerId(values[37]), // Extract first container from container_ids
           equipmentType: getEquipmentType(values[36] || '1'), // container_count
           shippingLine: values[6] || '', // shipping_line_name
           status: getStatus(values[33]), // line_tracking_stopped_reason
@@ -204,4 +204,17 @@ function cleanTags(tags: string): string {
     .replace(/",\s*"/g, ', ')
     .replace(/"/g, '')
     .substring(0, 100); // Limit length for display
+}
+
+function getFirstContainerId(containerIds: string): string {
+  if (!containerIds) return '';
+  
+  // Remove array brackets and quotes, get first container ID
+  const cleaned = containerIds
+    .replace(/^\["|"\]$/g, '')
+    .replace(/"/g, '');
+  
+  // Split by comma and get first container
+  const containers = cleaned.split(',');
+  return containers[0]?.trim() || '';
 }
