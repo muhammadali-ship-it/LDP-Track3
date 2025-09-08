@@ -13,14 +13,19 @@ function useShipmentData() {
   return useQuery({
     queryKey: ['/api/shipments'],
     queryFn: async () => {
-      const response = await fetch('/api/shipments');
+      const response = await fetch('/api/shipments', {
+        cache: 'no-cache', // Ensure we always get fresh data
+        headers: {
+          'Cache-Control': 'no-cache',
+        },
+      });
       if (!response.ok) {
         throw new Error('Failed to fetch shipment data');
       }
       const data = await response.json();
       return data.data as Container[];
     },
-    staleTime: 5 * 60 * 1000, // 5 minutes
+    staleTime: 0, // Data is immediately stale to ensure fresh fetches
     refetchInterval: 2 * 60 * 1000, // Refresh every 2 minutes
   });
 }
@@ -159,8 +164,11 @@ export default function ContainerTracking() {
       // Show success message and refresh dashboard data
       console.log('Fresh data downloaded successfully');
       
-      // Invalidate and refetch the shipments data to update the dashboard
-      queryClient.invalidateQueries({ queryKey: ['/api/shipments'] });
+      // Wait a moment for the new file to be processed, then refresh dashboard data
+      setTimeout(() => {
+        queryClient.invalidateQueries({ queryKey: ['/api/shipments'] });
+        queryClient.refetchQueries({ queryKey: ['/api/shipments'] });
+      }, 2000); // Wait 2 seconds to ensure the new CSV file is ready
       
     } catch (error) {
       console.error('Download failed:', error);

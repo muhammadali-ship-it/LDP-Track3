@@ -1305,16 +1305,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
             const excelFileName = latestCsvFile.replace('.csv', '.xlsx');
             const excelFilePath = path.join(process.cwd(), excelFileName);
             
-            const convertProcess = spawn('python3', ['-c', `
+            // Create a Python script file for better error handling
+            const pythonScript = `
 import pandas as pd
 import sys
+import os
 
 try:
+    csv_file = "${latestCsvFile}"
+    excel_file = "${excelFileName}"
+    
+    print(f"Converting {csv_file} to {excel_file}")
+    
+    # Check if CSV file exists
+    if not os.path.exists(csv_file):
+        print(f"Error: CSV file {csv_file} not found")
+        sys.exit(1)
+    
     # Read CSV file
-    df = pd.read_csv('${latestCsvFile}')
+    df = pd.read_csv(csv_file)
+    print(f"Read {len(df)} rows from CSV")
     
     # Write to Excel with formatting
-    with pd.ExcelWriter('${excelFileName}', engine='openpyxl') as writer:
+    with pd.ExcelWriter(excel_file, engine='openpyxl') as writer:
         df.to_excel(writer, sheet_name='Shipments', index=False)
         
         # Get the worksheet to apply formatting
@@ -1333,11 +1346,15 @@ try:
             adjusted_width = min(max_length + 2, 50)
             worksheet.column_dimensions[column_letter].width = adjusted_width
     
-    print(f"Successfully converted {latestCsvFile} to {excelFileName}")
+    print(f"Successfully converted to Excel: {excel_file}")
 except Exception as e:
-    print(f"Error converting to Excel: {e}")
+    print(f"Error converting to Excel: {str(e)}")
+    import traceback
+    traceback.print_exc()
     sys.exit(1)
-            `], {
+`;
+            
+            const convertProcess = spawn('python3', ['-c', pythonScript], {
               cwd: process.cwd(),
               stdio: ['pipe', 'pipe', 'pipe']
             });
@@ -1354,13 +1371,19 @@ except Exception as e:
             });
 
             convertProcess.on('close', (convertCode) => {
+              console.log(`Excel conversion process exited with code: ${convertCode}`);
+              console.log(`Convert output: ${convertOutput}`);
+              console.log(`Convert error: ${convertError}`);
+              
               if (convertCode === 0 && fs.existsSync(excelFilePath)) {
+                console.log(`Excel file created successfully: ${excelFilePath}`);
                 // Send the Excel file for download
                 res.download(excelFilePath, excelFileName, (err) => {
                   if (err) {
                     console.error('Download error:', err);
                     res.status(500).json({ error: 'Failed to download Excel file' });
                   } else {
+                    console.log(`Excel file downloaded successfully: ${excelFileName}`);
                     // Clean up files after successful download
                     setTimeout(() => {
                       try {
@@ -1368,16 +1391,19 @@ except Exception as e:
                       } catch (cleanupErr) {
                         console.error('Cleanup error:', cleanupErr);
                       }
-                    }, 5000); // Wait 5 seconds before cleanup
+                    }, 10000); // Wait 10 seconds before cleanup
                   }
                 });
               } else {
-                console.error('Excel conversion failed:', convertError);
+                console.error('Excel conversion failed, falling back to CSV');
+                console.error('Conversion error output:', convertError);
                 // Fallback to CSV download
                 res.download(csvFilePath, latestCsvFile, (err) => {
                   if (err) {
-                    console.error('Download error:', err);
+                    console.error('CSV download error:', err);
                     res.status(500).json({ error: 'Failed to download file' });
+                  } else {
+                    console.log(`CSV file downloaded as fallback: ${latestCsvFile}`);
                   }
                 });
               }
