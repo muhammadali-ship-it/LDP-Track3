@@ -66,11 +66,18 @@ export default function Dashboard() {
           {/* Navigation Icons */}
           <div className="flex flex-col space-y-4">
             <button
-              className="p-3 rounded-xl bg-slate-700/50 text-purple-400 transition-all"
+              className={`p-3 rounded-xl transition-all ${location === '/dashboard' ? 'bg-slate-700/50 text-purple-400' : 'text-slate-400 hover:text-white hover:bg-slate-800/50'}`}
               onClick={() => handleNavigation('/dashboard')}
               data-testid="nav-dashboard"
             >
               <Home className="w-5 h-5" />
+            </button>
+            <button
+              className={`p-3 rounded-xl transition-all ${location === '/container-tracking' ? 'bg-slate-700/50 text-purple-400' : 'text-slate-400 hover:text-white hover:bg-slate-800/50'}`}
+              onClick={() => handleNavigation('/container-tracking')}
+              data-testid="nav-container-tracking"
+            >
+              <i className="fas fa-shipping-fast text-xl"></i>
             </button>
             <button
               className="p-3 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/50 transition-all"
