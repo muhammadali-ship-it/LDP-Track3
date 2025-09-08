@@ -1,11 +1,11 @@
 import React, { useState, useMemo } from 'react';
 import { useAuth } from "@/hooks/use-auth";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ChevronDown, ChevronRight, RefreshCw, Filter, Search, Download } from "lucide-react";
+import { ChevronDown, ChevronRight, RefreshCw, Filter, Search } from "lucide-react";
 import type { Container } from "@shared/schema";
 
 // Hook to fetch real shipment data from your CSV file
@@ -124,49 +124,10 @@ export default function ContainerTracking() {
   const [activelyTrackedFilter, setActivelyTrackedFilter] = useState('YES');
   const [shipmentTags, setShipmentTags] = useState('CR-DEAN WEST, CR-MASON REED');
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
-  const [isDownloading, setIsDownloading] = useState(false);
-  const queryClient = useQueryClient();
   
   // Fetch real shipment data from your CSV file
   const { data: containers, isLoading, error } = useShipmentData();
 
-  // Function to create fresh Excel data
-  const handleDownloadFreshData = async () => {
-    setIsDownloading(true);
-    try {
-      const response = await fetch('/api/create-fresh-csv');
-      
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        console.error('CSV creation failed - Server response:', {
-          status: response.status,
-          statusText: response.statusText,
-          error: errorData
-        });
-        throw new Error(`Server error: ${response.status} - ${errorData.error || response.statusText}`);
-      }
-
-      const result = await response.json();
-      
-      // Show success message and refresh dashboard data
-      console.log('Fresh CSV file created successfully');
-      alert(`CSV file created successfully: ${result.filename}`);
-      
-      // Only refresh dashboard data if CSV was successfully created
-      setTimeout(() => {
-        queryClient.invalidateQueries({ queryKey: ['/api/shipments'] });
-        queryClient.refetchQueries({ queryKey: ['/api/shipments'] });
-      }, 2000); // Wait 2 seconds to ensure the new CSV file is ready
-      
-    } catch (error) {
-      console.error('CSV creation failed:', error);
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
-      alert(`Failed to create fresh CSV file: ${errorMessage}`);
-      // Don't refresh dashboard data when creation fails
-    } finally {
-      setIsDownloading(false);
-    }
-  };
 
   const filteredContainers = useMemo(() => {
     if (!containers) return [];
@@ -242,21 +203,6 @@ export default function ContainerTracking() {
                     <RefreshCw className="w-4 h-4 mr-1" />
                     <span data-testid="text-last-updated">2 minutes ago</span>
                   </div>
-                  <Button 
-                    onClick={handleDownloadFreshData}
-                    disabled={isDownloading}
-                    variant="outline"
-                    size="sm"
-                    className="ml-4"
-                    data-testid="button-download-fresh"
-                  >
-                    {isDownloading ? (
-                      <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
-                    ) : (
-                      <Download className="w-4 h-4 mr-2" />
-                    )}
-                    {isDownloading ? 'Creating...' : 'Get Fresh CSV'}
-                  </Button>
                 </div>
               </div>
               <div className="text-right">
