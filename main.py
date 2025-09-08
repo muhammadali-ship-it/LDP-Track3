@@ -8,8 +8,14 @@ from pprint import pprint
 # Retrieve the API key from Replit Secrets
 api_key = os.environ.get('TERMINAL49_API_KEY')
 
+# Debug: Print all environment variables that start with TERMINAL
+terminal_vars = {k: v for k, v in os.environ.items() if 'TERMINAL' in k.upper()}
+print(f"Debug: Terminal environment variables: {terminal_vars}")
+print(f"Debug: API key length: {len(api_key) if api_key else 'None'}")
+
 if not api_key:
     print("Error: TERMINAL49_API_KEY not found. Make sure you've set it up in Replit Secrets.")
+    print("Available env vars:", list(os.environ.keys())[:10])  # Show first 10 env vars
     exit()
 
 # Define the API endpoint for listing shipments
