@@ -137,7 +137,13 @@ export default function ContainerTracking() {
       const response = await fetch('/api/create-fresh-csv');
       
       if (!response.ok) {
-        throw new Error('Failed to create fresh CSV file');
+        const errorData = await response.json().catch(() => ({}));
+        console.error('CSV creation failed - Server response:', {
+          status: response.status,
+          statusText: response.statusText,
+          error: errorData
+        });
+        throw new Error(`Server error: ${response.status} - ${errorData.error || response.statusText}`);
       }
 
       const result = await response.json();
@@ -146,7 +152,7 @@ export default function ContainerTracking() {
       console.log('Fresh CSV file created successfully');
       alert(`CSV file created successfully: ${result.filename}`);
       
-      // Wait a moment for the new file to be processed, then refresh dashboard data
+      // Only refresh dashboard data if CSV was successfully created
       setTimeout(() => {
         queryClient.invalidateQueries({ queryKey: ['/api/shipments'] });
         queryClient.refetchQueries({ queryKey: ['/api/shipments'] });
@@ -154,7 +160,9 @@ export default function ContainerTracking() {
       
     } catch (error) {
       console.error('CSV creation failed:', error);
-      alert('Failed to create fresh CSV file. Please try again.');
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+      alert(`Failed to create fresh CSV file: ${errorMessage}`);
+      // Don't refresh dashboard data when creation fails
     } finally {
       setIsDownloading(false);
     }
