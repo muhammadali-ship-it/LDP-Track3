@@ -6,6 +6,8 @@ import { nanoid } from "nanoid";
 
 export const roleEnum = pgEnum('role', ['admin', 'user', 'manager']);
 export const statusEnum = pgEnum('status', ['active', 'inactive', 'pending', 'disabled']);
+export const containerStatusEnum = pgEnum('container_status', ['active', 'hold', 'customs', 'delivered', 'in_transit']);
+export const equipmentTypeEnum = pgEnum('equipment_type', ['20_DH', '20_DS', '40_DH', '40_DS', '40_HC', '45_HC']);
 
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -64,6 +66,33 @@ export const activityLogs = pgTable("activity_logs", {
   timestamp: timestamp("timestamp").defaultNow().notNull(),
 });
 
+// Container tracking tables
+export const containers = pgTable("containers", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  containerNumber: text("container_number").notNull().unique(),
+  equipmentType: equipmentTypeEnum("equipment_type").notNull(),
+  shippingLine: text("shipping_line").notNull(),
+  status: containerStatusEnum("status").default('active').notNull(),
+  pol: text("pol").notNull(), // Port of Loading
+  pod: text("pod").notNull(), // Port of Discharge  
+  podArrival: timestamp("pod_arrival"),
+  podHolds: text("pod_holds"),
+  podFees: text("pod_fees"),
+  podTerminal: text("pod_terminal"),
+  shipmentTags: text("shipment_tags"),
+  isActivelyTracked: boolean("is_actively_tracked").default(true).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const shipments = pgTable("shipments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  shipmentNumber: text("shipment_number").notNull().unique(),
+  containerId: varchar("container_id").references(() => containers.id, { onDelete: 'cascade' }).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   userPortalAccess: many(userPortalAccess),
@@ -90,6 +119,14 @@ export const activityLogsRelations = relations(activityLogs, ({ one }) => ({
   portal: one(portals, { fields: [activityLogs.portalId], references: [portals.id] }),
 }));
 
+export const containersRelations = relations(containers, ({ many }) => ({
+  shipments: many(shipments),
+}));
+
+export const shipmentsRelations = relations(shipments, ({ one }) => ({
+  container: one(containers, { fields: [shipments.containerId], references: [containers.id] }),
+}));
+
 // Insert schemas
 export const insertUserSchema = createInsertSchema(users).omit({
   id: true,
@@ -113,6 +150,18 @@ export const insertActivityLogSchema = createInsertSchema(activityLogs).omit({
   timestamp: true,
 });
 
+export const insertContainerSchema = createInsertSchema(containers).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertShipmentSchema = createInsertSchema(shipments).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 // Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
@@ -122,6 +171,10 @@ export type InsertUserPortalAccess = z.infer<typeof insertUserPortalAccessSchema
 export type UserPortalAccess = typeof userPortalAccess.$inferSelect;
 export type InsertActivityLog = z.infer<typeof insertActivityLogSchema>;
 export type ActivityLog = typeof activityLogs.$inferSelect;
+export type InsertContainer = z.infer<typeof insertContainerSchema>;
+export type Container = typeof containers.$inferSelect;
+export type InsertShipment = z.infer<typeof insertShipmentSchema>;
+export type Shipment = typeof shipments.$inferSelect;
 
 // Extended types for API responses
 export type UserWithPortals = User & {
@@ -136,4 +189,8 @@ export type PortalWithUsers = Portal & {
 export type UserPortalWithDetails = UserPortalAccess & {
   portal: Portal;
   customUrl?: string | null;
+};
+
+export type ContainerWithShipments = Container & {
+  shipments: Shipment[];
 };
