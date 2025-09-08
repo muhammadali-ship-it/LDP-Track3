@@ -86,6 +86,13 @@ export default function AdminDashboard() {
             >
               <i className="fas fa-history text-xl"></i>
             </button>
+            <button
+              className={`p-3 rounded-xl transition-all ${location === '/container-tracking' ? 'bg-slate-700/50 text-green-400' : 'text-slate-400 hover:text-white hover:bg-slate-800/50'}`}
+              onClick={() => handleNavigation('/container-tracking')}
+              data-testid="nav-container-tracking"
+            >
+              <i className="fas fa-shipping-fast text-xl"></i>
+            </button>
           </div>
           
           {/* User Profile at Bottom */}
