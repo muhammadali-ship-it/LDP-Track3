@@ -146,27 +146,10 @@ export default function Dashboard() {
         <div className="max-w-7xl mx-auto">
           {/* Welcome Section */}
           <div className="mb-8">
-            <div className="flex items-center justify-between">
-              <div>
-                <h1 className="text-4xl font-bold bg-gradient-to-r from-purple-400 to-blue-400 bg-clip-text text-transparent mb-2">
-                  Welcome back, <span data-testid="text-welcome-name">{user?.name?.split(' ')[0]}</span>!
-                </h1>
-                <p className="text-gray-400">Access your authorized enterprise applications</p>
-              </div>
-              <Button 
-                onClick={handleDownloadFreshData}
-                disabled={isDownloading}
-                className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold py-3 px-6 rounded-lg shadow-lg hover:shadow-emerald-500/25 transition-all duration-300"
-                data-testid="button-download-fresh"
-              >
-                {isDownloading ? (
-                  <RefreshCw className="w-5 h-5 mr-2 animate-spin" />
-                ) : (
-                  <Download className="w-5 h-5 mr-2" />
-                )}
-                {isDownloading ? 'Creating Fresh Data...' : 'Get Fresh CSV'}
-              </Button>
-            </div>
+            <h1 className="text-4xl font-bold bg-gradient-to-r from-purple-400 to-blue-400 bg-clip-text text-transparent mb-2">
+              Welcome back, <span data-testid="text-welcome-name">{user?.name?.split(' ')[0]}</span>!
+            </h1>
+            <p className="text-gray-400">Access your authorized enterprise applications</p>
           </div>
 
           {/* Portal Access Grid */}
