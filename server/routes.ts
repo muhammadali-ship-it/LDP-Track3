@@ -1265,7 +1265,175 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   const httpServer = createServer(app);
-  // Download fresh data endpoint
+  
+  // Create fresh Excel file from Terminal49 API
+  app.get('/api/create-fresh-excel', async (req, res) => {
+    try {
+      const { spawn } = await import('child_process');
+      const path = await import('path');
+
+      console.log('Executing main.py to fetch fresh Terminal49 data...');
+      
+      // Execute main.py to fetch fresh data
+      const pythonProcess = spawn('python3', ['main.py'], {
+        cwd: process.cwd(),
+        stdio: ['pipe', 'pipe', 'pipe']
+      });
+
+      let output = '';
+      let errorOutput = '';
+
+      pythonProcess.stdout.on('data', (data) => {
+        output += data.toString();
+      });
+
+      pythonProcess.stderr.on('data', (data) => {
+        errorOutput += data.toString();
+      });
+
+      pythonProcess.on('close', async (code) => {
+        if (code === 0) {
+          console.log('main.py executed successfully');
+          
+          // Find the most recent CSV file created by main.py
+          const fs = await import('fs');
+          const files = fs.readdirSync(process.cwd());
+          const csvFiles = files.filter(file => file.startsWith('shipments_data_') && file.endsWith('.csv'));
+          
+          if (csvFiles.length > 0) {
+            // Sort by filename (which includes timestamp) to get the most recent
+            csvFiles.sort().reverse();
+            const latestCsvFile = csvFiles[0];
+            
+            // Convert CSV to Excel using Python pandas
+            const excelFileName = latestCsvFile.replace('.csv', '.xlsx');
+            const excelFilePath = path.join(process.cwd(), excelFileName);
+            
+            // Create a Python script for Excel conversion
+            const pythonScript = `
+import pandas as pd
+import sys
+import os
+
+try:
+    csv_file = "${latestCsvFile}"
+    excel_file = "${excelFileName}"
+    
+    print(f"Converting {csv_file} to {excel_file}")
+    
+    # Check if CSV file exists
+    if not os.path.exists(csv_file):
+        print(f"Error: CSV file {csv_file} not found")
+        sys.exit(1)
+    
+    # Read CSV file
+    df = pd.read_csv(csv_file)
+    print(f"Read {len(df)} rows from CSV")
+    
+    # Write to Excel with formatting
+    with pd.ExcelWriter(excel_file, engine='openpyxl') as writer:
+        df.to_excel(writer, sheet_name='Shipments', index=False)
+        
+        # Get the worksheet to apply formatting
+        worksheet = writer.sheets['Shipments']
+        
+        # Auto-adjust column widths
+        for column in worksheet.columns:
+            max_length = 0
+            column_letter = column[0].column_letter
+            for cell in column:
+                try:
+                    if len(str(cell.value)) > max_length:
+                        max_length = len(str(cell.value))
+                except:
+                    pass
+            adjusted_width = min(max_length + 2, 50)
+            worksheet.column_dimensions[column_letter].width = adjusted_width
+    
+    # Verify the file was created and has content
+    if os.path.exists(excel_file):
+        file_size = os.path.getsize(excel_file)
+        print(f"Excel file size: {file_size} bytes")
+        if file_size == 0:
+            print("Warning: Excel file is empty")
+        else:
+            print(f"Successfully converted to Excel: {excel_file}")
+    else:
+        print(f"Error: Excel file {excel_file} was not created")
+    
+except Exception as e:
+    print(f"Error converting to Excel: {str(e)}")
+    import traceback
+    traceback.print_exc()
+    sys.exit(1)
+`;
+            
+            const convertProcess = spawn('python3', ['-c', pythonScript], {
+              cwd: process.cwd(),
+              stdio: ['pipe', 'pipe', 'pipe']
+            });
+
+            let convertOutput = '';
+            let convertError = '';
+
+            convertProcess.stdout.on('data', (data) => {
+              convertOutput += data.toString();
+            });
+
+            convertProcess.stderr.on('data', (data) => {
+              convertError += data.toString();
+            });
+
+            convertProcess.on('close', (convertCode) => {
+              console.log(`Excel conversion process exited with code: ${convertCode}`);
+              console.log(`Convert output: ${convertOutput}`);
+              console.log(`Convert error: ${convertError}`);
+              
+              if (convertCode === 0 && fs.existsSync(excelFilePath)) {
+                const stats = fs.statSync(excelFilePath);
+                console.log(`Excel file created successfully: ${excelFilePath} (${stats.size} bytes)`);
+                
+                res.json({
+                  success: true,
+                  message: 'Fresh Excel file created successfully',
+                  filename: excelFileName,
+                  csvFile: latestCsvFile,
+                  size: stats.size
+                });
+              } else {
+                console.error('Excel conversion failed');
+                res.status(500).json({ 
+                  error: 'Failed to convert to Excel', 
+                  details: convertError,
+                  csvFile: latestCsvFile
+                });
+              }
+            });
+
+            convertProcess.on('error', (err) => {
+              console.error('Failed to start Excel conversion:', err);
+              res.status(500).json({ error: 'Failed to start Excel conversion process' });
+            });
+          } else {
+            res.status(404).json({ error: 'No CSV file was created by main.py' });
+          }
+        } else {
+          console.error('main.py execution failed:', errorOutput);
+          res.status(500).json({ error: 'Failed to execute main.py', details: errorOutput });
+        }
+      });
+
+      pythonProcess.on('error', (err) => {
+        console.error('Failed to start main.py:', err);
+        res.status(500).json({ error: 'Failed to start main.py process' });
+      });
+    } catch (error) {
+      console.error('Unexpected error in create-fresh-excel:', error);
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  });
+  
+  // Download fresh data endpoint (legacy)
   app.get('/api/download-fresh-data', async (req, res) => {
     try {
       const { spawn } = await import('child_process');

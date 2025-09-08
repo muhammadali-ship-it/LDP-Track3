@@ -130,39 +130,21 @@ export default function ContainerTracking() {
   // Fetch real shipment data from your CSV file
   const { data: containers, isLoading, error } = useShipmentData();
 
-  // Function to download fresh data
+  // Function to create fresh Excel data
   const handleDownloadFreshData = async () => {
     setIsDownloading(true);
     try {
-      const response = await fetch('/api/download-fresh-data');
+      const response = await fetch('/api/create-fresh-excel');
       
       if (!response.ok) {
-        throw new Error('Failed to download fresh data');
+        throw new Error('Failed to create fresh Excel file');
       }
 
-      // Get the filename from response headers
-      const contentDisposition = response.headers.get('Content-Disposition');
-      let filename = 'shipments_data.csv';
-      if (contentDisposition) {
-        const matches = contentDisposition.match(/filename="?(.+)"?/);
-        if (matches) {
-          filename = matches[1];
-        }
-      }
-
-      // Create blob and download
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
+      const result = await response.json();
       
       // Show success message and refresh dashboard data
-      console.log('Fresh data downloaded successfully');
+      console.log('Fresh Excel file created successfully');
+      alert(`Excel file created successfully: ${result.filename}`);
       
       // Wait a moment for the new file to be processed, then refresh dashboard data
       setTimeout(() => {
@@ -171,8 +153,8 @@ export default function ContainerTracking() {
       }, 2000); // Wait 2 seconds to ensure the new CSV file is ready
       
     } catch (error) {
-      console.error('Download failed:', error);
-      alert('Failed to download fresh data. Please try again.');
+      console.error('Excel creation failed:', error);
+      alert('Failed to create fresh Excel file. Please try again.');
     } finally {
       setIsDownloading(false);
     }
@@ -265,7 +247,7 @@ export default function ContainerTracking() {
                     ) : (
                       <Download className="w-4 h-4 mr-2" />
                     )}
-                    {isDownloading ? 'Fetching...' : 'Download Fresh Excel'}
+                    {isDownloading ? 'Creating...' : 'Get Fresh Excel'}
                   </Button>
                 </div>
               </div>
