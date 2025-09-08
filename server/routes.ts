@@ -1271,6 +1271,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { spawn } = await import('child_process');
       const path = await import('path');
+      const fs = await import('fs');
+
+      console.log('Deleting old CSV files before creating fresh data...');
+      
+      // Delete all existing CSV files with shipments_data_ prefix
+      const files = fs.readdirSync(process.cwd());
+      const oldCsvFiles = files.filter(file => file.startsWith('shipments_data_') && file.endsWith('.csv'));
+      
+      for (const file of oldCsvFiles) {
+        const filePath = path.join(process.cwd(), file);
+        try {
+          fs.unlinkSync(filePath);
+          console.log(`Deleted old CSV file: ${file}`);
+        } catch (error) {
+          console.warn(`Failed to delete file ${file}:`, error);
+        }
+      }
 
       console.log('Executing main.py to fetch fresh Terminal49 data...');
       
