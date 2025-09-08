@@ -1345,9 +1345,8 @@ try:
                     pass
             adjusted_width = min(max_length + 2, 50)
             worksheet.column_dimensions[column_letter].width = adjusted_width
-        
-        # Save and ensure file is written properly
-        writer.close()
+    
+    # The context manager automatically saves and closes the file
     
     # Verify the file was created and has content
     if os.path.exists(excel_file):
