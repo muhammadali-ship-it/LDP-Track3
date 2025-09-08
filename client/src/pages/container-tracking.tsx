@@ -219,6 +219,33 @@ export default function ContainerTracking() {
 
   return (
     <div className="min-h-screen bg-gray-50">
+      {/* Action Bar - Outside Dashboard */}
+      <div className="bg-gradient-to-r from-blue-600 to-blue-700 border-b border-blue-800">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="py-4 flex items-center justify-between">
+            <div className="text-white">
+              <h2 className="text-lg font-medium">Terminal49 Data Management</h2>
+              <p className="text-blue-100 text-sm">Fetch fresh shipment data from Terminal49 API</p>
+            </div>
+            <Button 
+              onClick={handleDownloadFreshData}
+              disabled={isDownloading}
+              variant="secondary"
+              size="lg"
+              className="bg-white text-blue-600 hover:bg-gray-50 font-medium"
+              data-testid="button-download-fresh"
+            >
+              {isDownloading ? (
+                <RefreshCw className="w-5 h-5 mr-2 animate-spin" />
+              ) : (
+                <Download className="w-5 h-5 mr-2" />
+              )}
+              {isDownloading ? 'Creating...' : 'Get Fresh CSV'}
+            </Button>
+          </div>
+        </div>
+      </div>
+      
       {/* Header */}
       <div className="bg-white border-b border-gray-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -234,21 +261,6 @@ export default function ContainerTracking() {
                     <RefreshCw className="w-4 h-4 mr-1" />
                     <span data-testid="text-last-updated">2 minutes ago</span>
                   </div>
-                  <Button 
-                    onClick={handleDownloadFreshData}
-                    disabled={isDownloading}
-                    variant="outline"
-                    size="sm"
-                    className="ml-4"
-                    data-testid="button-download-fresh"
-                  >
-                    {isDownloading ? (
-                      <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
-                    ) : (
-                      <Download className="w-4 h-4 mr-2" />
-                    )}
-                    {isDownloading ? 'Creating...' : 'Get Fresh CSV'}
-                  </Button>
                 </div>
               </div>
               <div className="text-right">
