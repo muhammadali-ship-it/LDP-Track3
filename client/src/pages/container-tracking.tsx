@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ChevronDown, ChevronRight, RefreshCw, Filter, Search } from "lucide-react";
+import { ChevronDown, ChevronRight, RefreshCw, Filter, Search, Download } from "lucide-react";
 import type { Container } from "@shared/schema";
 
 // Hook to fetch real shipment data from your CSV file
@@ -119,9 +119,51 @@ export default function ContainerTracking() {
   const [activelyTrackedFilter, setActivelyTrackedFilter] = useState('YES');
   const [shipmentTags, setShipmentTags] = useState('CR-DEAN WEST, CR-MASON REED');
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
+  const [isDownloading, setIsDownloading] = useState(false);
   
   // Fetch real shipment data from your CSV file
   const { data: containers, isLoading, error } = useShipmentData();
+
+  // Function to download fresh data
+  const handleDownloadFreshData = async () => {
+    setIsDownloading(true);
+    try {
+      const response = await fetch('/api/download-fresh-data');
+      
+      if (!response.ok) {
+        throw new Error('Failed to download fresh data');
+      }
+
+      // Get the filename from response headers
+      const contentDisposition = response.headers.get('Content-Disposition');
+      let filename = 'shipments_data.csv';
+      if (contentDisposition) {
+        const matches = contentDisposition.match(/filename="?(.+)"?/);
+        if (matches) {
+          filename = matches[1];
+        }
+      }
+
+      // Create blob and download
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      
+      // Show success message
+      console.log('Fresh data downloaded successfully');
+    } catch (error) {
+      console.error('Download failed:', error);
+      alert('Failed to download fresh data. Please try again.');
+    } finally {
+      setIsDownloading(false);
+    }
+  };
 
   const filteredContainers = useMemo(() => {
     if (!containers) return [];
@@ -197,6 +239,21 @@ export default function ContainerTracking() {
                     <RefreshCw className="w-4 h-4 mr-1" />
                     <span data-testid="text-last-updated">2 minutes ago</span>
                   </div>
+                  <Button 
+                    onClick={handleDownloadFreshData}
+                    disabled={isDownloading}
+                    variant="outline"
+                    size="sm"
+                    className="ml-4"
+                    data-testid="button-download-fresh"
+                  >
+                    {isDownloading ? (
+                      <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                    ) : (
+                      <Download className="w-4 h-4 mr-2" />
+                    )}
+                    {isDownloading ? 'Fetching...' : 'Download Fresh Data'}
+                  </Button>
                 </div>
               </div>
               <div className="text-right">

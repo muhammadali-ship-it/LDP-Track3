@@ -1265,6 +1265,69 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   const httpServer = createServer(app);
+  // Download fresh data endpoint
+  app.get('/api/download-fresh-data', async (req, res) => {
+    try {
+      const { spawn } = await import('child_process');
+      const path = await import('path');
+      
+      // Run the Python script to fetch fresh data
+      const pythonProcess = spawn('python3', ['main.py'], {
+        cwd: process.cwd(),
+        stdio: ['pipe', 'pipe', 'pipe']
+      });
+
+      let output = '';
+      let errorOutput = '';
+
+      pythonProcess.stdout.on('data', (data) => {
+        output += data.toString();
+      });
+
+      pythonProcess.stderr.on('data', (data) => {
+        errorOutput += data.toString();
+      });
+
+      pythonProcess.on('close', async (code) => {
+        if (code === 0) {
+          // Find the most recent CSV file
+          const fs = await import('fs');
+          const files = fs.readdirSync(process.cwd());
+          const csvFiles = files.filter(file => file.startsWith('shipments_data_') && file.endsWith('.csv'));
+          
+          if (csvFiles.length > 0) {
+            // Sort by filename (which includes timestamp) to get the most recent
+            csvFiles.sort().reverse();
+            const latestFile = csvFiles[0];
+            const filePath = path.join(process.cwd(), latestFile);
+            
+            // Send the file for download
+            res.download(filePath, latestFile, (err) => {
+              if (err) {
+                console.error('Download error:', err);
+                res.status(500).json({ error: 'Failed to download file' });
+              }
+            });
+          } else {
+            res.status(404).json({ error: 'No CSV file found' });
+          }
+        } else {
+          console.error('Python script failed:', errorOutput);
+          res.status(500).json({ error: 'Failed to fetch fresh data', details: errorOutput });
+        }
+      });
+
+      pythonProcess.on('error', (err) => {
+        console.error('Failed to start Python script:', err);
+        res.status(500).json({ error: 'Failed to start data extraction' });
+      });
+
+    } catch (error) {
+      console.error('Download fresh data error:', error);
+      res.status(500).json({ error: 'Failed to process request' });
+    }
+  });
+
   // CSV Data API endpoint (no authentication required)
   app.get('/api/shipments', async (req, res) => {
     try {
