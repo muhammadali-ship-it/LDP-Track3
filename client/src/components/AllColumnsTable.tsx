@@ -158,16 +158,28 @@ export default function AllColumnsTable({ containers }: AllColumnsTableProps) {
           <tbody className="bg-white divide-y divide-gray-200">
             {containers.map((container) => (
               <tr key={container.id} className="hover:bg-gray-50/30 transition-colors text-sm" data-testid={`row-all-columns-${container.id}`}>
-                {allColumns.map((column, index) => (
-                  <td key={`${column.key}-${index}-${container.id}`} className="py-2 px-3 text-gray-900 whitespace-nowrap border-r border-gray-100 last:border-r-0" data-testid={`cell-${column.key}-${container.id}`}>
-                    <div className="flex items-center max-w-[200px] overflow-hidden text-ellipsis">
-                      {column.key === 'containerNumber' && getStatusIndicator(container)}
-                      <span className={column.key === 'containerNumber' ? 'font-mono text-blue-600' : ''}>
-                        {getValue(container, column.key)}
-                      </span>
-                    </div>
-                  </td>
-                ))}
+                {allColumns.map((column, index) => {
+                  const isClickable = column.key === 'shipmentId' || column.key === 'bolNumber';
+                  return (
+                    <td key={`${column.key}-${index}-${container.id}`} className="py-2 px-3 text-gray-900 whitespace-nowrap border-r border-gray-100 last:border-r-0" data-testid={`cell-${column.key}-${container.id}`}>
+                      <div className="flex items-center max-w-[200px] overflow-hidden text-ellipsis">
+                        {column.key === 'bolNumber' && getStatusIndicator(container)}
+                        {isClickable ? (
+                          <a 
+                            href={`/shipment/${container.shipmentId || container.bolNumber}`}
+                            className="font-mono text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
+                          >
+                            {getValue(container, column.key)}
+                          </a>
+                        ) : (
+                          <span className={column.key === 'bolNumber' ? 'font-mono' : ''}>
+                            {getValue(container, column.key)}
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                  );
+                })}
               </tr>
             ))}
           </tbody>
