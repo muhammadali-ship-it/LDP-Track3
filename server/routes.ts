@@ -1309,9 +1309,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
             const excelFileName = latestCsvFile.replace('.csv', '.xlsx');
             const excelFilePath = path.join(process.cwd(), excelFileName);
             
-            // Create a Python script for Excel conversion
+            // Create a Python script for Excel conversion with proper imports and formatting
             const pythonScript = `
 import pandas as pd
+import openpyxl
+import openpyxl.styles
 import sys
 import os
 
@@ -1330,12 +1332,20 @@ try:
     df = pd.read_csv(csv_file)
     print(f"Read {len(df)} rows from CSV")
     
-    # Write to Excel with formatting
+    # Write to Excel with proper formatting
     with pd.ExcelWriter(excel_file, engine='openpyxl') as writer:
-        df.to_excel(writer, sheet_name='Shipments', index=False)
+        # Write to Excel with index=False to avoid extra index column
+        df.to_excel(writer, sheet_name='Shipments', index=False, startrow=0, startcol=0)
         
-        # Get the worksheet to apply formatting
+        # Get the workbook and worksheet
+        workbook = writer.book
         worksheet = writer.sheets['Shipments']
+        
+        # Format headers with bold font and background color
+        for col_num, column_name in enumerate(df.columns, 1):
+            cell = worksheet.cell(row=1, column=col_num)
+            cell.font = openpyxl.styles.Font(bold=True)
+            cell.fill = openpyxl.styles.PatternFill(start_color='CCCCCC', end_color='CCCCCC', fill_type='solid')
         
         # Auto-adjust column widths
         for column in worksheet.columns:
@@ -1343,7 +1353,7 @@ try:
             column_letter = column[0].column_letter
             for cell in column:
                 try:
-                    if len(str(cell.value)) > max_length:
+                    if cell.value and len(str(cell.value)) > max_length:
                         max_length = len(str(cell.value))
                 except:
                     pass
@@ -1358,6 +1368,10 @@ try:
             print("Warning: Excel file is empty")
         else:
             print(f"Successfully converted to Excel: {excel_file}")
+            
+            # Test reading it back to verify content is accessible
+            test_df = pd.read_excel(excel_file, sheet_name='Shipments')
+            print(f"Verification: Can read back {len(test_df)} rows, {len(test_df.columns)} columns")
     else:
         print(f"Error: Excel file {excel_file} was not created")
     
