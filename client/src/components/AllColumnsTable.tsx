@@ -36,58 +36,87 @@ export default function AllColumnsTable({ containers }: AllColumnsTableProps) {
   };
 
   const allColumns = [
-    { key: 'shipmentId', label: 'Shipment ID' },
-    { key: 'bolNumber', label: 'BOL Number' },
-    { key: 'normalizedNumber', label: 'Normalized Number' },
-    { key: 'customerName', label: 'Customer Name' },
-    { key: 'refNumbers', label: 'Ref Numbers' },
-    { key: 'tags', label: 'Tags' },
-    { key: 'shippingLineName', label: 'Shipping Line Name' },
-    { key: 'shippingLineScac', label: 'Shipping Line SCAC' },
-    { key: 'shippingLineShortName', label: 'Shipping Line Short Name' },
-    { key: 'polPortName', label: 'POL Port Name' },
-    { key: 'polPortLocode', label: 'POL Port Locode' },
-    { key: 'polEtdAt', label: 'POL ETD At' },
-    { key: 'polAtdAt', label: 'POL ATD At' },
-    { key: 'polOriginalEtdAt', label: 'POL Original ETD At' },
-    { key: 'polTimezone', label: 'POL Timezone' },
-    { key: 'podPortName', label: 'POD Port Name' },
-    { key: 'podPortLocode', label: 'POD Port Locode' },
-    { key: 'podEtaAt', label: 'POD ETA At' },
-    { key: 'podAtaAt', label: 'POD ATA At' },
-    { key: 'podOriginalEtaAt', label: 'POD Original ETA At' },
-    { key: 'podTimezone', label: 'POD Timezone' },
-    { key: 'podVesselImo', label: 'POD Vessel IMO' },
-    { key: 'podVesselName', label: 'POD Vessel Name' },
-    { key: 'podVoyageNumber', label: 'POD Voyage Number' },
-    { key: 'destinationName', label: 'Destination Name' },
-    { key: 'destinationLocode', label: 'Destination Locode' },
-    { key: 'destinationEtaAt', label: 'Destination ETA At' },
-    { key: 'destinationAtaAt', label: 'Destination ATA At' },
-    { key: 'destinationOriginalEtaAt', label: 'Destination Original ETA At' },
-    { key: 'destinationTimezone', label: 'Destination Timezone' },
-    { key: 'lineTrackingLastAttemptedAt', label: 'Line Tracking Last Attempted At' },
-    { key: 'lineTrackingLastSucceededAt', label: 'Line Tracking Last Succeeded At' },
-    { key: 'lineTrackingStoppedAt', label: 'Line Tracking Stopped At' },
-    { key: 'lineTrackingStoppedReason', label: 'Line Tracking Stopped Reason' },
-    { key: 'containerCount', label: 'Container Count' },
-    { key: 'containerIds', label: 'Container IDs' },
-    { key: 'podTerminalId', label: 'POD Terminal ID' },
-    { key: 'portOfDischargeId', label: 'Port Of Discharge ID' },
-    { key: 'portOfLadingId', label: 'Port Of Lading ID' },
-    { key: 'destinationId', label: 'Destination ID' },
-    { key: 'destinationTerminalId', label: 'Destination Terminal ID' },
-    { key: 'createdAt', label: 'Created At' },
-    { key: 'updatedAt', label: 'Updated At' }
+    // Row 1
+    { key: 'containerNumber', label: 'Container' },
+    { key: 'shipmentId', label: 'Shipment' },
+    { key: 'equipmentType', label: 'Equipment' },
+    { key: 'shippingLineName', label: 'Shipping line' },
+    { key: 'polPortName', label: 'POL' },
+    { key: 'podPortName', label: 'POD' },
+    { key: 'podEtaAt', label: 'POD Arrival' },
+    { key: 'podHolds', label: 'POD Holds' },
+    { key: 'podFees', label: 'POD Fees' },
+    { key: 'podTerminal', label: 'POD Terminal' },
+    
+    // Row 2
+    { key: 'createdAt', label: 'Date added' },
+    { key: 'refNumbers', label: 'Ref numbers' },
+    { key: 'podFullOut', label: 'POD Full Out' },
+    { key: 'podEtaAt', label: 'POD ETA' },
+    { key: 'lfdCombined', label: 'LFD (combined)' },
+    { key: 'podPickupAppointment', label: 'POD Pickup Appointment' },
+    { key: 'podDischarged', label: 'POD Discharged' },
+    { key: 'emptyReturned', label: 'Empty Returned' },
+    { key: 'podYardLocation', label: 'POD Yard Location' },
+    
+    // Row 3
+    { key: 'podAtaAt', label: 'POD ATA' },
+    { key: 'podAvailability', label: 'POD Availability' },
+    { key: 'podDaysSinceFullOut', label: 'POD Days since Full Out' },
+    { key: 'ind', label: 'IND' },
+    { key: 'podRailDeparted', label: 'POD Rail Departed' },
+    { key: 'indUnloaded', label: 'IND Unloaded' },
+    { key: 'indTerminal', label: 'IND Terminal' },
+    { key: 'destinationEtaAt', label: 'IND ETA' },
+    { key: 'indFullOut', label: 'IND Full Out' },
+    { key: 'railCarrier', label: 'Rail Carrier' },
+    { key: 'destinationAtaAt', label: 'IND ATA' },
+    
+    // Row 4
+    { key: 'indDaysSinceFullOut', label: 'IND Days since Full Out' },
+    { key: 'podRailLoaded', label: 'POD Rail Loaded' },
+    { key: 'railLfd', label: 'Rail LFD' }
   ];
 
   const getValue = (container: Container, key: string) => {
-    const value = (container as any)[key];
-    if (value === null || value === undefined || value === '') return '-';
+    let value = (container as any)[key];
+    if (value === null || value === undefined || value === '') {
+      // Handle calculated/derived fields
+      switch (key) {
+        case 'podFullOut':
+        case 'lfdCombined':
+        case 'podPickupAppointment':
+        case 'podDischarged':
+        case 'emptyReturned':
+        case 'podYardLocation':
+        case 'podAvailability':
+        case 'podDaysSinceFullOut':
+        case 'ind':
+        case 'podRailDeparted':
+        case 'indUnloaded':
+        case 'indTerminal':
+        case 'indFullOut':
+        case 'railCarrier':
+        case 'indDaysSinceFullOut':
+        case 'podRailLoaded':
+        case 'railLfd':
+          return '-';
+        default:
+          return '-';
+      }
+    }
     
     // Format dates for date fields
-    if (key.includes('At') || key.includes('at')) {
+    if (key.includes('At') || key.includes('at') || key === 'createdAt') {
       return formatDate(value);
+    }
+    
+    // Handle equipment type formatting
+    if (key === 'equipmentType') {
+      if (value === '40_DH') return "40' DH";
+      if (value === '20_DS') return "20' DS";
+      if (value === '40_HC') return "40' HC";
+      return value.replace('_', "' ");
     }
     
     return value;
@@ -96,8 +125,8 @@ export default function AllColumnsTable({ containers }: AllColumnsTableProps) {
   return (
     <Card className="overflow-hidden">
       <div className="bg-gray-50 border-b border-gray-200 p-4">
-        <h3 className="text-lg font-semibold text-gray-900">All CSV Data Columns ({allColumns.length} columns)</h3>
-        <p className="text-sm text-gray-600 mt-1">Complete Terminal49 shipment data with all 43 columns from the CSV file</p>
+        <h3 className="text-lg font-semibold text-gray-900">Complete Container Data ({allColumns.length} columns)</h3>
+        <p className="text-sm text-gray-600 mt-1">All container tracking data fields arranged as specified</p>
       </div>
       
       <div className="overflow-x-auto">

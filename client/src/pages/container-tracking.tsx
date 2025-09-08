@@ -346,7 +346,7 @@ export default function ContainerTracking() {
                   data-testid="button-all-columns-view"
                 >
                   <Grid className="w-4 h-4" />
-                  All Columns (43)
+                  All Columns (33)
                 </Button>
               </div>
             </div>
