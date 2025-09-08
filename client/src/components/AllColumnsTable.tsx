@@ -52,7 +52,7 @@ export default function AllColumnsTable({ containers }: AllColumnsTableProps) {
     { key: 'createdAt', label: 'Date added' },
     { key: 'refNumbers', label: 'Ref numbers' },
     { key: 'podFullOut', label: 'POD Full Out' },
-    { key: 'podEtaAt', label: 'POD ETA' },
+    { key: 'podOriginalEtaAt', label: 'POD ETA' },
     { key: 'lfdCombined', label: 'LFD (combined)' },
     { key: 'podPickupAppointment', label: 'POD Pickup Appointment' },
     { key: 'podDischarged', label: 'POD Discharged' },
@@ -122,22 +122,24 @@ export default function AllColumnsTable({ containers }: AllColumnsTableProps) {
     return value;
   };
 
+  const getStatusIndicator = (container: Container) => {
+    if (container.podHolds && container.podHolds.includes('hold')) {
+      return <div className="w-2 h-2 bg-yellow-400 rounded-full mr-2"></div>;
+    }
+    if (container.isActivelyTracked) {
+      return <div className="w-2 h-2 bg-green-500 rounded-full mr-2"></div>;
+    }
+    return <div className="w-2 h-2 bg-gray-400 rounded-full mr-2"></div>;
+  };
+
   return (
-    <Card className="overflow-hidden">
-      <div className="bg-gray-50 border-b border-gray-200 p-4">
-        <h3 className="text-lg font-semibold text-gray-900">Complete Container Data ({allColumns.length} columns)</h3>
-        <p className="text-sm text-gray-600 mt-1">All container tracking data fields arranged as specified</p>
-      </div>
-      
+    <div className="bg-white border border-gray-200 rounded-lg overflow-hidden">
       <div className="overflow-x-auto">
         <table className="w-full min-w-max" data-testid="table-all-columns">
-          <thead className="bg-gray-50 border-b border-gray-200 sticky top-0">
+          <thead className="bg-gray-50 border-b border-gray-200">
             <tr>
-              <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider min-w-[120px]">
-                Actions
-              </th>
-              {allColumns.map((column) => (
-                <th key={column.key} className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider min-w-[150px] whitespace-nowrap">
+              {allColumns.map((column, index) => (
+                <th key={`${column.key}-${index}`} className="py-3 px-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider min-w-[120px] whitespace-nowrap border-r border-gray-200 last:border-r-0">
                   {column.label}
                 </th>
               ))}
@@ -145,24 +147,14 @@ export default function AllColumnsTable({ containers }: AllColumnsTableProps) {
           </thead>
           <tbody className="bg-white divide-y divide-gray-200">
             {containers.map((container) => (
-              <tr key={container.id} className="hover:bg-gray-50/50 transition-colors" data-testid={`row-all-columns-${container.id}`}>
-                <td className="py-3 px-4 sticky left-0 bg-white border-r border-gray-200">
-                  <button
-                    onClick={() => toggleRow(container.id)}
-                    className="flex items-center text-blue-600 hover:text-blue-800 text-sm font-medium"
-                    data-testid={`button-expand-all-${container.id}`}
-                  >
-                    {expandedRows.has(container.id) ? 
-                      <ChevronDown className="w-4 h-4 mr-1" /> : 
-                      <ChevronRight className="w-4 h-4 mr-1" />
-                    }
-                    {expandedRows.has(container.id) ? 'Collapse' : 'Expand'}
-                  </button>
-                </td>
-                {allColumns.map((column) => (
-                  <td key={column.key} className="py-3 px-4 text-sm text-gray-900 whitespace-nowrap" data-testid={`cell-${column.key}-${container.id}`}>
-                    <div className="max-w-[200px] overflow-hidden text-ellipsis">
-                      {getValue(container, column.key)}
+              <tr key={container.id} className="hover:bg-gray-50/30 transition-colors text-sm" data-testid={`row-all-columns-${container.id}`}>
+                {allColumns.map((column, index) => (
+                  <td key={`${column.key}-${index}-${container.id}`} className="py-2 px-3 text-gray-900 whitespace-nowrap border-r border-gray-100 last:border-r-0" data-testid={`cell-${column.key}-${container.id}`}>
+                    <div className="flex items-center max-w-[200px] overflow-hidden text-ellipsis">
+                      {column.key === 'containerNumber' && getStatusIndicator(container)}
+                      <span className={column.key === 'containerNumber' ? 'font-mono text-blue-600' : ''}>
+                        {getValue(container, column.key)}
+                      </span>
                     </div>
                   </td>
                 ))}
@@ -171,6 +163,6 @@ export default function AllColumnsTable({ containers }: AllColumnsTableProps) {
           </tbody>
         </table>
       </div>
-    </Card>
+    </div>
   );
 }

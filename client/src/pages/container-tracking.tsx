@@ -246,116 +246,96 @@ export default function ContainerTracking() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-white">
       {/* Header */}
-      <div className="bg-white border-b border-gray-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="py-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <h1 className="text-2xl font-bold text-gray-900 mb-2" data-testid="title-dashboard">
-                  LDP LOGISTICS - CONTAINER TRACKING DASHBOARD
-                </h1>
-                <div className="flex items-center text-sm text-gray-500 space-x-4">
-                  <span data-testid="text-containers-count">Containers in view: {filteredContainers.length}</span>
-                  <div className="flex items-center">
-                    <RefreshCw className="w-4 h-4 mr-1" />
-                    <span data-testid="text-last-updated">2 minutes ago</span>
-                  </div>
-                </div>
+      <div className="bg-white border-b border-gray-200 px-6 py-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-lg font-bold text-gray-900 mb-1" data-testid="title-dashboard">
+              MASON AND DEAN - CONTAINER TRACKING DASHBOARD
+            </h1>
+            <div className="flex items-center text-sm text-gray-500 space-x-4">
+              <span>Containers in view: {filteredContainers.length}</span>
+              <div className="flex items-center">
+                <RefreshCw className="w-3 h-3 mr-1" />
+                <span data-testid="text-last-updated">2 minutes ago</span>
               </div>
-              <div className="text-right">
-                <div className="text-sm text-gray-500 mb-1">Your Containers, Tracked in Real Time</div>
-                <div className="w-4 h-4 bg-gray-300 rounded-full inline-block"></div>
-              </div>
+            </div>
+          </div>
+          <div className="text-right">
+            <div className="text-sm text-gray-700">Your Containers, Tracked in Real Time</div>
+            <div className="flex items-center justify-end mt-1">
+              <div className="w-2 h-2 bg-green-500 rounded-full mr-2"></div>
+              <span className="text-xs text-gray-500">Online</span>
             </div>
           </div>
         </div>
       </div>
 
       {/* Filters */}
-      <div className="bg-white border-b border-gray-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="py-4">
-            <div className="flex items-center space-x-6 text-sm">
-              <div className="flex items-center space-x-2">
-                <Search className="w-4 h-4 text-gray-400" />
-                <Input
-                  placeholder="BOL / ref / container"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-48 h-8"
-                  data-testid="input-search"
-                />
-                <button className="text-gray-400 hover:text-gray-600">
-                  ✕
-                </button>
-              </div>
-              
-              <div className="flex items-center space-x-2">
-                <Filter className="w-4 h-4 text-gray-400" />
-                <span className="text-gray-600">Filtered by</span>
-              </div>
+      <div className="bg-gray-50 border-b border-gray-200 px-6 py-3">
+        <div className="flex items-center space-x-6 text-sm">
+          <div className="flex items-center space-x-2">
+            <Input
+              placeholder="BOL / ref / container"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-56 h-8 text-sm"
+              data-testid="input-search"
+            />
+            <Search className="w-4 h-4 text-gray-400" />
+          </div>
+          
+          <div className="flex items-center space-x-2">
+            <span className="text-gray-600">Filtered by</span>
+            <Filter className="w-4 h-4 text-gray-400" />
+          </div>
 
-              <div className="flex items-center space-x-2">
-                <span className="text-gray-600">Actively tracked</span>
-                <select 
-                  value={activelyTrackedFilter}
-                  onChange={(e) => setActivelyTrackedFilter(e.target.value)}
-                  className="border border-gray-300 rounded px-2 py-1 text-sm"
-                  data-testid="select-actively-tracked"
-                >
-                  <option value="YES">YES</option>
-                  <option value="NO">NO</option>
-                </select>
-              </div>
+          <div className="flex items-center space-x-2">
+            <span className="text-gray-600">Actively tracked</span>
+            <select 
+              value={activelyTrackedFilter}
+              onChange={(e) => setActivelyTrackedFilter(e.target.value)}
+              className="border border-gray-300 rounded px-2 py-1 text-sm bg-white"
+              data-testid="select-actively-tracked"
+            >
+              <option value="YES">YES</option>
+              <option value="NO">NO</option>
+            </select>
+          </div>
 
-              <div className="flex items-center space-x-2">
-                <span className="text-gray-600">Shipment tags</span>
-                <Input
-                  value={shipmentTags}
-                  onChange={(e) => setShipmentTags(e.target.value)}
-                  className="w-64 h-8"
-                  data-testid="input-shipment-tags"
-                />
-              </div>
-            </div>
-            
-            {/* View Toggle */}
-            <div className="flex items-center justify-between mt-4">
-              <div className="text-sm text-gray-600">
-                Showing {filteredContainers.length} containers
-              </div>
-              
-              <div className="flex gap-2">
-                <Button
-                  variant={currentView === 'standard' ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => setCurrentView('standard')}
-                  className="flex items-center gap-2"
-                  data-testid="button-standard-view"
-                >
-                  <Table2 className="w-4 h-4" />
-                  Standard View
-                </Button>
-                <Button
-                  variant={currentView === 'all-columns' ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => setCurrentView('all-columns')}
-                  className="flex items-center gap-2"
-                  data-testid="button-all-columns-view"
-                >
-                  <Grid className="w-4 h-4" />
-                  All Columns (33)
-                </Button>
-              </div>
-            </div>
+          <div className="flex items-center space-x-2">
+            <span className="text-gray-600">Shipment tags</span>
+            <select className="border border-gray-300 rounded px-2 py-1 text-sm bg-white w-64">
+              <option>CR-DEAN WEST, CR-MASON REED</option>
+            </select>
+          </div>
+
+          <div className="flex items-center space-x-2 ml-auto">
+            <Button
+              variant={currentView === 'standard' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setCurrentView('standard')}
+              className="h-8 text-xs"
+              data-testid="button-standard-view"
+            >
+              Standard View
+            </Button>
+            <Button
+              variant={currentView === 'all-columns' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setCurrentView('all-columns')}
+              className="h-8 text-xs"
+              data-testid="button-all-columns-view"
+            >
+              All Columns (33)
+            </Button>
           </div>
         </div>
       </div>
 
-      {/* Container Tables - Conditional rendering based on view */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      {/* Container Tables - Full width */}
+      <div className="px-6 py-4">
         {currentView === 'standard' ? (
           <Card className="overflow-hidden">
             <div className="overflow-x-auto">
