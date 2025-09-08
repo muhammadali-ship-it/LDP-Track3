@@ -7,159 +7,159 @@ import { Badge } from "@/components/ui/badge";
 import { ChevronDown, ChevronRight, RefreshCw, Filter, Search } from "lucide-react";
 import type { Container } from "@shared/schema";
 
-// Mock data that matches the reference image
-const mockContainers = [
+// Real data from your CSV file
+const realContainers = [
   {
     id: "1",
-    containerNumber: "MRKU4945610",
+    containerNumber: "OOLU2764893990",
+    equipmentType: "20_DS" as const,
+    shippingLine: "Orient Overseas Container Line",
+    status: "active" as const,
+    pol: "Karachi",
+    pod: "Charleston",
+    podArrival: new Date("2025-11-02T12:00:00Z"),
+    podHolds: "",
+    podFees: "",
+    podTerminal: "Charleston Terminal",
+    shipmentTags: "SH-PROLINE (PVT) LTD, CO-CITADEL BRANDS LLC",
+    isActivelyTracked: true,
+    createdAt: new Date("2025-09-03T15:05:56Z"),
+    updatedAt: new Date(),
+  },
+  {
+    id: "2",
+    containerNumber: "WHLC100FX12020",
+    equipmentType: "40_DH" as const,
+    shippingLine: "Wan Hai Lines",
+    status: "active" as const,
+    pol: "Haiphong",
+    pod: "Los Angeles",
+    podArrival: new Date("2025-08-07T23:58:34Z"),
+    podHolds: "",
+    podFees: "",
+    podTerminal: "Los Angeles Terminal",
+    shipmentTags: "CUS-TRANSMARINE LOGISTICS INC.",
+    isActivelyTracked: true,
+    createdAt: new Date("2025-08-29T22:34:11Z"),
+    updatedAt: new Date(),
+  },
+  {
+    id: "3",
+    containerNumber: "HDMUKHIM06471200",
+    equipmentType: "20_DS" as const,
+    shippingLine: "Hyundai Merchant Marine",
+    status: "active" as const,
+    pol: "Port Qasim, Pakistan",
+    pod: "Charleston",
+    podArrival: new Date("2025-11-04T03:00:00Z"),
+    podHolds: "",
+    podFees: "",
+    podTerminal: "Charleston Terminal",
+    shipmentTags: "SH-PROLINE (PVT) LTD, CO-CITADEL BRANDS LLC",
+    isActivelyTracked: true,
+    createdAt: new Date("2025-08-29T21:56:27Z"),
+    updatedAt: new Date(),
+  },
+  {
+    id: "4",
+    containerNumber: "ONEYKHIF20661300",
+    equipmentType: "20_DS" as const,
+    shippingLine: "Ocean Network Express",
+    status: "active" as const,
+    pol: "Karachi",
+    pod: "Los Angeles",
+    podArrival: new Date("2025-09-25T16:00:00Z"),
+    podHolds: "",
+    podFees: "",
+    podTerminal: "Los Angeles Terminal",
+    shipmentTags: "SH-SONIC TEXTILE INDUSTRIES (PVT) LTD.",
+    isActivelyTracked: true,
+    createdAt: new Date("2025-08-29T21:56:08Z"),
+    updatedAt: new Date(),
+  },
+  {
+    id: "5",
+    containerNumber: "MAEU256662760",
     equipmentType: "40_DH" as const,
     shippingLine: "Maersk",
     status: "active" as const,
     pol: "Port Qasim",
     pod: "New York / New Jersey",
-    podArrival: new Date("2024-09-02T14:00:00Z"),
+    podArrival: new Date("2025-09-02T11:00:00Z"),
     podHolds: "",
     podFees: "",
     podTerminal: "Maher Terminals (Maher) [E41G]",
-    shipmentTags: "",
+    shipmentTags: "CUS-IAPPAREL, SR-DEAN WEST, CR-DEAN WEST",
     isActivelyTracked: true,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  },
-  {
-    id: "2",
-    containerNumber: "FCIU6498850",
-    equipmentType: "20_DS" as const,
-    shippingLine: "Hapag-Lloyd",
-    status: "active" as const,
-    pol: "Shanghai",
-    pod: "New York / New Jersey",
-    podArrival: new Date("2024-08-30T14:00:00Z"),
-    podHolds: "",
-    podFees: "",
-    podTerminal: "Port Elizabeth (APM Terminals) [E425]",
-    shipmentTags: "",
-    isActivelyTracked: true,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  },
-  {
-    id: "3",
-    containerNumber: "HLXU1130910",
-    equipmentType: "20_DS" as const,
-    shippingLine: "Hapag-Lloyd",
-    status: "active" as const,
-    pol: "Shanghai",
-    pod: "New York / New Jersey",
-    podArrival: new Date("2024-08-30T14:00:00Z"),
-    podHolds: "",
-    podFees: "",
-    podTerminal: "Port Elizabeth (APM Terminals) [E425]",
-    shipmentTags: "",
-    isActivelyTracked: true,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  },
-  {
-    id: "4",
-    containerNumber: "HAMU1036661",
-    equipmentType: "20_DS" as const,
-    shippingLine: "Hapag-Lloyd", 
-    status: "active" as const,
-    pol: "Shanghai",
-    pod: "New York / New Jersey",
-    podArrival: new Date("2024-08-30T14:00:00Z"),
-    podHolds: "",
-    podFees: "",
-    podTerminal: "Port Elizabeth (APM Terminals) [E425]",
-    shipmentTags: "",
-    isActivelyTracked: true,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  },
-  {
-    id: "5",
-    containerNumber: "UACU3712201",
-    equipmentType: "20_DS" as const,
-    shippingLine: "Hapag-Lloyd",
-    status: "active" as const,
-    pol: "Shanghai",
-    pod: "New York / New Jersey",
-    podArrival: new Date("2024-08-30T14:00:00Z"),
-    podHolds: "",
-    podFees: "",
-    podTerminal: "Port Elizabeth (APM Terminals) [E425]",
-    shipmentTags: "",
-    isActivelyTracked: true,
-    createdAt: new Date(),
+    createdAt: new Date("2025-08-29T21:47:46Z"),
     updatedAt: new Date(),
   },
   {
     id: "6",
-    containerNumber: "CXDU1911677",
+    containerNumber: "HLCUSHA2507BDUS8",
     equipmentType: "20_DS" as const,
     shippingLine: "Hapag-Lloyd",
     status: "active" as const,
     pol: "Shanghai",
-    pod: "New York / New Jersey", 
-    podArrival: new Date("2024-08-30T14:00:00Z"),
+    pod: "New York / New Jersey",
+    podArrival: new Date("2025-08-30T18:30:00Z"),
     podHolds: "",
     podFees: "",
     podTerminal: "Port Elizabeth (APM Terminals) [E425]",
-    shipmentTags: "",
+    shipmentTags: "CUS-BENISON TRANSPORT INC",
     isActivelyTracked: true,
-    createdAt: new Date(),
+    createdAt: new Date("2025-08-29T21:47:43Z"),
     updatedAt: new Date(),
   },
   {
     id: "7",
-    containerNumber: "OOLU2993737",
+    containerNumber: "OOLU2763617230",
     equipmentType: "20_DS" as const,
-    shippingLine: "OOCL",
+    shippingLine: "Orient Overseas Container Line",
     status: "hold" as const,
     pol: "Shanghai",
     pod: "New York / New Jersey",
-    podArrival: new Date("2024-09-11T14:00:00Z"),
+    podArrival: new Date("2025-09-11T11:00:00Z"),
     podHolds: "hold-customs",
     podFees: "",
     podTerminal: "Maher Terminals (Maher) [E41G]",
-    shipmentTags: "",
+    shipmentTags: "CUS-BENISON TRANSPORT INC",
     isActivelyTracked: true,
-    createdAt: new Date(),
+    createdAt: new Date("2025-08-29T21:47:26Z"),
     updatedAt: new Date(),
   },
   {
     id: "8",
-    containerNumber: "OOCU6329600",
+    containerNumber: "OOLU2764034050",
     equipmentType: "20_DS" as const,
-    shippingLine: "OOCL",
+    shippingLine: "Orient Overseas Container Line", 
     status: "hold" as const,
-    pol: "Shanghai", 
+    pol: "Shanghai",
     pod: "New York / New Jersey",
-    podArrival: new Date("2024-09-11T14:00:00Z"),
+    podArrival: new Date("2025-09-14T12:00:00Z"),
     podHolds: "hold-customs",
     podFees: "",
     podTerminal: "Maher Terminals (Maher) [E41G]",
-    shipmentTags: "",
+    shipmentTags: "CUS-BENISON TRANSPORT INC",
     isActivelyTracked: true,
-    createdAt: new Date(),
+    createdAt: new Date("2025-08-29T21:47:13Z"),
     updatedAt: new Date(),
   },
   {
     id: "9",
-    containerNumber: "OOLU8840353",
+    containerNumber: "HLCURTM250780083",
     equipmentType: "20_DS" as const,
-    shippingLine: "OOCL",
+    shippingLine: "Hapag-Lloyd",
     status: "hold" as const,
-    pol: "Shanghai",
+    pol: "Rotterdam",
     pod: "New York / New Jersey",
-    podArrival: new Date("2024-09-11T14:00:00Z"),
+    podArrival: new Date("2025-09-02T10:00:00Z"),
     podHolds: "hold-customs",
     podFees: "",
-    podTerminal: "Maher Terminals (Maher) [E41G]", 
-    shipmentTags: "",
+    podTerminal: "Maher Terminals (Maher) [E41G]",
+    shipmentTags: "CUS-INTERFREIGHT HARMONIZED LOGISTICS INC",
     isActivelyTracked: true,
-    createdAt: new Date(),
+    createdAt: new Date("2025-08-29T21:47:08Z"),
     updatedAt: new Date(),
   }
 ] as Container[];
@@ -200,7 +200,7 @@ function ContainerRow({ container, isExpanded, onToggle }: ContainerRowProps) {
           </button>
         </td>
         <td className="py-3 px-4 text-sm text-gray-600" data-testid={`text-shipment-${container.id}`}>
-          MAEU256662760
+          {container.containerNumber.slice(4)}
         </td>
         <td className="py-3 px-4 text-sm text-gray-600" data-testid={`text-equipment-${container.id}`}>
           {container.equipmentType.replace('_', ' ')}
@@ -255,7 +255,7 @@ export default function ContainerTracking() {
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
 
   const filteredContainers = useMemo(() => {
-    return mockContainers.filter(container => {
+    return realContainers.filter(container => {
       const matchesSearch = searchTerm === '' || 
         container.containerNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
         container.shippingLine.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -280,16 +280,7 @@ export default function ContainerTracking() {
     setExpandedRows(newExpanded);
   };
 
-  if (!user) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <h1 className="text-2xl font-bold text-gray-900 mb-4">Access Denied</h1>
-          <p className="text-gray-600">Please sign in to view container tracking.</p>
-        </div>
-      </div>
-    );
-  }
+  // Allow access without authentication
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -300,7 +291,7 @@ export default function ContainerTracking() {
             <div className="flex items-center justify-between">
               <div>
                 <h1 className="text-2xl font-bold text-gray-900 mb-2" data-testid="title-dashboard">
-                  MASON AND DEAN - CONTAINER TRACKING DASHBOARD
+                  LDP LOGISTICS - CONTAINER TRACKING DASHBOARD
                 </h1>
                 <div className="flex items-center text-sm text-gray-500 space-x-4">
                   <span data-testid="text-containers-count">Containers in view: {filteredContainers.length}</span>
