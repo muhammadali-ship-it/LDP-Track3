@@ -95,18 +95,28 @@ function ContainerRow({ container, isExpanded, onToggle }: ContainerRowProps) {
             {getStatusIndicator(container.status, container.podHolds || '')}
             <button
               onClick={onToggle}
-              className="flex items-center text-blue-600 hover:text-blue-800 font-mono text-sm"
+              className="mr-2 text-gray-500 hover:text-gray-700"
               data-testid={`button-expand-${container.id}`}
             >
-              {isExpanded ? <ChevronDown className="w-4 h-4 mr-1" /> : <ChevronRight className="w-4 h-4 mr-1" />}
-              {container.containerNumber}
+              {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
             </button>
+            <a 
+              href={`/shipment/${container.shipmentId || container.bolNumber || container.containerNumber}`}
+              className="text-blue-600 hover:text-blue-800 hover:underline font-mono text-sm"
+            >
+              {container.containerNumber}
+            </a>
           </div>
         </td>
         
         {/* Shipment */}
-        <td className="py-3 px-4 text-sm text-blue-600 font-mono" data-testid={`text-shipment-${container.id}`}>
-          {getShipmentNumber(container.containerNumber)}
+        <td className="py-3 px-4 text-sm font-mono" data-testid={`text-shipment-${container.id}`}>
+          <a 
+            href={`/shipment/${container.shipmentId || container.bolNumber || container.containerNumber}`}
+            className="text-blue-600 hover:text-blue-800 hover:underline"
+          >
+            {getShipmentNumber(container.containerNumber)}
+          </a>
         </td>
         
         {/* Equipment */}
