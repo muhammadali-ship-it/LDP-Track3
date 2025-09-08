@@ -15,6 +15,7 @@ import NotFound from "@/pages/not-found";
 import ParticleBackground from "@/components/effects/particle-background";
 import SecureViewer from "@/pages/secure-viewer";
 import ContainerTracking from "@/pages/container-tracking";
+import ShipmentDetail from "@/pages/shipment-detail";
 
 function Router() {
   const { user, isLoading } = useAuth();
@@ -26,6 +27,7 @@ function Router() {
       <Route path="/" component={user ? (user.role === 'admin' ? AdminDashboard : Dashboard) : LandingPage} />
       <Route path="/dashboard" component={user ? Dashboard : LandingPage} />
       <Route path="/container-tracking" component={ContainerTracking} />
+      <Route path="/shipment/:id" component={ShipmentDetail} />
       <Route path="/admin" component={user?.role === 'admin' ? AdminDashboard : LandingPage} />
       <Route path="/admin/users" component={user?.role === 'admin' ? AdminUsers : LandingPage} />
       <Route path="/admin/users/:id/permissions" component={user?.role === 'admin' ? UserPermissionsEnhanced : LandingPage} />
