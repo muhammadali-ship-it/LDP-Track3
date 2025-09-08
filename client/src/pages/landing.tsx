@@ -1,11 +1,9 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { Download, RefreshCw } from "lucide-react";
 
 export default function LandingPage() {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
-  const [isDownloading, setIsDownloading] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -101,51 +99,6 @@ export default function LandingPage() {
     } catch (error) {
       console.error('Login error:', error);
       setIsLoggingIn(false);
-    }
-  };
-
-  // Function to create fresh CSV data
-  const handleDownloadFreshData = async () => {
-    setIsDownloading(true);
-    try {
-      const response = await fetch('/api/create-fresh-csv');
-      
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        console.error('CSV creation failed - Server response:', {
-          status: response.status,
-          statusText: response.statusText,
-          error: errorData
-        });
-        throw new Error(`Server error: ${response.status} - ${errorData.error || response.statusText}`);
-      }
-
-      const result = await response.json();
-      
-      // Show success message
-      console.log('Fresh CSV file created successfully');
-      toast({
-        title: "Success!",
-        description: `Fresh CSV file created: ${result.filename}`,
-        duration: 5000,
-      });
-      
-      // Refresh the page after a short delay to show updated data
-      setTimeout(() => {
-        window.location.reload();
-      }, 2000);
-      
-    } catch (error) {
-      console.error('CSV creation failed:', error);
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: `Failed to create fresh CSV: ${errorMessage}`,
-        duration: 5000,
-      });
-    } finally {
-      setIsDownloading(false);
     }
   };
 
@@ -257,24 +210,6 @@ export default function LandingPage() {
                 <i className="fab fa-microsoft text-xl"></i>
                 <span>Microsoft Access</span>
                 <span className="ml-auto text-xs bg-gray-700/50 px-2 py-1 rounded-full">Soon</span>
-              </Button>
-            </div>
-            
-            {/* Get Fresh CSV Button */}
-            <div className="mt-6 pt-6 border-t border-gray-800">
-              <Button
-                onClick={handleDownloadFreshData}
-                disabled={isDownloading}
-                className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold py-4 px-6 rounded-2xl shadow-lg hover:shadow-emerald-500/25 transition-all duration-300 flex items-center justify-center space-x-3 group"
-                data-testid="button-download-fresh"
-              >
-                {isDownloading ? (
-                  <RefreshCw className="w-5 h-5 animate-spin" />
-                ) : (
-                  <Download className="w-5 h-5" />
-                )}
-                <span>{isDownloading ? 'Creating Fresh Data...' : 'Get Fresh CSV'}</span>
-                {!isDownloading && <i className="fas fa-arrow-right ml-auto group-hover:translate-x-1 transition-transform"></i>}
               </Button>
             </div>
             

@@ -1,11 +1,10 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useLocation } from "wouter";
 import type { Portal } from "@shared/schema";
-import { Globe, Home, LogOut, Compass, ExternalLink, Shield, Activity, Download, RefreshCw } from "lucide-react";
-import { useState } from "react";
+import { Globe, Home, LogOut, Compass, ExternalLink, Shield, Activity } from "lucide-react";
 
 interface PortalWithProxy extends Portal {
   isSecureProxy?: boolean;
@@ -17,8 +16,6 @@ interface PortalWithProxy extends Portal {
 export default function Dashboard() {
   const { user, logout } = useAuth();
   const [location, setLocation] = useLocation();
-  const [isDownloading, setIsDownloading] = useState(false);
-  const queryClient = useQueryClient();
 
   const { data: portals = [], isLoading } = useQuery<PortalWithProxy[]>({
     queryKey: ['/api/user/portals'],
@@ -44,43 +41,6 @@ export default function Dashboard() {
   
   const handleNavigation = (path: string) => {
     setLocation(path);
-  };
-
-  // Function to create fresh CSV data
-  const handleDownloadFreshData = async () => {
-    setIsDownloading(true);
-    try {
-      const response = await fetch('/api/create-fresh-csv');
-      
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        console.error('CSV creation failed - Server response:', {
-          status: response.status,
-          statusText: response.statusText,
-          error: errorData
-        });
-        throw new Error(`Server error: ${response.status} - ${errorData.error || response.statusText}`);
-      }
-
-      const result = await response.json();
-      
-      // Show success message and refresh dashboard data
-      console.log('Fresh CSV file created successfully');
-      alert(`Fresh CSV file created successfully: ${result.filename}`);
-      
-      // Refresh all relevant data after CSV is created
-      setTimeout(() => {
-        queryClient.invalidateQueries({ queryKey: ['/api/shipments'] });
-        queryClient.refetchQueries({ queryKey: ['/api/shipments'] });
-      }, 2000); // Wait 2 seconds to ensure the new CSV file is ready
-      
-    } catch (error) {
-      console.error('CSV creation failed:', error);
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
-      alert(`Failed to create fresh CSV file: ${errorMessage}`);
-    } finally {
-      setIsDownloading(false);
-    }
   };
 
   if (isLoading) {
@@ -150,6 +110,7 @@ export default function Dashboard() {
               Welcome back, <span data-testid="text-welcome-name">{user?.name?.split(' ')[0]}</span>!
             </h1>
             <p className="text-gray-400">Access your authorized enterprise applications</p>
+
           </div>
 
           {/* Portal Access Grid */}
