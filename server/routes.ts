@@ -1277,7 +1277,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Execute main.py to fetch fresh data
       const pythonProcess = spawn('python3', ['main.py'], {
         cwd: process.cwd(),
-        stdio: ['pipe', 'pipe', 'pipe']
+        stdio: ['pipe', 'pipe', 'pipe'],
+        env: { ...process.env } // Pass all environment variables including secrets
       });
 
       let output = '';
@@ -1350,7 +1351,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Execute main.py to fetch fresh data
       const pythonProcess = spawn('python3', ['main.py'], {
         cwd: process.cwd(),
-        stdio: ['pipe', 'pipe', 'pipe']
+        stdio: ['pipe', 'pipe', 'pipe'],
+        env: { ...process.env } // Pass all environment variables including secrets
       });
 
       let output = '';
