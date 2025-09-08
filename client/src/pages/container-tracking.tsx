@@ -328,7 +328,7 @@ export default function ContainerTracking() {
               className="h-8 text-xs"
               data-testid="button-all-columns-view"
             >
-              All Columns (33)
+              All Columns (43)
             </Button>
           </div>
         </div>
