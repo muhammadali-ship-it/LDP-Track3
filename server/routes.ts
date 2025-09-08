@@ -1339,6 +1339,75 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // Create fresh CSV file from Terminal49 API
+  app.get('/api/create-fresh-csv', async (req, res) => {
+    try {
+      const { spawn } = await import('child_process');
+      const path = await import('path');
+
+      console.log('Executing main.py to fetch fresh Terminal49 data...');
+      
+      // Execute main.py to fetch fresh data
+      const pythonProcess = spawn('python3', ['main.py'], {
+        cwd: process.cwd(),
+        stdio: ['pipe', 'pipe', 'pipe']
+      });
+
+      let output = '';
+      let errorOutput = '';
+
+      pythonProcess.stdout.on('data', (data) => {
+        output += data.toString();
+      });
+
+      pythonProcess.stderr.on('data', (data) => {
+        errorOutput += data.toString();
+      });
+
+      pythonProcess.on('close', async (code) => {
+        if (code === 0) {
+          console.log('main.py executed successfully');
+          
+          // Find the most recent CSV file created by main.py
+          const fs = await import('fs');
+          const files = fs.readdirSync(process.cwd());
+          const csvFiles = files.filter(file => file.startsWith('shipments_data_') && file.endsWith('.csv'));
+          
+          if (csvFiles.length > 0) {
+            // Sort by filename (which includes timestamp) to get the most recent
+            csvFiles.sort().reverse();
+            const latestCsvFile = csvFiles[0];
+            const csvFilePath = path.join(process.cwd(), latestCsvFile);
+            
+            // Check if the CSV file exists and has content
+            const stats = fs.statSync(csvFilePath);
+            console.log(`CSV file created successfully: ${csvFilePath} (${stats.size} bytes)`);
+            
+            res.json({
+              success: true,
+              message: 'Fresh CSV file created successfully',
+              filename: latestCsvFile,
+              size: stats.size
+            });
+          } else {
+            res.status(404).json({ error: 'No CSV file was created by main.py' });
+          }
+        } else {
+          console.error('main.py execution failed:', errorOutput);
+          res.status(500).json({ error: 'Failed to execute main.py', details: errorOutput });
+        }
+      });
+
+      pythonProcess.on('error', (err) => {
+        console.error('Failed to start main.py:', err);
+        res.status(500).json({ error: 'Failed to start main.py process' });
+      });
+    } catch (error) {
+      console.error('Unexpected error in create-fresh-csv:', error);
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  });
+
   // Create fresh Excel file from Terminal49 API
   app.get('/api/create-fresh-excel', async (req, res) => {
     try {

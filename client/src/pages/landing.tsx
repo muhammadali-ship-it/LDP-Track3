@@ -1,9 +1,11 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
+import { Download, RefreshCw } from "lucide-react";
 
 export default function LandingPage() {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [isDownloading, setIsDownloading] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -99,6 +101,39 @@ export default function LandingPage() {
     } catch (error) {
       console.error('Login error:', error);
       setIsLoggingIn(false);
+    }
+  };
+
+  // Function to create fresh CSV data
+  const handleDownloadFreshData = async () => {
+    setIsDownloading(true);
+    try {
+      const response = await fetch('/api/create-fresh-csv');
+      
+      if (!response.ok) {
+        throw new Error('Failed to create fresh CSV file');
+      }
+
+      const result = await response.json();
+      
+      // Show success message
+      console.log('Fresh CSV file created successfully');
+      toast({
+        title: "CSV Created Successfully",
+        description: `${result.filename} has been created with fresh Terminal49 data`,
+        duration: 5000,
+      });
+      
+    } catch (error) {
+      console.error('CSV creation failed:', error);
+      toast({
+        variant: "destructive",
+        title: "CSV Creation Failed",
+        description: "Failed to create fresh CSV file. Please try again.",
+        duration: 5000,
+      });
+    } finally {
+      setIsDownloading(false);
     }
   };
 
@@ -227,8 +262,29 @@ export default function LandingPage() {
 
           {/* Quick Access */}
           <div className="text-center mt-8">
-            <div className="bg-gray-900/30 backdrop-blur-xl border border-white/10 rounded-2xl p-6 mb-6">
+            <div className="bg-gray-900/30 backdrop-blur-xl border border-white/10 rounded-2xl p-6 mb-6 space-y-4">
               <h3 className="text-lg font-semibold text-white mb-3">Quick Access</h3>
+              
+              {/* Get Fresh CSV Button */}
+              <Button
+                onClick={handleDownloadFreshData}
+                disabled={isDownloading}
+                className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold py-3 px-6 rounded-xl shadow-lg hover:shadow-emerald-500/25 transition-all duration-300 space-x-2 group"
+                data-testid="button-get-fresh-csv"
+              >
+                {isDownloading ? (
+                  <RefreshCw className="w-5 h-5 mr-2 animate-spin" />
+                ) : (
+                  <Download className="w-5 h-5 mr-2" />
+                )}
+                <span>{isDownloading ? 'Creating CSV...' : 'Get Fresh CSV Data'}</span>
+                {!isDownloading && <i className="fas fa-download ml-auto group-hover:translate-x-1 transition-transform"></i>}
+              </Button>
+              <p className="text-gray-400 text-xs">
+                Fetch latest shipment data from Terminal49 API
+              </p>
+              
+              {/* Container Tracking Link */}
               <a
                 href="/container-tracking"
                 className="inline-flex items-center justify-center w-full bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-500 hover:to-red-500 text-white font-semibold py-3 px-6 rounded-xl shadow-lg hover:shadow-orange-500/25 transition-all duration-300 space-x-2 group"
@@ -238,8 +294,8 @@ export default function LandingPage() {
                 <span>Container Tracking Dashboard</span>
                 <i className="fas fa-external-link-alt ml-auto group-hover:translate-x-1 transition-transform"></i>
               </a>
-              <p className="text-gray-400 text-xs mt-2">
-                Access container tracking without full login
+              <p className="text-gray-400 text-xs">
+                View and track your containers
               </p>
             </div>
           </div>
