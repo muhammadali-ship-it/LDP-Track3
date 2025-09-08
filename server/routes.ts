@@ -1345,6 +1345,18 @@ try:
                     pass
             adjusted_width = min(max_length + 2, 50)
             worksheet.column_dimensions[column_letter].width = adjusted_width
+        
+        # Save and ensure file is written properly
+        writer.close()
+    
+    # Verify the file was created and has content
+    if os.path.exists(excel_file):
+        file_size = os.path.getsize(excel_file)
+        print(f"Excel file size: {file_size} bytes")
+        if file_size == 0:
+            print("Warning: Excel file is empty")
+    else:
+        print(f"Error: Excel file {excel_file} was not created")
     
     print(f"Successfully converted to Excel: {excel_file}")
 except Exception as e:
@@ -1377,23 +1389,46 @@ except Exception as e:
               
               if (convertCode === 0 && fs.existsSync(excelFilePath)) {
                 console.log(`Excel file created successfully: ${excelFilePath}`);
-                // Send the Excel file for download
-                res.download(excelFilePath, excelFileName, (err) => {
-                  if (err) {
-                    console.error('Download error:', err);
-                    res.status(500).json({ error: 'Failed to download Excel file' });
-                  } else {
-                    console.log(`Excel file downloaded successfully: ${excelFileName}`);
-                    // Clean up files after successful download
-                    setTimeout(() => {
-                      try {
-                        if (fs.existsSync(excelFilePath)) fs.unlinkSync(excelFilePath);
-                      } catch (cleanupErr) {
-                        console.error('Cleanup error:', cleanupErr);
-                      }
-                    }, 10000); // Wait 10 seconds before cleanup
-                  }
-                });
+                
+                // Check file size to ensure it's valid
+                const stats = fs.statSync(excelFilePath);
+                console.log(`Excel file size: ${stats.size} bytes`);
+                
+                if (stats.size > 0) {
+                  // Set proper headers for Excel file download
+                  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+                  res.setHeader('Content-Disposition', `attachment; filename="${excelFileName}"`);
+                  res.setHeader('Cache-Control', 'no-cache');
+                  res.setHeader('Content-Length', stats.size);
+                  
+                  // Send the Excel file for download
+                  res.sendFile(excelFilePath, (err) => {
+                    if (err) {
+                      console.error('SendFile error:', err);
+                      res.status(500).json({ error: 'Failed to download Excel file' });
+                    } else {
+                      console.log(`Excel file downloaded successfully: ${excelFileName}`);
+                      // Clean up files after successful download
+                      setTimeout(() => {
+                        try {
+                          if (fs.existsSync(excelFilePath)) fs.unlinkSync(excelFilePath);
+                        } catch (cleanupErr) {
+                          console.error('Cleanup error:', cleanupErr);
+                        }
+                      }, 10000); // Wait 10 seconds before cleanup
+                    }
+                  });
+                } else {
+                  console.error('Excel file is empty, falling back to CSV');
+                  res.download(csvFilePath, latestCsvFile, (err) => {
+                    if (err) {
+                      console.error('CSV download error:', err);
+                      res.status(500).json({ error: 'Failed to download file' });
+                    } else {
+                      console.log(`CSV file downloaded as fallback: ${latestCsvFile}`);
+                    }
+                  });
+                }
               } else {
                 console.error('Excel conversion failed, falling back to CSV');
                 console.error('Conversion error output:', convertError);
