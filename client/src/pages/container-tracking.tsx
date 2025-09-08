@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useAuth } from "@/hooks/use-auth";
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -7,162 +8,22 @@ import { Badge } from "@/components/ui/badge";
 import { ChevronDown, ChevronRight, RefreshCw, Filter, Search } from "lucide-react";
 import type { Container } from "@shared/schema";
 
-// Real data from your CSV file
-const realContainers = [
-  {
-    id: "1",
-    containerNumber: "OOLU2764893990",
-    equipmentType: "20_DS" as const,
-    shippingLine: "Orient Overseas Container Line",
-    status: "active" as const,
-    pol: "Karachi",
-    pod: "Charleston",
-    podArrival: new Date("2025-11-02T12:00:00Z"),
-    podHolds: "",
-    podFees: "",
-    podTerminal: "Charleston Terminal",
-    shipmentTags: "SH-PROLINE (PVT) LTD, CO-CITADEL BRANDS LLC",
-    isActivelyTracked: true,
-    createdAt: new Date("2025-09-03T15:05:56Z"),
-    updatedAt: new Date(),
-  },
-  {
-    id: "2",
-    containerNumber: "WHLC100FX12020",
-    equipmentType: "40_DH" as const,
-    shippingLine: "Wan Hai Lines",
-    status: "active" as const,
-    pol: "Haiphong",
-    pod: "Los Angeles",
-    podArrival: new Date("2025-08-07T23:58:34Z"),
-    podHolds: "",
-    podFees: "",
-    podTerminal: "Los Angeles Terminal",
-    shipmentTags: "CUS-TRANSMARINE LOGISTICS INC.",
-    isActivelyTracked: true,
-    createdAt: new Date("2025-08-29T22:34:11Z"),
-    updatedAt: new Date(),
-  },
-  {
-    id: "3",
-    containerNumber: "HDMUKHIM06471200",
-    equipmentType: "20_DS" as const,
-    shippingLine: "Hyundai Merchant Marine",
-    status: "active" as const,
-    pol: "Port Qasim, Pakistan",
-    pod: "Charleston",
-    podArrival: new Date("2025-11-04T03:00:00Z"),
-    podHolds: "",
-    podFees: "",
-    podTerminal: "Charleston Terminal",
-    shipmentTags: "SH-PROLINE (PVT) LTD, CO-CITADEL BRANDS LLC",
-    isActivelyTracked: true,
-    createdAt: new Date("2025-08-29T21:56:27Z"),
-    updatedAt: new Date(),
-  },
-  {
-    id: "4",
-    containerNumber: "ONEYKHIF20661300",
-    equipmentType: "20_DS" as const,
-    shippingLine: "Ocean Network Express",
-    status: "active" as const,
-    pol: "Karachi",
-    pod: "Los Angeles",
-    podArrival: new Date("2025-09-25T16:00:00Z"),
-    podHolds: "",
-    podFees: "",
-    podTerminal: "Los Angeles Terminal",
-    shipmentTags: "SH-SONIC TEXTILE INDUSTRIES (PVT) LTD.",
-    isActivelyTracked: true,
-    createdAt: new Date("2025-08-29T21:56:08Z"),
-    updatedAt: new Date(),
-  },
-  {
-    id: "5",
-    containerNumber: "MAEU256662760",
-    equipmentType: "40_DH" as const,
-    shippingLine: "Maersk",
-    status: "active" as const,
-    pol: "Port Qasim",
-    pod: "New York / New Jersey",
-    podArrival: new Date("2025-09-02T11:00:00Z"),
-    podHolds: "",
-    podFees: "",
-    podTerminal: "Maher Terminals (Maher) [E41G]",
-    shipmentTags: "CUS-IAPPAREL, SR-DEAN WEST, CR-DEAN WEST",
-    isActivelyTracked: true,
-    createdAt: new Date("2025-08-29T21:47:46Z"),
-    updatedAt: new Date(),
-  },
-  {
-    id: "6",
-    containerNumber: "HLCUSHA2507BDUS8",
-    equipmentType: "20_DS" as const,
-    shippingLine: "Hapag-Lloyd",
-    status: "active" as const,
-    pol: "Shanghai",
-    pod: "New York / New Jersey",
-    podArrival: new Date("2025-08-30T18:30:00Z"),
-    podHolds: "",
-    podFees: "",
-    podTerminal: "Port Elizabeth (APM Terminals) [E425]",
-    shipmentTags: "CUS-BENISON TRANSPORT INC",
-    isActivelyTracked: true,
-    createdAt: new Date("2025-08-29T21:47:43Z"),
-    updatedAt: new Date(),
-  },
-  {
-    id: "7",
-    containerNumber: "OOLU2763617230",
-    equipmentType: "20_DS" as const,
-    shippingLine: "Orient Overseas Container Line",
-    status: "hold" as const,
-    pol: "Shanghai",
-    pod: "New York / New Jersey",
-    podArrival: new Date("2025-09-11T11:00:00Z"),
-    podHolds: "hold-customs",
-    podFees: "",
-    podTerminal: "Maher Terminals (Maher) [E41G]",
-    shipmentTags: "CUS-BENISON TRANSPORT INC",
-    isActivelyTracked: true,
-    createdAt: new Date("2025-08-29T21:47:26Z"),
-    updatedAt: new Date(),
-  },
-  {
-    id: "8",
-    containerNumber: "OOLU2764034050",
-    equipmentType: "20_DS" as const,
-    shippingLine: "Orient Overseas Container Line", 
-    status: "hold" as const,
-    pol: "Shanghai",
-    pod: "New York / New Jersey",
-    podArrival: new Date("2025-09-14T12:00:00Z"),
-    podHolds: "hold-customs",
-    podFees: "",
-    podTerminal: "Maher Terminals (Maher) [E41G]",
-    shipmentTags: "CUS-BENISON TRANSPORT INC",
-    isActivelyTracked: true,
-    createdAt: new Date("2025-08-29T21:47:13Z"),
-    updatedAt: new Date(),
-  },
-  {
-    id: "9",
-    containerNumber: "HLCURTM250780083",
-    equipmentType: "20_DS" as const,
-    shippingLine: "Hapag-Lloyd",
-    status: "hold" as const,
-    pol: "Rotterdam",
-    pod: "New York / New Jersey",
-    podArrival: new Date("2025-09-02T10:00:00Z"),
-    podHolds: "hold-customs",
-    podFees: "",
-    podTerminal: "Maher Terminals (Maher) [E41G]",
-    shipmentTags: "CUS-INTERFREIGHT HARMONIZED LOGISTICS INC",
-    isActivelyTracked: true,
-    createdAt: new Date("2025-08-29T21:47:08Z"),
-    updatedAt: new Date(),
-  }
-] as Container[];
+// Hook to fetch real shipment data from your CSV file
+function useShipmentData() {
+  return useQuery({
+    queryKey: ['/api/shipments'],
+    queryFn: async () => {
+      const response = await fetch('/api/shipments');
+      if (!response.ok) {
+        throw new Error('Failed to fetch shipment data');
+      }
+      const data = await response.json();
+      return data.data as Container[];
+    },
+    staleTime: 5 * 60 * 1000, // 5 minutes
+    refetchInterval: 2 * 60 * 1000, // Refresh every 2 minutes
+  });
+}
 
 interface ContainerRowProps {
   container: Container;
@@ -171,17 +32,22 @@ interface ContainerRowProps {
 }
 
 function ContainerRow({ container, isExpanded, onToggle }: ContainerRowProps) {
-  const formatDate = (date: Date | null) => {
+  const formatDate = (date: Date | string | null) => {
     if (!date) return '';
+    const dateObj = typeof date === 'string' ? new Date(date) : date;
     return new Intl.DateTimeFormat('en-US', {
       month: 'short',
       day: 'numeric'
-    }).format(date);
+    }).format(dateObj);
   };
 
   const getStatusBadge = (status: string, holds: string) => {
     if (holds === 'hold-customs') {
       return <Badge variant="secondary" className="bg-yellow-100 text-yellow-800 border-yellow-200">hold-customs</Badge>;
+    } else if (holds === 'completed') {
+      return <Badge variant="secondary" className="bg-green-100 text-green-800 border-green-200">completed</Badge>;
+    } else if (holds === 'cancelled') {
+      return <Badge variant="secondary" className="bg-red-100 text-red-800 border-red-200">cancelled</Badge>;
     }
     return null;
   };
@@ -253,9 +119,14 @@ export default function ContainerTracking() {
   const [activelyTrackedFilter, setActivelyTrackedFilter] = useState('YES');
   const [shipmentTags, setShipmentTags] = useState('CR-DEAN WEST, CR-MASON REED');
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
+  
+  // Fetch real shipment data from your CSV file
+  const { data: containers, isLoading, error } = useShipmentData();
 
   const filteredContainers = useMemo(() => {
-    return realContainers.filter(container => {
+    if (!containers) return [];
+    
+    return containers.filter(container => {
       const matchesSearch = searchTerm === '' || 
         container.containerNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
         container.shippingLine.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -268,7 +139,7 @@ export default function ContainerTracking() {
 
       return matchesSearch && matchesActiveFilter;
     });
-  }, [searchTerm, activelyTrackedFilter]);
+  }, [containers, searchTerm, activelyTrackedFilter]);
 
   const toggleRow = (containerId: string) => {
     const newExpanded = new Set(expandedRows);
@@ -280,7 +151,34 @@ export default function ContainerTracking() {
     setExpandedRows(newExpanded);
   };
 
-  // Allow access without authentication
+  // Loading state
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <RefreshCw className="w-8 h-8 animate-spin mx-auto mb-4 text-blue-600" />
+          <h2 className="text-xl font-semibold text-gray-900 mb-2">Loading Container Data</h2>
+          <p className="text-gray-600">Fetching your shipment information from CSV file...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Error state
+  if (error) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <h2 className="text-xl font-semibold text-gray-900 mb-2">Error Loading Data</h2>
+          <p className="text-gray-600 mb-4">Failed to load shipment data from CSV file</p>
+          <Button onClick={() => window.location.reload()} variant="outline">
+            <RefreshCw className="w-4 h-4 mr-2" />
+            Retry
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gray-50">

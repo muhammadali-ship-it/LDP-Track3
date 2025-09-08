@@ -1265,5 +1265,119 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   const httpServer = createServer(app);
+  // CSV Data API endpoint (no authentication required)
+  app.get('/api/shipments', async (req, res) => {
+    try {
+      // Import the CSV parser
+      const fs = await import('fs');
+      const path = await import('path');
+      
+      const csvPath = path.join(process.cwd(), 'shipments_data_20250905_204751.csv');
+      const csvContent = fs.readFileSync(csvPath, 'utf-8');
+      
+      const lines = csvContent.trim().split('\n');
+      const shipments = [];
+      
+      // Parse CSV (limit to first 50 records for performance)
+      for (let i = 1; i < Math.min(lines.length, 51); i++) {
+        const values = parseCSVLine(lines[i]);
+        
+        if (values.length >= 40) {
+          const shipment = {
+            id: i.toString(),
+            containerNumber: values[1] || '', // bol_number
+            equipmentType: getEquipmentType(values[36] || '1'),
+            shippingLine: values[6] || '', // shipping_line_name
+            status: getStatus(values[32]),
+            pol: values[9] || '', // pol_port_name
+            pod: values[15] || '', // pod_port_name
+            podArrival: values[17] || values[19] || null,
+            podHolds: getHoldStatus(values[32]),
+            podFees: '',
+            podTerminal: getTerminal(values[15]),
+            shipmentTags: cleanTags(values[5] || ''),
+            isActivelyTracked: !values[32] || values[32] === '',
+            createdAt: values[34] || '',
+            updatedAt: values[35] || '',
+          };
+          
+          shipments.push(shipment);
+        }
+      }
+      
+      res.json({ data: shipments, count: shipments.length });
+    } catch (error) {
+      console.error('Error loading shipment data:', error);
+      res.status(500).json({ error: 'Failed to load shipment data' });
+    }
+  });
+
   return httpServer;
+}
+
+// Helper functions for CSV parsing
+function parseCSVLine(line: string): string[] {
+  const result = [];
+  let current = '';
+  let inQuotes = false;
+  
+  for (let i = 0; i < line.length; i++) {
+    const char = line[i];
+    
+    if (char === '"') {
+      inQuotes = !inQuotes;
+    } else if (char === ',' && !inQuotes) {
+      result.push(current.trim());
+      current = '';
+    } else {
+      current += char;
+    }
+  }
+  
+  result.push(current.trim());
+  return result;
+}
+
+function getEquipmentType(containerCount: string): string {
+  const count = parseInt(containerCount) || 1;
+  return count > 2 ? '40_DH' : '20_DS';
+}
+
+function getStatus(stoppedReason: string): string {
+  if (stoppedReason && stoppedReason !== '') {
+    return 'hold';
+  }
+  return 'active';
+}
+
+function getHoldStatus(stoppedReason: string): string {
+  if (stoppedReason === 'cancelled_by_user') {
+    return 'cancelled';
+  } else if (stoppedReason === 'all_containers_terminated') {
+    return 'completed';
+  } else if (stoppedReason && stoppedReason !== '') {
+    return 'hold-customs';
+  }
+  return '';
+}
+
+function getTerminal(podPort: string): string {
+  const terminals: { [key: string]: string } = {
+    'Charleston': 'Charleston Terminal',
+    'Los Angeles': 'Los Angeles Terminal', 
+    'New York / New Jersey': 'Maher Terminals (Maher) [E41G]',
+    'Savannah': 'Garden City Terminal',
+    'Long Beach': 'Long Beach Container Terminal'
+  };
+  return terminals[podPort] || `${podPort} Terminal`;
+}
+
+function cleanTags(tags: string): string {
+  if (!tags) return '';
+  
+  return tags
+    .replace(/^\["|"\]$/g, '')
+    .replace(/",\s*"/g, ', ')
+    .replace(/"/g, '')
+    .substring(0, 100);
 }
