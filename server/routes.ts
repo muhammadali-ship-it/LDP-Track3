@@ -1298,15 +1298,100 @@ export async function registerRoutes(app: Express): Promise<Server> {
           if (csvFiles.length > 0) {
             // Sort by filename (which includes timestamp) to get the most recent
             csvFiles.sort().reverse();
-            const latestFile = csvFiles[0];
-            const filePath = path.join(process.cwd(), latestFile);
+            const latestCsvFile = csvFiles[0];
+            const csvFilePath = path.join(process.cwd(), latestCsvFile);
             
-            // Send the file for download
-            res.download(filePath, latestFile, (err) => {
-              if (err) {
-                console.error('Download error:', err);
-                res.status(500).json({ error: 'Failed to download file' });
+            // Convert CSV to Excel using Python pandas
+            const excelFileName = latestCsvFile.replace('.csv', '.xlsx');
+            const excelFilePath = path.join(process.cwd(), excelFileName);
+            
+            const convertProcess = spawn('python3', ['-c', `
+import pandas as pd
+import sys
+
+try:
+    # Read CSV file
+    df = pd.read_csv('${latestCsvFile}')
+    
+    # Write to Excel with formatting
+    with pd.ExcelWriter('${excelFileName}', engine='openpyxl') as writer:
+        df.to_excel(writer, sheet_name='Shipments', index=False)
+        
+        # Get the worksheet to apply formatting
+        worksheet = writer.sheets['Shipments']
+        
+        # Auto-adjust column widths
+        for column in worksheet.columns:
+            max_length = 0
+            column_letter = column[0].column_letter
+            for cell in column:
+                try:
+                    if len(str(cell.value)) > max_length:
+                        max_length = len(str(cell.value))
+                except:
+                    pass
+            adjusted_width = min(max_length + 2, 50)
+            worksheet.column_dimensions[column_letter].width = adjusted_width
+    
+    print(f"Successfully converted {latestCsvFile} to {excelFileName}")
+except Exception as e:
+    print(f"Error converting to Excel: {e}")
+    sys.exit(1)
+            `], {
+              cwd: process.cwd(),
+              stdio: ['pipe', 'pipe', 'pipe']
+            });
+
+            let convertOutput = '';
+            let convertError = '';
+
+            convertProcess.stdout.on('data', (data) => {
+              convertOutput += data.toString();
+            });
+
+            convertProcess.stderr.on('data', (data) => {
+              convertError += data.toString();
+            });
+
+            convertProcess.on('close', (convertCode) => {
+              if (convertCode === 0 && fs.existsSync(excelFilePath)) {
+                // Send the Excel file for download
+                res.download(excelFilePath, excelFileName, (err) => {
+                  if (err) {
+                    console.error('Download error:', err);
+                    res.status(500).json({ error: 'Failed to download Excel file' });
+                  } else {
+                    // Clean up files after successful download
+                    setTimeout(() => {
+                      try {
+                        if (fs.existsSync(excelFilePath)) fs.unlinkSync(excelFilePath);
+                      } catch (cleanupErr) {
+                        console.error('Cleanup error:', cleanupErr);
+                      }
+                    }, 5000); // Wait 5 seconds before cleanup
+                  }
+                });
+              } else {
+                console.error('Excel conversion failed:', convertError);
+                // Fallback to CSV download
+                res.download(csvFilePath, latestCsvFile, (err) => {
+                  if (err) {
+                    console.error('Download error:', err);
+                    res.status(500).json({ error: 'Failed to download file' });
+                  }
+                });
               }
+            });
+
+            convertProcess.on('error', (err) => {
+              console.error('Failed to start Excel conversion:', err);
+              // Fallback to CSV download
+              res.download(csvFilePath, latestCsvFile, (fallbackErr) => {
+                if (fallbackErr) {
+                  console.error('Fallback download error:', fallbackErr);
+                  res.status(500).json({ error: 'Failed to download file' });
+                }
+              });
             });
           } else {
             res.status(404).json({ error: 'No CSV file found' });
@@ -1335,7 +1420,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const fs = await import('fs');
       const path = await import('path');
       
-      const csvPath = path.join(process.cwd(), 'shipments_data_20250905_204751.csv');
+      // Find the most recent CSV file
+      const files = fs.readdirSync(process.cwd());
+      const csvFiles = files.filter(file => file.startsWith('shipments_data_') && file.endsWith('.csv'));
+      
+      if (csvFiles.length === 0) {
+        return res.status(404).json({ error: 'No shipment data files found' });
+      }
+      
+      // Sort by filename (which includes timestamp) to get the most recent
+      csvFiles.sort().reverse();
+      const latestFile = csvFiles[0];
+      const csvPath = path.join(process.cwd(), latestFile);
       const csvContent = fs.readFileSync(csvPath, 'utf-8');
       
       const lines = csvContent.trim().split('\n');

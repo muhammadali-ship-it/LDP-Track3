@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useAuth } from "@/hooks/use-auth";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -120,6 +120,7 @@ export default function ContainerTracking() {
   const [shipmentTags, setShipmentTags] = useState('CR-DEAN WEST, CR-MASON REED');
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
   const [isDownloading, setIsDownloading] = useState(false);
+  const queryClient = useQueryClient();
   
   // Fetch real shipment data from your CSV file
   const { data: containers, isLoading, error } = useShipmentData();
@@ -155,8 +156,12 @@ export default function ContainerTracking() {
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
       
-      // Show success message
+      // Show success message and refresh dashboard data
       console.log('Fresh data downloaded successfully');
+      
+      // Invalidate and refetch the shipments data to update the dashboard
+      queryClient.invalidateQueries({ queryKey: ['/api/shipments'] });
+      
     } catch (error) {
       console.error('Download failed:', error);
       alert('Failed to download fresh data. Please try again.');
@@ -252,7 +257,7 @@ export default function ContainerTracking() {
                     ) : (
                       <Download className="w-4 h-4 mr-2" />
                     )}
-                    {isDownloading ? 'Fetching...' : 'Download Fresh Data'}
+                    {isDownloading ? 'Fetching...' : 'Download Fresh Excel'}
                   </Button>
                 </div>
               </div>
