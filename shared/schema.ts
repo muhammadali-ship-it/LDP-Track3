@@ -186,6 +186,20 @@ export const shipmentsRelations = relations(shipments, ({ one }) => ({
   container: one(containers, { fields: [shipments.containerId], references: [containers.id] }),
 }));
 
+// Webhook events table for storing Terminal49 webhook data
+export const webhookEvents = pgTable("webhook_events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  eventType: text("event_type").notNull(), // tracking_update, container_updated, etc.
+  eventId: text("event_id"), // Terminal49 event ID for deduplication
+  resourceType: text("resource_type"), // shipment, container, transport_event
+  resourceId: text("resource_id"), // ID of the affected resource
+  payload: text("payload").notNull(), // JSON string of the webhook payload
+  processedAt: timestamp("processed_at"), // When the event was processed
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const webhookEventsRelations = relations(webhookEvents, ({ }) => ({}));
+
 // Insert schemas
 export const insertUserSchema = createInsertSchema(users).omit({
   id: true,
@@ -221,6 +235,11 @@ export const insertShipmentSchema = createInsertSchema(shipments).omit({
   updatedAt: true,
 });
 
+export const insertWebhookEventSchema = createInsertSchema(webhookEvents).omit({
+  id: true,
+  createdAt: true,
+});
+
 // Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
@@ -234,6 +253,8 @@ export type InsertContainer = z.infer<typeof insertContainerSchema>;
 export type Container = typeof containers.$inferSelect;
 export type InsertShipment = z.infer<typeof insertShipmentSchema>;
 export type Shipment = typeof shipments.$inferSelect;
+export type InsertWebhookEvent = z.infer<typeof insertWebhookEventSchema>;
+export type WebhookEvent = typeof webhookEvents.$inferSelect;
 
 // Extended types for API responses
 export type UserWithPortals = User & {
