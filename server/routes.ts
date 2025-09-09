@@ -1350,7 +1350,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
                   if (actualContainers.length > 0) {
                     actualContainers.forEach((containerNumber, containerIndex) => {
                       const containerRecord = {
-                        shipmentId: values[0] || null,
+                        shipmentId: bolNumber, // Use BOL as shipment ID for display
                         bolNumber: bolNumber,
                         normalizedNumber: values[2] || null,
                         customerName: values[3] || null,
@@ -1408,7 +1408,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
                   } else {
                     // No mapping found, create single record with generated container number
                     const containerRecord = {
-                      shipmentId: values[0] || null,
+                      shipmentId: bolNumber, // Use BOL as shipment ID for display
                       bolNumber: bolNumber,
                       normalizedNumber: values[2] || null,
                       customerName: values[3] || null,
