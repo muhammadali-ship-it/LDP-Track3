@@ -1,14 +1,16 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useAuth } from "@/hooks/use-auth";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useWebSocket } from "@/hooks/use-websocket";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ChevronDown, ChevronRight, RefreshCw, Filter, Search, Download, Table2, Grid } from "lucide-react";
+import { ChevronDown, ChevronRight, RefreshCw, Filter, Search, Download, Table2, Grid, Wifi, WifiOff } from "lucide-react";
 import AllColumnsTable from "@/components/AllColumnsTable";
 import type { Container } from "@shared/schema";
+import { useToast } from "@/hooks/use-toast";
 
 // Hook to fetch real shipment data from your CSV file
 function useShipmentData() {
@@ -189,6 +191,8 @@ function ContainerRow({ container, isExpanded, onToggle }: ContainerRowProps) {
 
 export default function ContainerTracking() {
   const { user } = useAuth();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState('');
   const [activelyTrackedFilter, setActivelyTrackedFilter] = useState('YES');
   const [shipmentTags, setShipmentTags] = useState('CR-DEAN WEST, CR-MASON REED');
@@ -196,6 +200,34 @@ export default function ContainerTracking() {
   const [currentView, setCurrentView] = useState<'standard' | 'all-columns'>('standard');
   // Fetch real shipment data from your CSV file
   const { data: containers, isLoading, error } = useShipmentData();
+  
+  // Set up WebSocket connection for real-time updates
+  const { isConnected, lastMessage } = useWebSocket({
+    onMessage: (data) => {
+      if (data.type === 'container_update') {
+        // Refresh the container data when we receive an update
+        queryClient.invalidateQueries({ queryKey: ['/api/shipments'] });
+        toast({
+          title: "Container Updated",
+          description: "Container tracking data has been updated automatically",
+          duration: 3000,
+        });
+      }
+    },
+    onConnect: () => {
+      console.log('Connected to real-time updates');
+    },
+    onDisconnect: () => {
+      console.log('Disconnected from real-time updates');
+    }
+  });
+  
+  // Log WebSocket messages for debugging
+  useEffect(() => {
+    if (lastMessage) {
+      console.log('WebSocket message received:', lastMessage);
+    }
+  }, [lastMessage]);
 
   const filteredContainers = useMemo(() => {
     if (!containers) return [];
@@ -274,8 +306,19 @@ export default function ContainerTracking() {
           <div className="text-right">
             <div className="text-sm text-gray-700">Your Containers, Tracked in Real Time</div>
             <div className="flex items-center justify-end mt-1">
-              <div className="w-2 h-2 bg-green-500 rounded-full mr-2"></div>
-              <span className="text-xs text-gray-500">Online</span>
+              {isConnected ? (
+                <>
+                  <Wifi className="w-3 h-3 mr-1 text-green-600" />
+                  <div className="w-2 h-2 bg-green-500 rounded-full mr-2 animate-pulse"></div>
+                  <span className="text-xs text-gray-500">Real-time Updates Active</span>
+                </>
+              ) : (
+                <>
+                  <WifiOff className="w-3 h-3 mr-1 text-gray-400" />
+                  <div className="w-2 h-2 bg-gray-400 rounded-full mr-2"></div>
+                  <span className="text-xs text-gray-500">Connecting...</span>
+                </>
+              )}
             </div>
           </div>
         </div>
