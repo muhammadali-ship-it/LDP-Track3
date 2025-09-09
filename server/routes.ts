@@ -1828,18 +1828,20 @@ except Exception as e:
         if (values.length >= 40) {
           const shipment = {
             id: i.toString(),
-            containerNumber: values[1] || '', // bol_number
+            shipmentId: values[0] || '', // shipment_id (UUID)
+            containerNumber: values[1] || '', // bol_number (container tracking number)
+            bolNumber: values[1] || '', // bol_number for compatibility
             equipmentType: getEquipmentType(values[36] || '1'),
             shippingLine: values[6] || '', // shipping_line_name
-            status: getStatus(values[32]),
+            status: getStatus(values[33]),
             pol: values[9] || '', // pol_port_name
             pod: values[15] || '', // pod_port_name
             podArrival: values[17] || values[19] || null,
-            podHolds: getHoldStatus(values[32]),
+            podHolds: getHoldStatus(values[33]),
             podFees: '',
             podTerminal: getTerminal(values[15]),
             shipmentTags: cleanTags(values[5] || ''),
-            isActivelyTracked: !values[32] || values[32] === '',
+            isActivelyTracked: !values[33] || values[33] === '',
             createdAt: values[34] || '',
             updatedAt: values[35] || '',
           };
