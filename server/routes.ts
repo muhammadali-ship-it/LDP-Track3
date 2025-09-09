@@ -1804,6 +1804,18 @@ except Exception as e:
       const fs = await import('fs');
       const path = await import('path');
       
+      // Load container mapping
+      let containerMapping: { [key: string]: string[] } = {};
+      try {
+        const mappingPath = path.join(process.cwd(), 'container_mapping.json');
+        if (fs.existsSync(mappingPath)) {
+          const mappingContent = fs.readFileSync(mappingPath, 'utf-8');
+          containerMapping = JSON.parse(mappingContent);
+        }
+      } catch (e) {
+        console.log('Container mapping not found, using defaults');
+      }
+      
       // Find the most recent CSV file
       const files = fs.readdirSync(process.cwd());
       const csvFiles = files.filter(file => file.startsWith('shipments_data_') && file.endsWith('.csv'));
@@ -1826,11 +1838,16 @@ except Exception as e:
         const values = parseCSVLine(lines[i]);
         
         if (values.length >= 40) {
+          const bolNumber = values[1] || '';
+          // Get actual container number from mapping or generate if not found
+          const containers = containerMapping[bolNumber] || [];
+          const containerNumber = containers[0] || generateContainerNumber(bolNumber, values[37], 1);
+          
           const shipment = {
             id: i.toString(),
-            shipmentId: values[1] || '', // bol_number (MBL - Master Bill of Lading)
-            containerNumber: generateContainerNumber(values[1], values[37], 1), // Generate actual container number
-            bolNumber: values[1] || '', // bol_number (MBL)
+            shipmentId: bolNumber, // bol_number (MBL - Master Bill of Lading)
+            containerNumber: containerNumber, // Actual container number from mapping
+            bolNumber: bolNumber, // bol_number (MBL)
             equipmentType: getEquipmentType(values[36] || '1'),
             shippingLine: values[6] || '', // shipping_line_name
             status: getStatus(values[33]),
