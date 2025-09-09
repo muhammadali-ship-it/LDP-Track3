@@ -126,6 +126,22 @@ export const containers = pgTable("containers", {
   podTerminal: text("pod_terminal"),
   shipmentTags: text("shipment_tags"),
   isActivelyTracked: boolean("is_actively_tracked").default(true).notNull(),
+  
+  // Container event fields
+  pickupLfd: text("pickup_lfd"),
+  pickupAppointmentAt: text("pickup_appointment_at"),
+  availableForPickup: boolean("available_for_pickup"),
+  holdsAtPodTerminal: text("holds_at_pod_terminal"),
+  lastFreeDayOn: text("last_free_day_on"),
+  emptyTerminatedAt: text("empty_terminated_at"),
+  feesAtPodTerminal: text("fees_at_pod_terminal"),
+  podDischargedAt: text("pod_discharged_at"),
+  finalDestinationFullOutAt: text("final_destination_full_out_at"),
+  podFullOutAt: text("pod_full_out_at"),
+  availabilityKnown: boolean("availability_known"),
+  currentLocationId: text("current_location_id"),
+  currentLocationType: text("current_location_type"),
+  transportEvents: text("transport_events"),
 });
 
 export const shipments = pgTable("shipments", {
