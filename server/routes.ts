@@ -703,6 +703,111 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Webhook logs endpoints
+  app.get('/api/admin/webhook-logs', requireAdmin, async (req, res) => {
+    try {
+      const { db } = await import('./db');
+      const { webhookEvents } = await import('@shared/schema');
+      const { desc, eq, like, and } = await import('drizzle-orm');
+      
+      const limit = parseInt(req.query.limit as string) || 100;
+      const offset = parseInt(req.query.offset as string) || 0;
+      const status = req.query.status as string;
+      const event = req.query.event as string;
+      
+      // Build where conditions
+      const conditions: any[] = [];
+      if (status) {
+        conditions.push(eq(webhookEvents.status, status));
+      }
+      if (event) {
+        conditions.push(like(webhookEvents.event, `%${event}%`));
+      }
+      
+      // Build query based on conditions
+      let logs;
+      if (conditions.length === 0) {
+        logs = await db.select().from(webhookEvents)
+          .orderBy(desc(webhookEvents.processedAt))
+          .limit(limit)
+          .offset(offset);
+      } else if (conditions.length === 1) {
+        logs = await db.select().from(webhookEvents)
+          .where(conditions[0])
+          .orderBy(desc(webhookEvents.processedAt))
+          .limit(limit)
+          .offset(offset);
+      } else {
+        logs = await db.select().from(webhookEvents)
+          .where(and(...conditions))
+          .orderBy(desc(webhookEvents.processedAt))
+          .limit(limit)
+          .offset(offset);
+      }
+      
+      res.json({ data: logs });
+    } catch (error) {
+      console.error('Failed to fetch webhook logs:', error);
+      res.status(500).json({ message: "Failed to fetch webhook logs" });
+    }
+  });
+
+  app.get('/api/admin/webhook-logs/stats', requireAdmin, async (req, res) => {
+    try {
+      const { db } = await import('./db');
+      const { webhookEvents } = await import('@shared/schema');
+      const { sql, count, eq } = await import('drizzle-orm');
+      
+      // Get stats for the last 24 hours
+      const last24Hours = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      
+      const stats = await db.select({
+        total: count(),
+        processed: count(sql`CASE WHEN status = 'processed' THEN 1 END`),
+        failed: count(sql`CASE WHEN status = 'failed' THEN 1 END`),
+        skipped: count(sql`CASE WHEN status = 'skipped' THEN 1 END`)
+      }).from(webhookEvents)
+        .where(sql`processed_at >= ${last24Hours}`);
+      
+      // Get recent events by type
+      const eventTypes = await db.select({
+        event: webhookEvents.event,
+        count: count()
+      }).from(webhookEvents)
+        .where(sql`processed_at >= ${last24Hours}`)
+        .groupBy(webhookEvents.event)
+        .orderBy(sql`count DESC`)
+        .limit(10);
+      
+      res.json({ 
+        stats: stats[0] || { total: 0, processed: 0, failed: 0, skipped: 0 },
+        eventTypes 
+      });
+    } catch (error) {
+      console.error('Failed to fetch webhook stats:', error);
+      res.status(500).json({ message: "Failed to fetch webhook stats" });
+    }
+  });
+
+  app.get('/api/admin/webhook-logs/:id', requireAdmin, async (req, res) => {
+    try {
+      const { db } = await import('./db');
+      const { webhookEvents } = await import('@shared/schema');
+      const { eq } = await import('drizzle-orm');
+      
+      const log = await db.select().from(webhookEvents).where(eq(webhookEvents.id, req.params.id)).limit(1);
+      
+      if (log.length === 0) {
+        return res.status(404).json({ message: "Webhook log not found" });
+      }
+      
+      res.json(log[0]);
+    } catch (error) {
+      console.error('Failed to fetch webhook log details:', error);
+      res.status(500).json({ message: "Failed to fetch webhook log details" });
+    }
+  });
+
   // User Management Routes
   app.get('/api/admin/users', requireAdmin, async (req, res) => {
     try {
