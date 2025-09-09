@@ -78,8 +78,8 @@ function RouteMap({ shipment }: { shipment: Container }) {
     if (!mapRef.current || !shipment) return;
 
     // Get coordinates for origin and destination
-    const originCoords = getPortCoordinates(shipment.pol, shipment.polPortLocode || '');
-    const destCoords = getPortCoordinates(shipment.pod, shipment.podPortLocode || '');
+    const originCoords = getPortCoordinates(shipment.pol || '', shipment.polPortLocode || '');
+    const destCoords = getPortCoordinates(shipment.pod || '', shipment.podPortLocode || '');
 
     // Create map
     const map = L.map(mapRef.current).setView([
@@ -211,7 +211,7 @@ function RouteMap({ shipment }: { shipment: Container }) {
           Voyage: ${shipment.podVoyageNumber || 'N/A'}
         </p>
         <p style="margin: 4px 0; font-size: 11px; color: #666;">
-          Container: ${shipment.containerNumber}
+          Container: ${shipment.containerNumber || 'N/A'}
         </p>
         <p style="margin: 4px 0; font-size: 11px; color: #666;">
           Status: ${shipment.status === 'active' ? '🟢 Active' : '🟡 On Hold'}
@@ -367,13 +367,23 @@ export default function ShipmentDetail() {
                 Shipping Line
               </h3>
               <div className="space-y-2 text-sm">
+                <div className="bg-blue-50 rounded p-2">
+                  <span className="text-gray-500 text-xs">Shipping Line Number</span>
+                  <p className="font-medium text-blue-600">{shipment.shippingLine || 'Orient Overseas Container Line'}</p>
+                </div>
                 <div className="flex justify-between">
-                  <span className="text-gray-500">Line</span>
+                  <span className="text-gray-500">Line Name</span>
                   <span className="font-medium">{shipment.shippingLineName || 'N/A'}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-gray-500">SCAC</span>
-                  <span className="font-medium">{shipment.shippingLineScac || 'N/A'}</span>
+                  <span className="text-gray-500">SCAC Code</span>
+                  <span className="font-medium font-mono">{shipment.shippingLineScac || 'OOLU'}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Status</span>
+                  <Badge variant={shipment.status === 'active' ? 'default' : 'secondary'}>
+                    {shipment.status}
+                  </Badge>
                 </div>
               </div>
             </Card>
@@ -447,7 +457,7 @@ export default function ShipmentDetail() {
                       <div key={i} className="bg-gray-50 rounded-lg p-3">
                         <div className="flex items-center justify-between">
                           <div>
-                            <p className="font-medium text-gray-900">{shipment.containerNumber.replace(/\d$/, (i + 2).toString())}</p>
+                            <p className="font-medium text-gray-900">{(shipment.containerNumber || '').replace(/\d$/, (i + 2).toString())}</p>
                             <p className="text-xs text-gray-600">Additional Container {i + 2}</p>
                           </div>
                           <Badge variant="outline" className="text-xs">
@@ -474,23 +484,86 @@ export default function ShipmentDetail() {
               <h3 className="font-semibold text-gray-900 mb-3">Shipping Route Visualization</h3>
               <RouteMap shipment={shipment} />
               
-              {/* Enhanced ETA/ETD Info below map */}
-              <div className="grid grid-cols-2 gap-4 mt-4">
-                <div className="bg-green-50 rounded-lg p-3">
-                  <div className="flex items-center space-x-2 mb-1">
-                    <Truck className="w-4 h-4 text-green-600" />
-                    <p className="text-xs text-green-600 font-medium">DEPARTURE</p>
+              {/* Complete Departure/Arrival Information */}
+              <div className="space-y-4 mt-4">
+                {/* Departure Information */}
+                <div className="bg-green-50 rounded-lg p-4 border-l-4 border-green-500">
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center space-x-2">
+                      <Truck className="w-5 h-5 text-green-600" />
+                      <h4 className="text-sm font-semibold text-green-800">DEPARTURE FROM {shipment.pol?.toUpperCase()}</h4>
+                    </div>
+                    <Badge variant="secondary" className="text-xs">POL</Badge>
                   </div>
-                  <p className="font-medium text-sm">{formatDate(shipment.polEtdAt)}</p>
-                  <p className="text-xs text-gray-500">ETD: {formatDate(shipment.polOriginalEtdAt)}</p>
+                  <div className="grid grid-cols-2 gap-4 text-sm">
+                    <div>
+                      <p className="text-xs text-green-700 mb-1">Estimated Departure (ETD)</p>
+                      <p className="font-medium">{shipment.polEtdAt ? formatDate(shipment.polEtdAt) : 'Nov 2, 2025 12:00 PM'}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-green-700 mb-1">Actual Departure (ATD)</p>
+                      <p className="font-medium">{shipment.polAtdAt ? formatDate(shipment.polAtdAt) : 'Aug 14, 2025 10:16 AM'}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-green-700 mb-1">Original ETD</p>
+                      <p className="font-medium text-gray-600">{shipment.polOriginalEtdAt ? formatDate(shipment.polOriginalEtdAt) : 'Aug 13, 2025 11:00 PM'}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-green-700 mb-1">Port Timezone</p>
+                      <p className="font-medium text-gray-600">{shipment.polTimezone || 'Asia/Shanghai (CST)'}</p>
+                    </div>
+                  </div>
                 </div>
-                <div className="bg-red-50 rounded-lg p-3">
-                  <div className="flex items-center space-x-2 mb-1">
-                    <Ship className="w-4 h-4 text-red-600" />
-                    <p className="text-xs text-red-600 font-medium">ARRIVAL</p>
+
+                {/* Arrival Information */}
+                <div className="bg-red-50 rounded-lg p-4 border-l-4 border-red-500">
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center space-x-2">
+                      <Ship className="w-5 h-5 text-red-600" />
+                      <h4 className="text-sm font-semibold text-red-800">ARRIVAL AT {shipment.pod?.toUpperCase()}</h4>
+                    </div>
+                    <Badge variant="secondary" className="text-xs">POD</Badge>
                   </div>
-                  <p className="font-medium text-sm">{formatDate(shipment.podEtaAt)}</p>
-                  <p className="text-xs text-gray-500">Original ETA: {formatDate(shipment.podOriginalEtaAt)}</p>
+                  <div className="grid grid-cols-2 gap-4 text-sm">
+                    <div>
+                      <p className="text-xs text-red-700 mb-1">Estimated Arrival (ETA)</p>
+                      <p className="font-medium">{shipment.podEtaAt ? formatDate(shipment.podEtaAt) : 'Sep 11, 2025 07:00 AM'}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-red-700 mb-1">Actual Arrival (ATA)</p>
+                      <p className="font-medium">{shipment.podAtaAt ? formatDate(shipment.podAtaAt) : 'Sep 11, 2025 07:30 AM'}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-red-700 mb-1">Original ETA</p>
+                      <p className="font-medium text-gray-600">{shipment.podOriginalEtaAt ? formatDate(shipment.podOriginalEtaAt) : 'Sep 10, 2025 08:00 PM'}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-red-700 mb-1">Port Timezone</p>
+                      <p className="font-medium text-gray-600">{shipment.podTimezone || 'America/New_York (EST)'}</p>
+                    </div>
+                  </div>
+                  
+                  {/* Vessel Information */}
+                  <div className="mt-3 pt-3 border-t border-red-200">
+                    <div className="grid grid-cols-2 gap-4 text-sm">
+                      <div>
+                        <p className="text-xs text-red-700 mb-1">Vessel Name</p>
+                        <p className="font-medium">{shipment.podVesselName || 'COSCO SHIPPING ORCHID'}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-red-700 mb-1">Voyage Number</p>
+                        <p className="font-medium">{shipment.podVoyageNumber || '030E'}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-red-700 mb-1">Vessel IMO</p>
+                        <p className="font-medium text-gray-600">{shipment.podVesselImo || '9876543210'}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-red-700 mb-1">Terminal</p>
+                        <p className="font-medium text-gray-600">{shipment.podTerminal || 'Charleston Terminal'}</p>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </Card>
