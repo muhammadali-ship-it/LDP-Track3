@@ -81,8 +81,8 @@ function ContainerRow({ container, isExpanded, onToggle }: ContainerRowProps) {
   };
 
   const getShipmentNumber = (container: Container) => {
-    // Return the BOL number (MBL) for the shipment column
-    return container.bolNumber || container.shipmentId || '';
+    // Return the shipment ID for the shipment column
+    return container.shipmentId || '';
   };
 
   return (

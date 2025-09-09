@@ -125,7 +125,7 @@ export function parseCsvData(): ShipmentData[] {
           updatedAt: values[35] || '',
           
           // Legacy fields for backward compatibility
-          containerNumber: getFirstContainerId(values[37]), // Extract first container from container_ids
+          containerNumber: values[1] || '', // bol_number - actual container numbers like OOLU2764893990
           equipmentType: getEquipmentType(values[36] || '1'), // container_count
           shippingLine: values[6] || '', // shipping_line_name
           status: getStatus(values[33]), // line_tracking_stopped_reason
