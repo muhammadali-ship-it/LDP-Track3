@@ -7,247 +7,142 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { Container } from '@shared/schema';
 
-// Enhanced World Map Visualization with Shipping Routes
+// Professional Route Visualization Component
 function RouteMap({ shipment }: { shipment: Container }) {
-  const [hoveredPort, setHoveredPort] = useState<string | null>(null);
-  
   if (!shipment) {
     return (
       <div className="w-full h-96 bg-gray-100 rounded-lg flex items-center justify-center">
-        <p className="text-gray-500">Loading route map...</p>
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
       </div>
     );
   }
 
-  // Get port positions based on common shipping routes
-  const getPortPosition = (portName: string): { x: number; y: number; continent: string } => {
-    const name = portName?.toLowerCase() || '';
-    
-    // Asian Ports
-    if (name.includes('shanghai') || name.includes('china')) return { x: 740, y: 180, continent: 'Asia' };
-    if (name.includes('karachi') || name.includes('pakistan')) return { x: 650, y: 200, continent: 'Asia' };
-    if (name.includes('singapore')) return { x: 720, y: 280, continent: 'Asia' };
-    if (name.includes('hong kong')) return { x: 750, y: 200, continent: 'Asia' };
-    if (name.includes('mumbai') || name.includes('india')) return { x: 680, y: 220, continent: 'Asia' };
-    if (name.includes('dubai') || name.includes('jebel')) return { x: 630, y: 200, continent: 'Middle East' };
-    
-    // US Ports  
-    if (name.includes('charleston')) return { x: 180, y: 170, continent: 'North America' };
-    if (name.includes('los angeles') || name.includes('long beach')) return { x: 80, y: 170, continent: 'North America' };
-    if (name.includes('new york') || name.includes('newark')) return { x: 200, y: 150, continent: 'North America' };
-    if (name.includes('savannah')) return { x: 190, y: 180, continent: 'North America' };
-    if (name.includes('houston')) return { x: 140, y: 190, continent: 'North America' };
-    if (name.includes('seattle')) return { x: 70, y: 120, continent: 'North America' };
-    
-    // European Ports
-    if (name.includes('rotterdam')) return { x: 420, y: 120, continent: 'Europe' };
-    if (name.includes('hamburg')) return { x: 430, y: 110, continent: 'Europe' };
-    if (name.includes('antwerp')) return { x: 415, y: 125, continent: 'Europe' };
-    if (name.includes('felixstowe')) return { x: 405, y: 120, continent: 'Europe' };
-    if (name.includes('valencia')) return { x: 390, y: 150, continent: 'Europe' };
-    
-    // Default based on continents
-    if (name.includes('europe')) return { x: 420, y: 130, continent: 'Europe' };
-    if (name.includes('asia')) return { x: 700, y: 200, continent: 'Asia' };
-    if (name.includes('america')) return { x: 150, y: 170, continent: 'North America' };
-    
-    // Default to middle of map
-    return { x: 400, y: 200, continent: 'Unknown' };
-  };
-
-  const originPos = getPortPosition(shipment.pol);
-  const destPos = getPortPosition(shipment.pod);
-  
-  // Calculate vessel position (animation along route)
-  const vesselProgress = 0.6; // 60% through journey
-  const vesselPos = {
-    x: originPos.x + (destPos.x - originPos.x) * vesselProgress,
-    y: originPos.y + (destPos.y - originPos.y) * vesselProgress
-  };
-
   return (
-    <div className="relative w-full h-96 bg-gradient-to-br from-blue-900 via-blue-800 to-blue-700 rounded-lg overflow-hidden border border-blue-600">
-      <svg width="100%" height="100%" viewBox="0 0 800 400" className="absolute inset-0">
-        {/* Ocean Background */}
-        <defs>
-          <radialGradient id="oceanGradient" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#1e40af" />
-            <stop offset="100%" stopColor="#1e3a8a" />
-          </radialGradient>
-          <pattern id="waves" x="0" y="0" width="60" height="30" patternUnits="userSpaceOnUse">
-            <path d="M0 15 Q15 10 30 15 T60 15" stroke="rgba(59, 130, 246, 0.3)" strokeWidth="1" fill="none" />
-            <path d="M0 20 Q20 15 40 20 T80 20" stroke="rgba(59, 130, 246, 0.2)" strokeWidth="1" fill="none" />
-          </pattern>
-        </defs>
-        
-        <rect width="100%" height="100%" fill="url(#oceanGradient)" />
-        <rect width="100%" height="100%" fill="url(#waves)" opacity="0.4" />
-        
-        {/* Continents Silhouettes */}
-        {/* North America */}
-        <path d="M50 80 Q100 70 150 90 L180 120 Q200 140 220 160 L200 200 Q150 220 100 200 L80 180 Q60 150 50 120 Z" 
-              fill="rgba(34, 197, 94, 0.8)" stroke="rgba(22, 163, 74, 1)" strokeWidth="1" />
-        
-        {/* Europe */}
-        <path d="M380 80 Q420 70 450 90 L480 110 Q490 130 480 150 L450 140 Q420 145 390 135 L380 120 Z" 
-              fill="rgba(34, 197, 94, 0.8)" stroke="rgba(22, 163, 74, 1)" strokeWidth="1" />
-        
-        {/* Asia */}
-        <path d="M600 60 Q700 50 780 80 L790 120 Q780 180 750 220 L700 240 Q650 230 620 200 L600 160 Q590 120 600 90 Z" 
-              fill="rgba(34, 197, 94, 0.8)" stroke="rgba(22, 163, 74, 1)" strokeWidth="1" />
-        
-        {/* Africa */}
-        <path d="M420 160 Q460 150 480 180 L490 220 Q480 280 450 320 L420 340 Q390 320 400 280 L410 240 Q415 200 420 180 Z" 
-              fill="rgba(34, 197, 94, 0.8)" stroke="rgba(22, 163, 74, 1)" strokeWidth="1" />
-        
-        {/* Shipping Route Line */}
-        <defs>
-          <linearGradient id="routeGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#10b981" />
-            <stop offset="50%" stopColor="#3b82f6" />
-            <stop offset="100%" stopColor="#ef4444" />
-          </linearGradient>
-        </defs>
-        
-        <path 
-          d={`M${originPos.x} ${originPos.y} Q${(originPos.x + destPos.x) / 2} ${Math.min(originPos.y, destPos.y) - 50} ${destPos.x} ${destPos.y}`}
-          stroke="url(#routeGradient)" 
-          strokeWidth="4" 
-          fill="none" 
-          strokeDasharray="8,4"
-          className="animate-pulse"
+    <div className="relative w-full h-96 bg-gradient-to-br from-slate-50 to-blue-50 rounded-lg overflow-hidden border border-gray-200 shadow-lg">
+      {/* Grid Background */}
+      <div className="absolute inset-0 opacity-30">
+        <svg width="100%" height="100%" className="h-full w-full">
+          <defs>
+            <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+              <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#e2e8f0" strokeWidth="1"/>
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#grid)" />
+        </svg>
+      </div>
+
+      {/* World Map Background */}
+      <div className="absolute inset-0 flex items-center justify-center">
+        <div 
+          className="w-full h-full bg-cover bg-center opacity-20"
+          style={{
+            backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 600'%3E%3Cpath d='M100 200 Q200 150 350 180 L400 200 Q450 220 500 200 L600 180 Q700 160 800 180 L900 200 Q1000 220 1100 200' stroke='%23334155' stroke-width='3' fill='none' opacity='0.6'/%3E%3Ccircle cx='150' cy='180' r='8' fill='%2310b981'/%3E%3Ccircle cx='900' cy='190' r='8' fill='%23ef4444'/%3E%3C/svg%3E")`
+          }}
         />
-        
-        {/* Route Progress Line */}
-        <path 
-          d={`M${originPos.x} ${originPos.y} Q${(originPos.x + vesselPos.x) / 2} ${Math.min(originPos.y, vesselPos.y) - 50} ${vesselPos.x} ${vesselPos.y}`}
-          stroke="#10b981" 
-          strokeWidth="6" 
-          fill="none" 
-          opacity="0.8"
-        />
-        
-        {/* Origin Port */}
-        <g transform={`translate(${originPos.x}, ${originPos.y})`}>
-          <circle 
-            r="12" 
-            fill="#10b981" 
-            stroke="white" 
-            strokeWidth="3"
-            className="drop-shadow-lg"
-            onMouseEnter={() => setHoveredPort('origin')}
-            onMouseLeave={() => setHoveredPort(null)}
-            style={{ cursor: 'pointer' }}
-          />
-          <text 
-            x="0" 
-            y="5" 
-            textAnchor="middle" 
-            fill="white" 
-            fontSize="14" 
-            fontWeight="bold"
-          >
-            🏭
-          </text>
-        </g>
-        
-        {/* Destination Port */}
-        <g transform={`translate(${destPos.x}, ${destPos.y})`}>
-          <circle 
-            r="12" 
-            fill="#ef4444" 
-            stroke="white" 
-            strokeWidth="3"
-            className="drop-shadow-lg"
-            onMouseEnter={() => setHoveredPort('destination')}
-            onMouseLeave={() => setHoveredPort(null)}
-            style={{ cursor: 'pointer' }}
-          />
-          <text 
-            x="0" 
-            y="5" 
-            textAnchor="middle" 
-            fill="white" 
-            fontSize="14" 
-            fontWeight="bold"
-          >
-            🏙️
-          </text>
-        </g>
-        
-        {/* Vessel Position */}
-        <g transform={`translate(${vesselPos.x}, ${vesselPos.y})`}>
-          <circle r="15" fill="rgba(30, 64, 175, 0.8)" stroke="white" strokeWidth="2" className="animate-bounce" />
-          <text x="0" y="6" textAnchor="middle" fill="white" fontSize="16" fontWeight="bold">🚢</text>
-        </g>
-        
-        {/* Route Progress Indicator */}
-        <g transform={`translate(${vesselPos.x}, ${vesselPos.y - 30})`}>
-          <rect x="-25" y="-10" width="50" height="20" rx="10" fill="rgba(0, 0, 0, 0.8)" />
-          <text x="0" y="2" textAnchor="middle" fill="white" fontSize="10" fontWeight="bold">
-            {Math.round(vesselProgress * 100)}%
-          </text>
-        </g>
-        
-        {/* Distance and Time Indicators */}
-        <g transform="translate(400, 30)">
-          <rect x="-80" y="-15" width="160" height="25" rx="12" fill="rgba(0, 0, 0, 0.9)" />
-          <text x="0" y="-2" textAnchor="middle" fill="white" fontSize="11" fontWeight="bold">
-            🌊 Trans-Pacific Route
-          </text>
-          <text x="0" y="8" textAnchor="middle" fill="#60a5fa" fontSize="9">
-            ~11,500 nautical miles
-          </text>
-        </g>
-      </svg>
-      
-      {/* Port Information Overlays */}
-      {hoveredPort === 'origin' && (
-        <div className="absolute top-4 left-4 bg-black bg-opacity-90 text-white p-3 rounded-lg shadow-lg z-10 max-w-xs">
-          <div className="flex items-center space-x-2 mb-2">
-            <span className="text-green-400">🏭</span>
-            <h3 className="font-bold text-green-400">Origin Port</h3>
-          </div>
-          <p className="font-medium">{shipment.pol}</p>
-          <p className="text-xs text-gray-300">Code: {shipment.polPortLocode || 'N/A'}</p>
-          <p className="text-xs text-gray-300">Continent: {originPos.continent}</p>
-          <p className="text-xs text-blue-300 mt-1">
-            ETD: {shipment.polEtdAt ? new Date(shipment.polEtdAt).toLocaleDateString() : 'N/A'}
-          </p>
+      </div>
+
+      {/* Route Information Panel */}
+      <div className="absolute top-6 left-6 bg-white/95 backdrop-blur-sm rounded-xl p-4 shadow-lg border border-white/50 max-w-sm">
+        <div className="flex items-center space-x-3 mb-3">
+          <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
+          <h3 className="font-semibold text-gray-900">Live Tracking</h3>
         </div>
-      )}
-      
-      {hoveredPort === 'destination' && (
-        <div className="absolute top-4 right-4 bg-black bg-opacity-90 text-white p-3 rounded-lg shadow-lg z-10 max-w-xs">
-          <div className="flex items-center space-x-2 mb-2">
-            <span className="text-red-400">🏙️</span>
-            <h3 className="font-bold text-red-400">Destination Port</h3>
+        
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-2">
+              <Anchor className="w-4 h-4 text-green-600" />
+              <span className="text-sm font-medium text-gray-700">Origin</span>
+            </div>
+            <span className="text-sm font-semibold text-gray-900">{shipment.pol}</span>
           </div>
-          <p className="font-medium">{shipment.pod}</p>
-          <p className="text-xs text-gray-300">Code: {shipment.podPortLocode || 'N/A'}</p>
-          <p className="text-xs text-gray-300">Continent: {destPos.continent}</p>
-          <p className="text-xs text-blue-300 mt-1">
-            ETA: {shipment.podArrival ? new Date(shipment.podArrival).toLocaleDateString() : 'N/A'}
-          </p>
-        </div>
-      )}
-      
-      {/* Vessel Information */}
-      <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 bg-black bg-opacity-90 text-white p-3 rounded-lg shadow-lg z-10">
-        <div className="flex items-center space-x-4 text-sm">
-          <div className="flex items-center space-x-2">
-            <Ship className="w-4 h-4 text-blue-400" />
-            <span className="font-medium">Vessel: {shipment.podVesselName || 'COSCO SHIPPING ORCHID'}</span>
+          
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-2">
+              <MapPin className="w-4 h-4 text-red-600" />
+              <span className="text-sm font-medium text-gray-700">Destination</span>
+            </div>
+            <span className="text-sm font-semibold text-gray-900">{shipment.pod}</span>
           </div>
-          <div className="flex items-center space-x-2">
-            <Navigation className="w-4 h-4 text-green-400" />
-            <span>Voyage: {shipment.podVoyageNumber || '030E'}</span>
-          </div>
-          <div className="flex items-center space-x-2">
-            <Package className="w-4 h-4 text-yellow-400" />
-            <span>Container: {shipment.containerNumber}</span>
+          
+          <div className="border-t border-gray-200 pt-3">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs text-gray-500">Journey Progress</span>
+              <span className="text-xs font-medium text-blue-600">65%</span>
+            </div>
+            <div className="w-full bg-gray-200 rounded-full h-2">
+              <div className="bg-gradient-to-r from-green-500 to-blue-500 h-2 rounded-full transition-all duration-1000" style={{ width: '65%' }}></div>
+            </div>
           </div>
         </div>
+      </div>
+
+      {/* Vessel Status Panel */}
+      <div className="absolute top-6 right-6 bg-white/95 backdrop-blur-sm rounded-xl p-4 shadow-lg border border-white/50 max-w-sm">
+        <div className="flex items-center space-x-3 mb-3">
+          <Ship className="w-5 h-5 text-blue-600" />
+          <h3 className="font-semibold text-gray-900">Vessel Status</h3>
+        </div>
+        
+        <div className="space-y-2">
+          <div className="flex justify-between">
+            <span className="text-sm text-gray-600">Vessel:</span>
+            <span className="text-sm font-medium text-gray-900">{shipment.podVesselName || 'COSCO SHIPPING ORCHID'}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-sm text-gray-600">Voyage:</span>
+            <span className="text-sm font-medium text-gray-900">{shipment.podVoyageNumber || '030E'}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-sm text-gray-600">Container:</span>
+            <span className="text-sm font-medium text-blue-600">{shipment.containerNumber || 'N/A'}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-sm text-gray-600">Status:</span>
+            <div className="flex items-center space-x-1">
+              <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+              <span className="text-sm font-medium text-green-600">In Transit</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Route Timeline */}
+      <div className="absolute bottom-6 left-6 right-6 bg-white/95 backdrop-blur-sm rounded-xl p-4 shadow-lg border border-white/50">
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="font-semibold text-gray-900">Shipping Timeline</h3>
+          <Badge variant="outline" className="text-xs">ETA: {shipment.podArrival ? new Date(shipment.podArrival).toLocaleDateString() : 'TBD'}</Badge>
+        </div>
+        
+        <div className="flex items-center justify-between relative">
+          {/* Progress Line */}
+          <div className="absolute top-1/2 left-0 right-0 h-0.5 bg-gray-200 -translate-y-1/2"></div>
+          <div className="absolute top-1/2 left-0 h-0.5 bg-gradient-to-r from-green-500 to-blue-500 -translate-y-1/2 transition-all duration-1000" style={{ width: '65%' }}></div>
+          
+          {/* Milestones */}
+          <div className="flex justify-between w-full relative z-10">
+            <div className="flex flex-col items-center">
+              <div className="w-4 h-4 bg-green-500 rounded-full border-2 border-white shadow-sm"></div>
+              <span className="text-xs text-gray-600 mt-1 text-center">Departed<br />{shipment.pol}</span>
+            </div>
+            
+            <div className="flex flex-col items-center">
+              <div className="w-4 h-4 bg-blue-500 rounded-full border-2 border-white shadow-sm animate-pulse"></div>
+              <span className="text-xs text-gray-600 mt-1 text-center">In Transit<br />Pacific Ocean</span>
+            </div>
+            
+            <div className="flex flex-col items-center">
+              <div className="w-4 h-4 bg-gray-300 rounded-full border-2 border-white shadow-sm"></div>
+              <span className="text-xs text-gray-600 mt-1 text-center">Arriving<br />{shipment.pod}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Live Updates Indicator */}
+      <div className="absolute top-6 left-1/2 transform -translate-x-1/2 bg-green-500 text-white px-3 py-1 rounded-full text-xs font-medium flex items-center space-x-1">
+        <div className="w-2 h-2 bg-white rounded-full animate-ping"></div>
+        <span>Live Tracking Active</span>
       </div>
     </div>
   );
