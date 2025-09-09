@@ -299,7 +299,9 @@ export default function ContainerTracking() {
               <span>Containers in view: {filteredContainers.length}</span>
               <div className="flex items-center">
                 <RefreshCw className="w-3 h-3 mr-1" />
-                <span data-testid="text-last-updated">2 minutes ago</span>
+                <span data-testid="text-last-updated">
+                  {shipmentsQuery.data?.lastUpdatedText || 'Loading...'}
+                </span>
               </div>
             </div>
           </div>
