@@ -10,6 +10,7 @@ import AdminDashboard from "@/pages/admin-dashboard";
 import AdminUsers from "@/pages/admin-users";
 import AdminPortals from "@/pages/admin-portals";
 import AdminActivityLogs from "@/pages/admin-activity";
+import AdminWebhookLogs from "@/pages/admin-webhook-logs";
 import UserPermissionsEnhanced from "@/pages/user-permissions-enhanced";
 import NotFound from "@/pages/not-found";
 import ParticleBackground from "@/components/effects/particle-background";
@@ -33,6 +34,7 @@ function Router() {
       <Route path="/admin/users/:id/permissions" component={user?.role === 'admin' ? UserPermissionsEnhanced : LandingPage} />
       <Route path="/admin/portals" component={user?.role === 'admin' ? AdminPortals : LandingPage} />
       <Route path="/admin/activity" component={user?.role === 'admin' ? AdminActivityLogs : LandingPage} />
+      <Route path="/admin/webhook-logs" component={user?.role === 'admin' ? AdminWebhookLogs : LandingPage} />
       <Route path="/secure-viewer/terminal49" component={user ? SecureViewer : LandingPage} />
       <Route path="/secure-viewer/portal/:portalId" component={user ? SecureViewer : LandingPage} />
       <Route component={NotFound} />

@@ -186,6 +186,13 @@ export default function AdminPortals() {
             >
               <i className="fas fa-history text-xl"></i>
             </button>
+            <button
+              className={`p-3 rounded-xl transition-all ${location === '/admin/webhook-logs' ? 'bg-slate-700/50 text-green-400' : 'text-slate-400 hover:text-white hover:bg-slate-800/50'}`}
+              onClick={() => handleNavigation('/admin/webhook-logs')}
+              data-testid="nav-webhook-logs"
+            >
+              <i className="fas fa-webhook text-xl"></i>
+            </button>
           </div>
           
           {/* Bottom Icons */}
