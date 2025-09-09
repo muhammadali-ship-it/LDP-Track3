@@ -1,4 +1,4 @@
-import { users, portals, userPortalAccess, activityLogs, containers, webhookEvents, type User, type InsertUser, type Portal, type InsertPortal, type UserWithPortals, type PortalWithUsers, type ActivityLog, type InsertActivityLog, type Container, type InsertContainer, type WebhookEvent, type InsertWebhookEvent } from "@shared/schema";
+import { users, portals, userPortalAccess, activityLogs, type User, type InsertUser, type Portal, type InsertPortal, type UserWithPortals, type PortalWithUsers, type ActivityLog, type InsertActivityLog } from "@shared/schema";
 import { db } from "./db";
 import { eq, count, desc } from "drizzle-orm";
 
@@ -44,21 +44,6 @@ export interface IStorage {
   getActivityLogs(limit?: number): Promise<ActivityLog[]>;
   getUserActivityLogs(userId: string, limit?: number): Promise<ActivityLog[]>;
   getPortalActivityLogs(portalId: string, limit?: number): Promise<ActivityLog[]>;
-  
-  // Container operations
-  getContainers(limit?: number): Promise<Container[]>;
-  getContainer(id: string): Promise<Container | undefined>;
-  getContainerByNumber(containerNumber: string): Promise<Container | undefined>;
-  createContainer(insertContainer: InsertContainer): Promise<Container>;
-  updateContainer(id: string, data: Partial<InsertContainer>): Promise<Container | undefined>;
-  upsertContainer(containerNumber: string, data: InsertContainer): Promise<Container>;
-  
-  // Webhook event operations
-  createWebhookEvent(event: InsertWebhookEvent): Promise<WebhookEvent>;
-  getWebhookEvent(id: string): Promise<WebhookEvent | undefined>;
-  getWebhookEventByEventId(eventId: string): Promise<WebhookEvent | undefined>;
-  getUnprocessedWebhookEvents(limit?: number): Promise<WebhookEvent[]>;
-  markWebhookEventProcessed(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -326,86 +311,6 @@ export class DatabaseStorage implements IStorage {
       .where(eq(activityLogs.portalId, portalId))
       .orderBy(desc(activityLogs.timestamp))
       .limit(limit);
-  }
-  
-  // Container operations
-  async getContainers(limit: number = 100): Promise<Container[]> {
-    return await db
-      .select()
-      .from(containers)
-      .limit(limit);
-  }
-  
-  async getContainer(id: string): Promise<Container | undefined> {
-    const [container] = await db.select().from(containers).where(eq(containers.id, id));
-    return container || undefined;
-  }
-  
-  async getContainerByNumber(containerNumber: string): Promise<Container | undefined> {
-    const [container] = await db.select().from(containers).where(eq(containers.containerNumber, containerNumber));
-    return container || undefined;
-  }
-  
-  async createContainer(insertContainer: InsertContainer): Promise<Container> {
-    const [container] = await db
-      .insert(containers)
-      .values(insertContainer)
-      .returning();
-    return container;
-  }
-  
-  async updateContainer(id: string, data: Partial<InsertContainer>): Promise<Container | undefined> {
-    const [container] = await db
-      .update(containers)
-      .set(data)
-      .where(eq(containers.id, id))
-      .returning();
-    return container || undefined;
-  }
-  
-  async upsertContainer(containerNumber: string, data: InsertContainer): Promise<Container> {
-    const existing = await this.getContainerByNumber(containerNumber);
-    if (existing) {
-      const updated = await this.updateContainer(existing.id, data);
-      return updated!;
-    } else {
-      return await this.createContainer(data);
-    }
-  }
-  
-  // Webhook event operations
-  async createWebhookEvent(event: InsertWebhookEvent): Promise<WebhookEvent> {
-    const [webhookEvent] = await db
-      .insert(webhookEvents)
-      .values(event)
-      .returning();
-    return webhookEvent;
-  }
-  
-  async getWebhookEvent(id: string): Promise<WebhookEvent | undefined> {
-    const [event] = await db.select().from(webhookEvents).where(eq(webhookEvents.id, id));
-    return event || undefined;
-  }
-  
-  async getWebhookEventByEventId(eventId: string): Promise<WebhookEvent | undefined> {
-    const [event] = await db.select().from(webhookEvents).where(eq(webhookEvents.eventId, eventId));
-    return event || undefined;
-  }
-  
-  async getUnprocessedWebhookEvents(limit: number = 100): Promise<WebhookEvent[]> {
-    const { isNull } = await import('drizzle-orm');
-    return await db
-      .select()
-      .from(webhookEvents)
-      .where(isNull(webhookEvents.processedAt))
-      .limit(limit);
-  }
-  
-  async markWebhookEventProcessed(id: string): Promise<void> {
-    await db
-      .update(webhookEvents)
-      .set({ processedAt: new Date() })
-      .where(eq(webhookEvents.id, id));
   }
 }
 

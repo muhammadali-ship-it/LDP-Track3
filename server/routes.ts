@@ -6,7 +6,6 @@ import { Strategy as GoogleStrategy } from "passport-google-oauth20";
 import { storage } from "./storage";
 import { insertUserSchema, insertPortalSchema, insertUserPortalAccessSchema } from "@shared/schema";
 import { z } from "zod";
-import { WebSocketServer, WebSocket } from "ws";
 
 // Configure Google OAuth Strategy
 const googleClientId = process.env.GOOGLE_CLIENT_ID || process.env.GOOGLE_OAUTH_CLIENT_ID;
@@ -27,15 +26,15 @@ if (googleClientId && googleClientSecret) {
   }, async (accessToken, refreshToken, profile, done) => {
   try {
     const email = profile.emails?.[0]?.value || "";
-
+    
     // Check if user is from allowed domain
     if (!email.endsWith('@ldplogistic.com')) {
       return done(null, false, { message: 'Access restricted to @ldplogistic.com domain only' });
     }
-
+    
     // Check if user exists in database by email first
     let user = await storage.getUserByEmail(email);
-
+    
     if (user) {
       // User exists - check their status
       if (user.status === 'disabled') {
@@ -46,7 +45,7 @@ if (googleClientId && googleClientSecret) {
         console.log(`Login blocked for pending user: ${email}`);
         return done(null, false, { message: 'pending' });
       }
-
+      
       // Update Google ID if needed
       if (user && (!user.googleId || user.googleId !== profile.id)) {
         user = await storage.updateUser(user.id, {
@@ -54,18 +53,18 @@ if (googleClientId && googleClientSecret) {
           avatar: profile.photos?.[0]?.value || user.avatar,
         });
       }
-
+      
       // Special check for kundan@ldplogistic.com to ensure admin role
       if (user && user.email === 'kundan@ldplogistic.com' && user.role !== 'admin') {
         console.log(`Updating ${user.email} to admin role`);
         user = await storage.updateUser(user.id, { role: 'admin' });
       }
-
+      
       if (user) {
         console.log(`User ${user.email} logged in with role: ${user.role}, status: ${user.status}`);
       }
       return done(null, user);
-
+      
     } else {
       // New user - must be created by admin first
       // Only auto-create for kundan@ldplogistic.com
@@ -81,7 +80,7 @@ if (googleClientId && googleClientSecret) {
         console.log(`Admin account auto-created for ${email}`);
         return done(null, newUser);
       }
-
+      
       // For all other users, they must be added by admin first
       console.log(`Login blocked for unregistered user: ${email}`);
       return done(null, false, { 
@@ -125,8 +124,6 @@ const requireAdmin = (req: any, res: any, next: any) => {
   next();
 };
 
-let wss: WebSocketServer | null = null;
-
 export async function registerRoutes(app: Express): Promise<Server> {
   // Session configuration
   app.use(session({
@@ -152,7 +149,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       // Create or get test user with Muhammad Ali's email
       let testUser = await storage.getUserByEmail('muhammad.ali@ldplogistic.com');
-
+      
       if (!testUser) {
         // Create test user if doesn't exist
         await storage.createUser({
@@ -165,11 +162,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Fetch the created user
         testUser = await storage.getUserByEmail('muhammad.ali@ldplogistic.com');
       }
-
+      
       if (!testUser) {
         return res.status(500).json({ message: 'Failed to create test user' });
       }
-
+      
       // Log in the test user - ensure user object has all required properties
       const userForSession = {
         id: testUser.id,
@@ -183,20 +180,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         createdAt: testUser.createdAt,
         updatedAt: testUser.updatedAt
       };
-
+      
       req.logIn(userForSession, (err: any) => {
         if (err) {
           console.error('Test login error:', err);
           return res.status(500).json({ message: 'Failed to create test session' });
         }
-
+        
         // Save session
         req.session.save(async (saveErr: any) => {
           if (saveErr) {
             console.error('Session save error:', saveErr);
             return res.status(500).json({ message: 'Failed to save session' });
           }
-
+          
           // Log the test access
           storage.logActivity({
             userId: testUser!.id,
@@ -208,7 +205,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             userAgent: req.headers['user-agent'] || 'Unknown',
             metadata: JSON.stringify({ testAccess: true })
           }).catch(console.error);
-
+          
           console.log('Test user logged in:', testUser!.email);
           res.redirect('/dashboard');
         });
@@ -231,36 +228,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
           console.error('Authentication error:', err);
           return res.redirect('/?error=auth_error');
         }
-
+        
         if (!user) {
           // Handle different failure reasons
           const errorMessage = info?.message || 'not_registered';
           console.log(`Authentication failed with message: ${errorMessage}`);
           return res.redirect(`/?error=${errorMessage}`);
         }
-
+        
         // Log in the user
         req.logIn(user, async (err) => {
           if (err) {
             console.error('Login error:', err);
             return res.redirect('/?error=session_error');
           }
-
+          
           // Save session and redirect
           req.session.save(async (err: any) => {
             if (err) {
               console.error('Session save error:', err);
               return res.redirect('/?error=session_error');
             }
-
+            
             // Log successful authentication
             console.log(`User authenticated: ${user.email} with role: ${user.role}`);
-
+            
             // Log login activity
             try {
               const ipAddress = req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'Unknown';
               const userAgent = req.headers['user-agent'] || 'Unknown';
-
+              
               await storage.logActivity({
                 userId: user.id,
                 userName: user.name,
@@ -276,10 +273,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
               console.error('Failed to log activity:', logError);
               // Don't fail login if logging fails
             }
-
+            
             // Redirect based on user role
             const redirectPath = user.role === 'admin' ? '/admin' : '/dashboard';
-
+            
             // Always redirect to production domain to maintain session
             res.redirect(`https://voyagerldp.replit.app${redirectPath}`);
           });
@@ -305,7 +302,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       try {
         const ipAddress = req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'Unknown';
         const userAgent = req.headers['user-agent'] || 'Unknown';
-
+        
         await storage.logActivity({
           userId: (req.user as any).id,
           userName: (req.user as any).name,
@@ -320,35 +317,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.error('Failed to log logout activity:', logError);
       }
     }
-
+    
     req.logout(() => {
       res.json({ message: "Logged out successfully" });
     });
   });
-
+  
   // Secure Terminal 49 Proxy Route - Returns URL for iframe
   // Redirect endpoint for masked portals
   app.get('/api/redirect/portal/:portalId', requireAuth, async (req: any, res) => {
     try {
       const { portalId } = req.params;
       const userId = req.user.id;
-
+      
       // Get user's portal access
       const userAccess = await storage.getUserPortalAccess(userId);
       const portalAccess = userAccess.find((access: any) => access.portalId === portalId);
-
+      
       if (!portalAccess) {
         return res.status(403).send('Access denied');
       }
-
+      
       // Get the actual portal URL
       const portalUrl = portalAccess.customUrl || portalAccess.portal.url;
-
+      
       // Log access
       try {
         const ipAddress = req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'Unknown';
         const userAgent = req.headers['user-agent'] || 'Unknown';
-
+        
         await storage.logActivity({
           userId: userId,
           userName: req.user.name,
@@ -365,7 +362,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } catch (logError) {
         console.error('Failed to log portal access:', logError);
       }
-
+      
       // Redirect to the actual URL
       res.redirect(portalUrl);
     } catch (error) {
@@ -379,28 +376,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { portalId } = req.params;
       const userId = req.user.id;
-
+      
       // Get user's portal access with mask settings
       const userAccess = await storage.getUserPortalAccess(userId);
       const portalAccess = userAccess.find((access: any) => access.portalId === portalId);
-
+      
       if (!portalAccess) {
         console.log(`Portal access denied for user ${req.user.email}: No access to portal ${portalId}`);
         return res.status(403).json({ 
           message: "Access denied. You don't have access to this portal." 
         });
       }
-
+      
       // Check if this portal should be masked
       if (!portalAccess.maskUrl) {
         return res.status(400).json({ 
           message: "This portal doesn't require secure access." 
         });
       }
-
+      
       // Get the actual portal URL (either custom or default)
       const portalUrl = portalAccess.customUrl || portalAccess.portal.url;
-
+      
       // Validate URL is HTTPS
       const url = new URL(portalUrl);
       if (url.protocol !== 'https:') {
@@ -409,15 +406,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
           message: "Security error: Portal URL must use HTTPS." 
         });
       }
-
+      
       // Log access for auditing (without logging the full URL)
       console.log(`Secure portal access granted for user ${req.user.email} to ${portalAccess.portal.name} at ${new Date().toISOString()}`);
-
+      
       // Log portal access activity
       try {
         const ipAddress = req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'Unknown';
         const userAgent = req.headers['user-agent'] || 'Unknown';
-
+        
         await storage.logActivity({
           userId: userId,
           userName: req.user.name,
@@ -434,7 +431,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } catch (logError) {
         console.error('Failed to log portal access:', logError);
       }
-
+      
       // Return the URL and portal info for iframe use
       res.json({ 
         url: portalUrl,
@@ -456,19 +453,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/redirect/portal/terminal49', requireAuth, async (req: any, res) => {
     try {
       const user = await storage.getUser(req.user.id);
-
+      
       if (!user || !user.terminal49Url) {
         return res.status(403).send('Access denied. No Terminal 49 dashboard configured.');
       }
-
+      
       // Log access
       try {
         const ipAddress = req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'Unknown';
         const userAgent = req.headers['user-agent'] || 'Unknown';
-
+        
         const portals = await storage.getAllPortals();
         const terminal49Portal = portals.find(p => p.name === 'Terminal 49');
-
+        
         await storage.logActivity({
           userId: user.id,
           userName: user.name,
@@ -485,7 +482,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } catch (logError) {
         console.error('Failed to log portal access:', logError);
       }
-
+      
       // Redirect to Terminal 49
       res.redirect(user.terminal49Url);
     } catch (error) {
@@ -498,14 +495,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/proxy/terminal49/url', requireAuth, async (req: any, res) => {
     try {
       const user = await storage.getUser(req.user.id);
-
+      
       if (!user || !user.terminal49Url) {
         console.log(`Terminal 49 access denied for user ${req.user.email}: No URL configured`);
         return res.status(403).json({ 
           message: "Access denied. No Terminal 49 dashboard configured for your account." 
         });
       }
-
+      
       // Validate URL is HTTPS
       const url = new URL(user.terminal49Url);
       if (url.protocol !== 'https:') {
@@ -514,19 +511,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
           message: "Security error: Terminal 49 URL must use HTTPS." 
         });
       }
-
+      
       // Log access for auditing (without logging the full URL)
       console.log(`Terminal 49 secure access granted for user ${req.user.email} at ${new Date().toISOString()}`);
-
+      
       // Log portal access activity
       try {
         const ipAddress = req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'Unknown';
         const userAgent = req.headers['user-agent'] || 'Unknown';
-
+        
         // Find Terminal 49 portal
         const portals = await storage.getAllPortals();
         const terminal49Portal = portals.find(p => p.name === 'Terminal 49');
-
+        
         await storage.logActivity({
           userId: user.id,
           userName: user.name,
@@ -542,7 +539,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } catch (logError) {
         console.error('Failed to log portal access:', logError);
       }
-
+      
       // Return the URL for iframe use (not a redirect)
       res.json({ 
         url: user.terminal49Url,
@@ -559,16 +556,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/proxy/terminal49', requireAuth, async (req: any, res) => {
     try {
       const user = await storage.getUser(req.user.id);
-
+      
       if (!user || !user.terminal49Url) {
         console.log(`Terminal 49 access denied for user ${req.user.email}: No URL configured`);
         // Redirect to dashboard with error message instead of JSON
         return res.redirect('/dashboard?error=terminal49_not_configured');
       }
-
+      
       // Log access for auditing
       console.log(`Terminal 49 redirect to secure viewer for user ${req.user.email} at ${new Date().toISOString()}`);
-
+      
       // Redirect to secure viewer instead of directly to Terminal 49
       res.redirect('/secure-viewer/terminal49');
     } catch (error) {
@@ -596,13 +593,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const userAccess = await storage.getUserPortalAccess(req.user.id);
         const userWithPortals = await storage.getUserWithPortals(req.user.id);
         const portals = userWithPortals?.portals || [];
-
+        
         // For Terminal 49, check if user has a terminal49Url and use proxy route
         const fullUser = await storage.getUser(req.user.id);
         const modifiedPortals = portals.map(portal => {
           // Find the access settings for this portal
           const access = userAccess.find((a: any) => a.portalId === portal.id);
-
+          
           // Check if URL should be masked
           if (access?.maskUrl) {
             return {
@@ -613,7 +610,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               portalId: portal.id // Pass portal ID for secure viewer
             };
           }
-
+          
           // Legacy Terminal 49 handling
           if (portal.name === 'Terminal 49' && fullUser?.terminal49Url) {
             return {
@@ -623,7 +620,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               isLegacyTerminal49: true // Flag for legacy handling
             };
           }
-
+          
           // Use custom URL if available
           if (access?.customUrl) {
             return {
@@ -631,10 +628,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
               url: access.customUrl
             };
           }
-
+          
           return portal;
         });
-
+        
         res.json(modifiedPortals);
       }
     } catch (error) {
@@ -647,7 +644,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const users = await storage.getAllUsers();
       const portals = await storage.getAllPortals();
-
+      
       res.json({
         totalUsers: users.length,
         activePortals: portals.filter(p => p.status === 'active').length,
@@ -735,7 +732,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { userId } = req.params;
       const updates = req.body;
-
+      
       // If terminal49Url is provided, validate it
       if (updates.terminal49Url) {
         if (updates.terminal49Url.trim() === '') {
@@ -761,7 +758,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         }
       }
-
+      
       const updatedUser = await storage.updateUser(userId, updates);
       res.json(updatedUser);
     } catch (error: any) {
@@ -832,7 +829,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/admin/users', requireAdmin, async (req, res) => {
     try {
       const users = await storage.getAllUsers();
-
+      
       // Add demo users if in development mode
       if (process.env.NODE_ENV !== 'production') {
         const demoUsers = [
@@ -867,19 +864,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ message: "Failed to fetch users" });
     }
   });
-
+  
   // Get user portal permissions with custom URLs
   app.get('/api/admin/users/:id/portals', requireAdmin, async (req, res) => {
     try {
 
-
+      
       const portalAccess = await storage.getUserPortalAccess(req.params.id);
       res.json(portalAccess);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch user portals" });
     }
   });
-
+  
   // Update user portal permissions with custom URLs
   app.put('/api/admin/users/:id/portals', requireAdmin, async (req, res) => {
     try {
@@ -887,7 +884,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!Array.isArray(portalAccess)) {
         return res.status(400).json({ message: "portalAccess must be an array" });
       }
-
+      
       // Validate URLs if provided
       for (const access of portalAccess) {
         if (access.customUrl) {
@@ -900,9 +897,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         }
       }
+      
 
-
-
+      
       await storage.updateUserPortalAccess(req.params.id, portalAccess);
       res.json({ success: true, message: "Portal permissions updated" });
     } catch (error) {
@@ -915,7 +912,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { userId, portalId } = req.params;
       const { maskUrl } = req.body;
-
+      
       await storage.updatePortalMaskStatus(userId, portalId, maskUrl);
       res.json({ success: true, maskUrl });
     } catch (error) {
@@ -1102,7 +1099,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Check if system is already initialized
       const existingUsers = await storage.getAllUsers();
       const existingPortals = await storage.getAllPortals();
-
+      
       if (existingUsers.length > 0 || existingPortals.length > 0) {
         return res.json({ message: "System already initialized" });
       }
@@ -1268,30 +1265,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   const httpServer = createServer(app);
-
-  // Set up WebSocket server for real-time updates
-  wss = new WebSocketServer({ server: httpServer, path: '/ws' });
-
-  wss.on('connection', (ws: WebSocket) => {
-    console.log('WebSocket client connected');
-
-    ws.on('message', (message: string) => {
-      try {
-        const data = JSON.parse(message.toString());
-        console.log('WebSocket message received:', data);
-      } catch (error) {
-        console.error('Invalid WebSocket message:', error);
-      }
-    });
-
-    ws.on('close', () => {
-      console.log('WebSocket client disconnected');
-    });
-
-    // Send initial connection message
-    ws.send(JSON.stringify({ type: 'connected', message: 'Connected to real-time updates' }));
-  });
-
+  
   // Create fresh CSV file from Terminal49 API and save to database
   app.get('/api/create-fresh-csv', async (req, res) => {
     try {
@@ -1302,7 +1276,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { eq } = await import('drizzle-orm');
 
       console.log('Executing main.py to fetch fresh Terminal49 data...');
-
+      
       // Execute main.py to fetch fresh data
       const pythonProcess = spawn('python3', ['main.py'], {
         cwd: process.cwd(),
@@ -1323,22 +1297,206 @@ export async function registerRoutes(app: Express): Promise<Server> {
       pythonProcess.on('close', async (code) => {
         if (code === 0) {
           console.log('main.py executed successfully');
-
-          // Sync fresh CSV data to database
-          try {
-            const { syncCsvToDatabase } = await import('./csv-parser.js');
-            await syncCsvToDatabase();
-            console.log('Fresh data synced to database');
-          } catch (syncError) {
-            console.error('Error syncing fresh data to database:', syncError);
+          
+          // Find the most recent CSV file created by main.py
+          const fs = await import('fs');
+          const files = fs.readdirSync(process.cwd());
+          const csvFiles = files.filter(file => file.startsWith('shipments_data_') && file.endsWith('.csv'));
+          
+          if (csvFiles.length > 0) {
+            // Sort by filename (which includes timestamp) to get the most recent
+            csvFiles.sort().reverse();
+            const latestCsvFile = csvFiles[0];
+            const csvFilePath = path.join(process.cwd(), latestCsvFile);
+            
+            // Check if the CSV file exists and has content
+            const stats = fs.statSync(csvFilePath);
+            console.log(`CSV file created successfully: ${csvFilePath} (${stats.size} bytes)`);
+            
+            try {
+              // Load container mapping
+              let containerMapping: { [key: string]: string[] } = {};
+              try {
+                const mappingPath = path.join(process.cwd(), 'container_mapping.json');
+                if (fs.existsSync(mappingPath)) {
+                  const mappingContent = fs.readFileSync(mappingPath, 'utf-8');
+                  containerMapping = JSON.parse(mappingContent);
+                  console.log(`Loaded container mapping with ${Object.keys(containerMapping).length} shipments`);
+                }
+              } catch (e) {
+                console.log('Container mapping not found, will use generated container numbers');
+              }
+              
+              // Parse CSV and save to database
+              const csvContent = fs.readFileSync(csvFilePath, 'utf-8');
+              const lines = csvContent.trim().split('\n');
+              
+              console.log(`Parsing ${lines.length - 1} shipment records...`);
+              
+              // Clear existing data
+              await db.delete(containers);
+              
+              const containerRecords = [];
+              
+              // Parse CSV (skip header line)
+              for (let i = 1; i < lines.length; i++) {
+                const values = parseCSVLine(lines[i]);
+                
+                if (values.length >= 37) {
+                  const bolNumber = values[1] || '';
+                  const actualContainers = containerMapping[bolNumber] || [];
+                  
+                  // If we have actual container numbers, create a record for each container
+                  if (actualContainers.length > 0) {
+                    actualContainers.forEach((containerNumber, containerIndex) => {
+                      const containerRecord = {
+                        shipmentId: bolNumber, // Use BOL as shipment ID for display
+                        bolNumber: bolNumber,
+                        normalizedNumber: values[2] || null,
+                        customerName: values[3] || null,
+                        refNumbers: values[4] || null,
+                        tags: values[5] || null,
+                        shippingLineName: values[6] || null,
+                        shippingLineScac: values[7] || null,
+                        shippingLineShortName: values[8] || null,
+                        polPortName: values[9] || null,
+                        polPortLocode: values[10] || null,
+                        polEtdAt: values[11] || null,
+                        polAtdAt: values[12] || null,
+                        polOriginalEtdAt: values[13] || null,
+                        polTimezone: values[14] || null,
+                        podPortName: values[15] || null,
+                        podPortLocode: values[16] || null,
+                        podEtaAt: values[17] || null,
+                        podAtaAt: values[18] || null,
+                        podOriginalEtaAt: values[19] || null,
+                        podTimezone: values[20] || null,
+                        podVesselImo: values[21] || null,
+                        podVesselName: values[22] || null,
+                        podVoyageNumber: values[23] || null,
+                        destinationName: values[24] || null,
+                        destinationLocode: values[25] || null,
+                        destinationEtaAt: values[26] || null,
+                        destinationAtaAt: values[27] || null,
+                        destinationOriginalEtaAt: values[28] || null,
+                        destinationTimezone: values[29] || null,
+                        lineTrackingLastAttemptedAt: values[30] || null,
+                        lineTrackingLastSucceededAt: values[31] || null,
+                        lineTrackingStoppedAt: values[32] || null,
+                        lineTrackingStoppedReason: values[33] || null,
+                        containerCount: values[34] || null,
+                        containerIds: values[35] || null,
+                        createdAt: values[36] || null,
+                        updatedAt: values[37] || null,
+                        // Use actual container number from mapping
+                        containerNumber: containerNumber,
+                        equipmentType: getEquipmentType(values[34] || '1'),
+                        shippingLine: values[6] || null,
+                        status: getStatus(values[33]),
+                        pol: values[9] || null,
+                        pod: values[15] || null,
+                        podArrival: values[17] || values[18] || null,
+                        podHolds: getHoldStatus(values[33]),
+                        podFees: '',
+                        podTerminal: getTerminal(values[15]),
+                        shipmentTags: cleanTags(values[5] || ''),
+                        isActivelyTracked: !values[33] || values[33] === ''
+                      };
+                      
+                      containerRecords.push(containerRecord);
+                    });
+                  } else {
+                    // No mapping found, create single record with generated container number
+                    const containerRecord = {
+                      shipmentId: bolNumber, // Use BOL as shipment ID for display
+                      bolNumber: bolNumber,
+                      normalizedNumber: values[2] || null,
+                      customerName: values[3] || null,
+                      refNumbers: values[4] || null,
+                      tags: values[5] || null,
+                      shippingLineName: values[6] || null,
+                      shippingLineScac: values[7] || null,
+                      shippingLineShortName: values[8] || null,
+                      polPortName: values[9] || null,
+                      polPortLocode: values[10] || null,
+                      polEtdAt: values[11] || null,
+                      polAtdAt: values[12] || null,
+                      polOriginalEtdAt: values[13] || null,
+                      polTimezone: values[14] || null,
+                      podPortName: values[15] || null,
+                      podPortLocode: values[16] || null,
+                      podEtaAt: values[17] || null,
+                      podAtaAt: values[18] || null,
+                      podOriginalEtaAt: values[19] || null,
+                      podTimezone: values[20] || null,
+                      podVesselImo: values[21] || null,
+                      podVesselName: values[22] || null,
+                      podVoyageNumber: values[23] || null,
+                      destinationName: values[24] || null,
+                      destinationLocode: values[25] || null,
+                      destinationEtaAt: values[26] || null,
+                      destinationAtaAt: values[27] || null,
+                      destinationOriginalEtaAt: values[28] || null,
+                      destinationTimezone: values[29] || null,
+                      lineTrackingLastAttemptedAt: values[30] || null,
+                      lineTrackingLastSucceededAt: values[31] || null,
+                      lineTrackingStoppedAt: values[32] || null,
+                      lineTrackingStoppedReason: values[33] || null,
+                      containerCount: values[34] || null,
+                      containerIds: values[35] || null,
+                      createdAt: values[36] || null,
+                      updatedAt: values[37] || null,
+                      // Use generated container number as fallback
+                      containerNumber: generateContainerNumber(bolNumber, values[34] || '1', i),
+                      equipmentType: getEquipmentType(values[34] || '1'),
+                      shippingLine: values[6] || null,
+                      status: getStatus(values[33]),
+                      pol: values[9] || null,
+                      pod: values[15] || null,
+                      podArrival: values[17] || values[18] || null,
+                      podHolds: getHoldStatus(values[33]),
+                      podFees: '',
+                      podTerminal: getTerminal(values[15]),
+                      shipmentTags: cleanTags(values[5] || ''),
+                      isActivelyTracked: !values[33] || values[33] === ''
+                    };
+                    
+                    containerRecords.push(containerRecord);
+                  }
+                }
+              }
+              
+              // Insert data in batches to avoid memory issues
+              const batchSize = 100;
+              let insertedCount = 0;
+              
+              for (let i = 0; i < containerRecords.length; i += batchSize) {
+                const batch = containerRecords.slice(i, i + batchSize);
+                await db.insert(containers).values(batch);
+                insertedCount += batch.length;
+                console.log(`Inserted batch ${Math.ceil((i + 1) / batchSize)}: ${insertedCount} records`);
+              }
+              
+              console.log(`Successfully saved ${insertedCount} shipment records to database`);
+              
+              res.json({
+                success: true,
+                message: 'Fresh data fetched and saved to database successfully',
+                filename: latestCsvFile,
+                size: stats.size,
+                recordsProcessed: insertedCount
+              });
+              
+            } catch (dbError) {
+              console.error('Database error:', dbError);
+              res.status(500).json({ 
+                error: 'Failed to save data to database', 
+                details: dbError instanceof Error ? dbError.message : 'Unknown database error'
+              });
+            }
+          } else {
+            res.status(404).json({ error: 'No CSV file was created by main.py' });
           }
-
-          const filename = 'shipments_data_' + new Date().toISOString().replace(/[:.]/g, '').slice(0, -5) + '.csv';
-          res.json({ 
-            success: true, 
-            message: 'Fresh CSV file generated and synced to database',
-            filename: filename
-          });
         } else {
           console.error('main.py execution failed:', errorOutput);
           res.status(500).json({ error: 'Failed to execute main.py', details: errorOutput });
@@ -1362,7 +1520,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const path = await import('path');
 
       console.log('Executing main.py to fetch fresh Terminal49 data...');
-
+      
       // Execute main.py to fetch fresh data
       const pythonProcess = spawn('python3', ['main.py'], {
         cwd: process.cwd(),
@@ -1383,21 +1541,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
       pythonProcess.on('close', async (code) => {
         if (code === 0) {
           console.log('main.py executed successfully');
-
+          
           // Find the most recent CSV file created by main.py
           const fs = await import('fs');
           const files = fs.readdirSync(process.cwd());
           const csvFiles = files.filter(file => file.startsWith('shipments_data_') && file.endsWith('.csv'));
-
+          
           if (csvFiles.length > 0) {
             // Sort by filename (which includes timestamp) to get the most recent
             csvFiles.sort().reverse();
             const latestCsvFile = csvFiles[0];
-
+            
             // Convert CSV to Excel using Python pandas
             const excelFileName = latestCsvFile.replace('.csv', '.xlsx');
             const excelFilePath = path.join(process.cwd(), excelFileName);
-
+            
             // Create a Python script for Excel conversion with proper imports and formatting
             const pythonScript = `
 import pandas as pd
@@ -1409,33 +1567,33 @@ import os
 try:
     csv_file = "${latestCsvFile}"
     excel_file = "${excelFileName}"
-
+    
     print(f"Converting {csv_file} to {excel_file}")
-
+    
     # Check if CSV file exists
     if not os.path.exists(csv_file):
         print(f"Error: CSV file {csv_file} not found")
         sys.exit(1)
-
+    
     # Read CSV file
     df = pd.read_csv(csv_file)
     print(f"Read {len(df)} rows from CSV")
-
+    
     # Write to Excel with proper formatting
     with pd.ExcelWriter(excel_file, engine='openpyxl') as writer:
         # Write to Excel with index=False to avoid extra index column
         df.to_excel(writer, sheet_name='Shipments', index=False, startrow=0, startcol=0)
-
+        
         # Get the workbook and worksheet
         workbook = writer.book
         worksheet = writer.sheets['Shipments']
-
+        
         # Format headers with bold font and background color
         for col_num, column_name in enumerate(df.columns, 1):
             cell = worksheet.cell(row=1, column=col_num)
             cell.font = openpyxl.styles.Font(bold=True)
             cell.fill = openpyxl.styles.PatternFill(start_color='CCCCCC', end_color='CCCCCC', fill_type='solid')
-
+        
         # Auto-adjust column widths
         for column in worksheet.columns:
             max_length = 0
@@ -1448,7 +1606,7 @@ try:
                     pass
             adjusted_width = min(max_length + 2, 50)
             worksheet.column_dimensions[column_letter].width = adjusted_width
-
+    
     # Verify the file was created and has content
     if os.path.exists(excel_file):
         file_size = os.path.getsize(excel_file)
@@ -1457,20 +1615,20 @@ try:
             print("Warning: Excel file is empty")
         else:
             print(f"Successfully converted to Excel: {excel_file}")
-
+            
             # Test reading it back to verify content is accessible
             test_df = pd.read_excel(excel_file, sheet_name='Shipments')
             print(f"Verification: Can read back {len(test_df)} rows, {len(test_df.columns)} columns")
     else:
         print(f"Error: Excel file {excel_file} was not created")
-
+    
 except Exception as e:
     print(f"Error converting to Excel: {str(e)}")
     import traceback
     traceback.print_exc()
     sys.exit(1)
 `;
-
+            
             const convertProcess = spawn('python3', ['-c', pythonScript], {
               cwd: process.cwd(),
               stdio: ['pipe', 'pipe', 'pipe']
@@ -1491,11 +1649,11 @@ except Exception as e:
               console.log(`Excel conversion process exited with code: ${convertCode}`);
               console.log(`Convert output: ${convertOutput}`);
               console.log(`Convert error: ${convertError}`);
-
+              
               if (convertCode === 0 && fs.existsSync(excelFilePath)) {
                 const stats = fs.statSync(excelFilePath);
                 console.log(`Excel file created successfully: ${excelFilePath} (${stats.size} bytes)`);
-
+                
                 res.json({
                   success: true,
                   message: 'Fresh Excel file created successfully',
@@ -1535,13 +1693,13 @@ except Exception as e:
       res.status(500).json({ error: 'Internal server error' });
     }
   });
-
+  
   // Download fresh data endpoint (legacy)
   app.get('/api/download-fresh-data', async (req, res) => {
     try {
       const { spawn } = await import('child_process');
       const path = await import('path');
-
+      
       // Run the Python script to fetch fresh data
       const pythonProcess = spawn('python3', ['main.py'], {
         cwd: process.cwd(),
@@ -1565,17 +1723,17 @@ except Exception as e:
           const fs = await import('fs');
           const files = fs.readdirSync(process.cwd());
           const csvFiles = files.filter(file => file.startsWith('shipments_data_') && file.endsWith('.csv'));
-
+          
           if (csvFiles.length > 0) {
             // Sort by filename (which includes timestamp) to get the most recent
             csvFiles.sort().reverse();
             const latestCsvFile = csvFiles[0];
             const csvFilePath = path.join(process.cwd(), latestCsvFile);
-
+            
             // Convert CSV to Excel using Python pandas
             const excelFileName = latestCsvFile.replace('.csv', '.xlsx');
             const excelFilePath = path.join(process.cwd(), excelFileName);
-
+            
             // Create a Python script file for better error handling
             const pythonScript = `
 import pandas as pd
@@ -1585,25 +1743,25 @@ import os
 try:
     csv_file = "${latestCsvFile}"
     excel_file = "${excelFileName}"
-
+    
     print(f"Converting {csv_file} to {excel_file}")
-
+    
     # Check if CSV file exists
     if not os.path.exists(csv_file):
         print(f"Error: CSV file {csv_file} not found")
         sys.exit(1)
-
+    
     # Read CSV file
     df = pd.read_csv(csv_file)
     print(f"Read {len(df)} rows from CSV")
-
+    
     # Write to Excel with formatting
     with pd.ExcelWriter(excel_file, engine='openpyxl') as writer:
         df.to_excel(writer, sheet_name='Shipments', index=False)
-
+        
         # Get the worksheet to apply formatting
         worksheet = writer.sheets['Shipments']
-
+        
         # Auto-adjust column widths
         for column in worksheet.columns:
             max_length = 0
@@ -1616,9 +1774,9 @@ try:
                     pass
             adjusted_width = min(max_length + 2, 50)
             worksheet.column_dimensions[column_letter].width = adjusted_width
-
+    
     # The context manager automatically saves and closes the file
-
+    
     # Verify the file was created and has content
     if os.path.exists(excel_file):
         file_size = os.path.getsize(excel_file)
@@ -1627,7 +1785,7 @@ try:
             print("Warning: Excel file is empty")
     else:
         print(f"Error: Excel file {excel_file} was not created")
-
+    
     print(f"Successfully converted to Excel: {excel_file}")
 except Exception as e:
     print(f"Error converting to Excel: {str(e)}")
@@ -1635,7 +1793,7 @@ except Exception as e:
     traceback.print_exc()
     sys.exit(1)
 `;
-
+            
             const convertProcess = spawn('python3', ['-c', pythonScript], {
               cwd: process.cwd(),
               stdio: ['pipe', 'pipe', 'pipe']
@@ -1656,21 +1814,21 @@ except Exception as e:
               console.log(`Excel conversion process exited with code: ${convertCode}`);
               console.log(`Convert output: ${convertOutput}`);
               console.log(`Convert error: ${convertError}`);
-
+              
               if (convertCode === 0 && fs.existsSync(excelFilePath)) {
                 console.log(`Excel file created successfully: ${excelFilePath}`);
-
+                
                 // Check file size to ensure it's valid
                 const stats = fs.statSync(excelFilePath);
                 console.log(`Excel file size: ${stats.size} bytes`);
-
+                
                 if (stats.size > 0) {
                   // Set proper headers for Excel file download
                   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
                   res.setHeader('Content-Disposition', `attachment; filename="${excelFileName}"`);
                   res.setHeader('Cache-Control', 'no-cache');
                   res.setHeader('Content-Length', stats.size);
-
+                  
                   // Send the Excel file for download
                   res.sendFile(excelFilePath, (err) => {
                     if (err) {
@@ -1744,178 +1902,15 @@ except Exception as e:
     }
   });
 
-  // Terminal49 Webhook endpoint
-  app.post('/api/webhooks/terminal49', async (req, res) => {
-    try {
-      console.log('Received Terminal49 webhook:', JSON.stringify(req.body, null, 2));
-
-      const { data, included } = req.body;
-
-      if (!data) {
-        return res.status(400).json({ error: 'Invalid webhook payload' });
-      }
-
-      // Store the webhook event for processing
-      const webhookEvent = await storage.createWebhookEvent({
-        eventType: data.type || 'unknown',
-        eventId: data.id || null,
-        resourceType: data.type || null,
-        resourceId: data.id || null,
-        payload: JSON.stringify(req.body),
-        processedAt: null
-      });
-
-      // Process the webhook based on type
-      if (data.type === 'tracking_request' || data.type === 'shipment') {
-        await processShipmentWebhook(data, included);
-      } else if (data.type === 'container') {
-        await processContainerWebhook(data, included);
-      } else if (data.type === 'transport_event') {
-        await processTransportEventWebhook(data, included);
-      }
-
-      // Mark event as processed
-      await storage.markWebhookEventProcessed(webhookEvent.id);
-
-      // Broadcast update via WebSocket if available
-      if (wss) {
-        broadcastContainerUpdate({
-          type: 'container_update',
-          data: data
-        });
-      }
-
-      res.status(200).json({ success: true, eventId: webhookEvent.id });
-    } catch (error) {
-      console.error('Webhook processing error:', error);
-      res.status(500).json({ error: 'Failed to process webhook' });
-    }
-  });
-
-  // Helper functions for webhook processing
-  async function processShipmentWebhook(data: any, included: any[]) {
-    const attributes = data.attributes || {};
-    const relationships = data.relationships || {};
-
-    // Extract container IDs from relationships
-    const containerIds = relationships.containers?.data?.map((c: any) => c.id) || [];
-
-    // Create or update each container
-    for (const containerId of containerIds) {
-      const containerData = {
-        shipmentId: data.id,
-        bolNumber: attributes.bill_of_lading_number || attributes.reference_number,
-        normalizedNumber: attributes.normalized_number,
-        customerName: attributes.customer_name,
-        refNumbers: JSON.stringify(attributes.reference_numbers || []),
-        tags: JSON.stringify(attributes.tags || []),
-        shippingLineName: attributes.shipping_line?.name,
-        shippingLineScac: attributes.shipping_line?.scac,
-        polPortName: attributes.pol?.name,
-        polPortLocode: attributes.pol?.locode,
-        polEtdAt: attributes.pol_etd_at,
-        polAtdAt: attributes.pol_atd_at,
-        podPortName: attributes.pod?.name,
-        podPortLocode: attributes.pod?.locode,
-        podEtaAt: attributes.pod_eta_at,
-        podAtaAt: attributes.pod_ata_at,
-        destinationName: attributes.destination?.name,
-        destinationLocode: attributes.destination?.locode,
-        destinationEtaAt: attributes.destination_eta_at,
-        destinationAtaAt: attributes.destination_ata_at,
-        containerIds: JSON.stringify(containerIds),
-        containerCount: String(containerIds.length),
-        isActivelyTracked: attributes.tracking_status === 'on_track',
-        createdAt: attributes.created_at,
-        updatedAt: attributes.updated_at
-      };
-
-      // Find container details from included data if available
-      const containerIncluded = included?.find((inc: any) => inc.type === 'container' && inc.id === containerId);
-      const finalContainerData = containerIncluded 
-        ? {
-            ...containerData,
-            containerNumber: containerIncluded.attributes?.number,
-            equipmentType: containerIncluded.attributes?.equipment_type
-          }
-        : containerData;
-
-      await storage.upsertContainer(containerId, finalContainerData as any);
-    }
-  }
-
-  async function processContainerWebhook(data: any, included: any[]) {
-    const attributes = data.attributes || {};
-
-    const containerData = {
-      containerNumber: attributes.number,
-      equipmentType: attributes.equipment_type,
-      pickupLfd: attributes.pickup_lfd,
-      pickupAppointmentAt: attributes.pickup_appointment_at,
-      availableForPickup: attributes.available_for_pickup === true,
-      holdsAtPodTerminal: JSON.stringify(attributes.holds_at_pod_terminal || []),
-      feesAtPodTerminal: JSON.stringify(attributes.fees_at_pod_terminal || []),
-      podDischargedAt: attributes.pod_discharged_at,
-      podFullOutAt: attributes.pod_full_out_at,
-      finalDestinationFullOutAt: attributes.final_destination_full_out_at,
-      emptyTerminatedAt: attributes.empty_terminated_at,
-      lastFreeDayOn: attributes.last_free_day_on,
-      availabilityKnown: attributes.availability_known === true,
-      currentLocationId: attributes.current_location?.id,
-      currentLocationType: attributes.current_location?.type
-    };
-
-    await storage.upsertContainer(attributes.number, containerData);
-  }
-
-  async function processTransportEventWebhook(data: any, included: any[]) {
-    const attributes = data.attributes || {};
-    const relationships = data.relationships || {};
-
-    // Find the container this event belongs to
-    const containerId = relationships.container?.data?.id;
-    if (containerId) {
-      const container = await storage.getContainer(containerId);
-      if (container) {
-        // Update container with latest event info
-        const events = JSON.parse(container.transportEvents || '[]');
-        events.push({
-          id: data.id,
-          event: attributes.event,
-          location: attributes.location,
-          timestamp: attributes.timestamp,
-          voyage: attributes.voyage,
-          vessel: attributes.vessel
-        });
-
-        await storage.updateContainer(container.id, {
-          transportEvents: JSON.stringify(events)
-        });
-      }
-    }
-  }
-
-  // WebSocket broadcast function
-  function broadcastContainerUpdate(message: any) {
-    if (!wss) return;
-
-    const messageStr = JSON.stringify(message);
-    wss.clients.forEach((client: any) => {
-      if (client.readyState === WebSocket.OPEN) {
-        client.send(messageStr);
-      }
-    });
-  }
-
   // Shipments API endpoint - fetch from database
   app.get('/api/shipments', async (req, res) => {
     try {
       const { db } = await import('./db');
       const { containers } = await import('@shared/schema');
-
+      
       // Fetch all containers from database
       const shipments = await db.select().from(containers).limit(100); // Limit for performance
-
+      
       res.json({ data: shipments, count: shipments.length });
     } catch (error) {
       console.error('Error loading shipment data from database:', error);
@@ -1931,10 +1926,10 @@ function parseCSVLine(line: string): string[] {
   const result = [];
   let current = '';
   let inQuotes = false;
-
+  
   for (let i = 0; i < line.length; i++) {
     const char = line[i];
-
+    
     if (char === '"') {
       inQuotes = !inQuotes;
     } else if (char === ',' && !inQuotes) {
@@ -1944,7 +1939,7 @@ function parseCSVLine(line: string): string[] {
       current += char;
     }
   }
-
+  
   result.push(current.trim());
   return result;
 }
@@ -1985,7 +1980,7 @@ function getTerminal(podPort: string): string {
 
 function cleanTags(tags: string): string {
   if (!tags) return '';
-
+  
   return tags
     .replace(/^\["|"\]$/g, '')
     .replace(/",\s*"/g, ', ')
@@ -1995,30 +1990,30 @@ function cleanTags(tags: string): string {
 
 function generateContainerNumber(bolNumber: string, containerIds: string, containerIndex: number): string {
   if (!bolNumber) return '';
-
+  
   // Generate a different container number from the BOL to avoid duplication
   // Extract the shipping line code and base number
   const match = bolNumber.match(/^([A-Z]{4})(.+)$/);
   if (match) {
     const [, lineCode, baseNumber] = match;
-
+    
     // Create a different number by modifying the base number
     // Use a simple transformation to ensure it's different from the BOL
     const numericPart = baseNumber.replace(/\D/g, ''); // Extract numbers only
     const lastDigits = numericPart.slice(-6); // Get last 6 digits
-
+    
     // Generate a different number by adding 100000 and taking modulo to keep it in range
     const newNumber = (parseInt(lastDigits) + 100000) % 1000000;
     const paddedNumber = newNumber.toString().padStart(6, '0');
-
+    
     // For multiple containers, add a suffix
     if (containerIndex > 1) {
       return `${lineCode}${paddedNumber}-${containerIndex}`;
     }
-
+    
     return `${lineCode}${paddedNumber}`;
   }
-
+  
   // If pattern doesn't match, create a simple variation
   return bolNumber.replace(/(\d)$/, (match, digit) => {
     const newDigit = (parseInt(digit) + 1) % 10;
