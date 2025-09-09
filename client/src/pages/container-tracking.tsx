@@ -32,58 +32,158 @@ function useShipmentData() {
   });
 }
 
-// Simple container card component matching the image design
-function ContainerCard({ container }: { container: Container }) {
+interface ContainerRowProps {
+  container: Container;
+  isExpanded: boolean;
+  onToggle: () => void;
+}
+
+function ContainerRow({ container, isExpanded, onToggle }: ContainerRowProps) {
+  const formatDate = (dateString: Date | string | null) => {
+    if (!dateString) return '';
+    const date = typeof dateString === 'string' ? new Date(dateString) : dateString;
+    if (isNaN(date.getTime())) return '';
+    
+    return new Intl.DateTimeFormat('en-US', {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    }).format(date);
+  };
+
+  const getStatusIndicator = (status: string | null, holds: string | null) => {
+    if (holds === 'hold-customs' || (holds && holds.includes('hold'))) {
+      return <div className="w-2 h-2 bg-yellow-400 rounded-full mr-2"></div>;
+    } else if (status === 'active' || container.isActivelyTracked) {
+      return <div className="w-2 h-2 bg-green-500 rounded-full mr-2"></div>;
+    }
+    return <div className="w-2 h-2 bg-gray-400 rounded-full mr-2"></div>;
+  };
+
+  const getStatusBadge = (holds: string | null) => {
+    if (holds === 'hold-customs' || (holds && holds.includes('customs'))) {
+      return <Badge variant="secondary" className="bg-yellow-100 text-yellow-800 border-yellow-200 text-xs">hold: customs</Badge>;
+    } else if (holds === 'completed') {
+      return <Badge variant="secondary" className="bg-green-100 text-green-800 border-green-200 text-xs">completed</Badge>;
+    } else if (holds === 'cancelled') {
+      return <Badge variant="secondary" className="bg-red-100 text-red-800 border-red-200 text-xs">cancelled</Badge>;
+    }
+    return '';
+  };
+
   const getEquipmentDisplay = (equipment: string | null) => {
-    if (!equipment) return "20' DS";
+    if (!equipment) return '';
     if (equipment === '40_DH') return "40' DH";
     if (equipment === '20_DS') return "20' DS";
     if (equipment === '40_HC') return "40' HC";
     return equipment.replace('_', "' ");
   };
 
-  const getStatusBadge = (holds: string | null) => {
-    if (holds === 'hold-customs' || (holds && holds.includes('customs'))) {
-      return (
-        <Badge className="bg-red-100 text-red-700 border-red-200 text-xs px-2 py-1 font-medium">
-          Customs Hold
-        </Badge>
-      );
-    }
-    return (
-      <Badge className="bg-blue-100 text-blue-700 border-blue-200 text-xs px-2 py-1 font-medium">
-        On Ship
-      </Badge>
-    );
+  const getShipmentNumber = (container: Container) => {
+    // Return the shipment ID for the shipment column
+    return container.shipmentId || '';
   };
 
   return (
-    <div className="flex items-center justify-between p-4 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors" data-testid={`container-card-${container.id}`}>
-      <div className="flex items-center space-x-4">
-        {/* Container Info */}
-        <div className="flex items-center space-x-3">
+    <>
+      <tr className="border-b border-gray-100 hover:bg-gray-50/50 transition-colors" data-testid={`row-container-${container.id}`}>
+        {/* Container */}
+        <td className="py-3 px-4">
+          <div className="flex items-center">
+            {getStatusIndicator(container.status, container.podHolds || '')}
+            <button
+              onClick={onToggle}
+              className="mr-2 text-gray-500 hover:text-gray-700"
+              data-testid={`button-expand-${container.id}`}
+            >
+              {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+            </button>
+            <a 
+              href={`/shipment/${container.shipmentId || container.bolNumber || container.containerNumber}`}
+              className="text-blue-600 hover:text-blue-800 hover:underline font-mono text-sm"
+            >
+              {container.containerNumber}
+            </a>
+          </div>
+        </td>
+        
+        {/* Shipment */}
+        <td className="py-3 px-4 text-sm font-mono" data-testid={`text-shipment-${container.id}`}>
           <a 
             href={`/shipment/${container.shipmentId || container.bolNumber || container.containerNumber}`}
-            className="text-gray-900 hover:text-blue-600 font-mono text-sm font-medium"
+            className="text-blue-600 hover:text-blue-800 hover:underline"
           >
-            {container.containerNumber}
+            {getShipmentNumber(container)}
           </a>
-          <span className="text-gray-600 text-sm">{getEquipmentDisplay(container.equipmentType)}</span>
-        </div>
+        </td>
         
-        {/* Status Badge */}
-        {getStatusBadge(container.podHolds || '')}
-      </div>
+        {/* Equipment */}
+        <td className="py-3 px-4 text-sm text-gray-900" data-testid={`text-equipment-${container.id}`}>
+          {getEquipmentDisplay(container.equipmentType)}
+        </td>
+        
+        {/* Shipping line */}
+        <td className="py-3 px-4 text-sm text-gray-900" data-testid={`text-shipping-line-${container.id}`}>
+          {container.shippingLine}
+        </td>
+        
+        {/* POL */}
+        <td className="py-3 px-4 text-sm text-gray-900" data-testid={`text-pol-${container.id}`}>
+          {container.pol}
+        </td>
+        
+        {/* POD */}
+        <td className="py-3 px-4 text-sm text-gray-900" data-testid={`text-pod-${container.id}`}>
+          {container.pod}
+        </td>
+        
+        {/* POD Arrival */}
+        <td className="py-3 px-4 text-sm text-gray-900" data-testid={`text-pod-arrival-${container.id}`}>
+          {container.podArrival ? (
+            <div className="flex items-center">
+              <div className="w-1 h-1 bg-green-500 rounded-full mr-2"></div>
+              {formatDate(container.podArrival)} EDT
+            </div>
+          ) : (
+            <span className="text-gray-500">-</span>
+          )}
+        </td>
+        
+        {/* POD Holds */}
+        <td className="py-3 px-4" data-testid={`text-pod-holds-${container.id}`}>
+          {getStatusBadge(container.podHolds || '')}
+        </td>
+        
+        {/* POD Fees */}
+        <td className="py-3 px-4 text-sm text-gray-900" data-testid={`text-pod-fees-${container.id}`}>
+          {container.podFees || ''}
+        </td>
+        
+        {/* POD Terminal */}
+        <td className="py-3 px-4 text-sm text-gray-900" data-testid={`text-pod-terminal-${container.id}`}>
+          {container.podTerminal}
+        </td>
+      </tr>
       
-      {/* Green Checkmark */}
-      <div className="flex-shrink-0">
-        <div className="w-6 h-6 bg-green-500 rounded-full flex items-center justify-center">
-          <svg className="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 20 20">
-            <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-          </svg>
-        </div>
-      </div>
-    </div>
+      {isExpanded && (
+        <tr className="bg-gray-50/30 border-b border-gray-100">
+          <td colSpan={10} className="py-4 px-8">
+            <div className="text-sm text-gray-600 space-y-2">
+              <div><strong>Container Details:</strong></div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>Status: {container.status}</div>
+                <div>Equipment Type: {getEquipmentDisplay(container.equipmentType)}</div>
+                <div>Actively Tracked: {container.isActivelyTracked ? 'Yes' : 'No'}</div>
+                {container.shipmentTags && <div>Tags: {container.shipmentTags}</div>}
+                {container.createdAt && <div>Created: {formatDate(container.createdAt)}</div>}
+                {container.updatedAt && <div>Updated: {formatDate(container.updatedAt)}</div>}
+              </div>
+            </div>
+          </td>
+        </tr>
+      )}
+    </>
   );
 }
 
@@ -228,7 +328,7 @@ export default function ContainerTracking() {
               className="h-8 text-xs"
               data-testid="button-standard-view"
             >
-              Container Cards
+              Standard View
             </Button>
             <Button
               variant={currentView === 'all-columns' ? 'default' : 'outline'}
@@ -243,14 +343,59 @@ export default function ContainerTracking() {
         </div>
       </div>
 
-      {/* Container Display - Full width */}
+      {/* Container Tables - Full width */}
       <div className="px-6 py-4">
         {currentView === 'standard' ? (
-          <div className="space-y-3" data-testid="container-cards-view">
-            {filteredContainers.map((container) => (
-              <ContainerCard key={container.id} container={container} />
-            ))}
-          </div>
+          <Card className="overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full" data-testid="table-containers">
+                <thead className="bg-gray-50 border-b border-gray-200">
+                  <tr>
+                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Container
+                    </th>
+                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Shipment
+                    </th>
+                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Equipment
+                    </th>
+                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Shipping line
+                    </th>
+                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      POL
+                    </th>
+                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      POD
+                    </th>
+                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      POD Arrival
+                    </th>
+                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      POD Holds
+                    </th>
+                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      POD Fees
+                    </th>
+                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      POD Terminal
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white divide-y divide-gray-200">
+                  {filteredContainers.map((container) => (
+                    <ContainerRow
+                      key={container.id}
+                      container={container}
+                      isExpanded={expandedRows.has(container.id)}
+                      onToggle={() => toggleRow(container.id)}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
         ) : (
           <AllColumnsTable containers={filteredContainers} />
         )}
