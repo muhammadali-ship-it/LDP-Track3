@@ -6,9 +6,254 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { Container } from '@shared/schema';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 
-// Professional Route Visualization Component
+// Port coordinates database for real locations
+const PORT_COORDINATES: { [key: string]: [number, number] } = {
+  // Major Asian Ports
+  'shanghai': [31.2304, 121.4737],
+  'karachi': [24.8607, 67.0011],
+  'singapore': [1.3521, 103.8198],
+  'hong kong': [22.3193, 114.1694],
+  'mumbai': [19.0960, 72.8777],
+  'dubai': [25.2697, 55.3094],
+  'qingdao': [36.0986, 120.3719],
+  
+  // US Ports
+  'charleston': [32.7767, -79.9311],
+  'los angeles': [33.7537, -118.2427],
+  'long beach': [33.7701, -118.1937],
+  'new york': [40.6782, -74.0442],
+  'savannah': [32.1340, -81.1520],
+  'houston': [29.7604, -95.3698],
+  'seattle': [47.6097, -122.3331],
+  
+  // European Ports
+  'rotterdam': [51.9244, 4.4777],
+  'hamburg': [53.5511, 9.9937],
+  'antwerp': [51.2211, 4.4051],
+  'felixstowe': [51.9426, 1.3482],
+  'valencia': [39.4699, -0.3763],
+};
+
+// Get coordinates for a port by name
+function getPortCoordinates(portName: string): [number, number] {
+  const normalizedName = portName?.toLowerCase() || '';
+  
+  for (const [port, coords] of Object.entries(PORT_COORDINATES)) {
+    if (normalizedName.includes(port)) {
+      return coords;
+    }
+  }
+  
+  // Default to middle of Atlantic if port not found
+  return [25.0, -30.0];
+}
+
+// Interactive Leaflet Map Component
 function RouteMap({ shipment }: { shipment: Container }) {
+  const mapRef = useRef<HTMLDivElement>(null);
+  const mapInstanceRef = useRef<L.Map | null>(null);
+
+  useEffect(() => {
+    if (!mapRef.current || !shipment) return;
+
+    // Get coordinates for origin and destination
+    const originCoords = getPortCoordinates(shipment.pol || '');
+    const destCoords = getPortCoordinates(shipment.pod || '');
+
+    // Create map with better styling
+    const map = L.map(mapRef.current, {
+      center: [(originCoords[0] + destCoords[0]) / 2, (originCoords[1] + destCoords[1]) / 2],
+      zoom: 3,
+      zoomControl: true,
+      scrollWheelZoom: true,
+      doubleClickZoom: true,
+      dragging: true
+    });
+
+    mapInstanceRef.current = map;
+
+    // Add beautiful map tiles (CartoDB Positron - clean and professional)
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+      attribution: '© OpenStreetMap contributors © CARTO',
+      subdomains: 'abcd',
+      maxZoom: 19
+    }).addTo(map);
+
+    // Custom icons
+    const originIcon = L.divIcon({
+      className: 'custom-div-icon',
+      html: `<div style="
+        background: linear-gradient(135deg, #10b981, #059669);
+        color: white;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+        border: 3px solid white;
+        box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4);
+        transform: translate(-16px, -16px);
+      ">🏭</div>`,
+      iconSize: [32, 32],
+      iconAnchor: [16, 16]
+    });
+
+    const destIcon = L.divIcon({
+      className: 'custom-div-icon',
+      html: `<div style="
+        background: linear-gradient(135deg, #ef4444, #dc2626);
+        color: white;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+        border: 3px solid white;
+        box-shadow: 0 4px 12px rgba(239, 68, 68, 0.4);
+        transform: translate(-16px, -16px);
+      ">🏙️</div>`,
+      iconSize: [32, 32],
+      iconAnchor: [16, 16]
+    });
+
+    const vesselIcon = L.divIcon({
+      className: 'custom-div-icon',
+      html: `<div style="
+        background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+        color: white;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 18px;
+        border: 3px solid white;
+        box-shadow: 0 4px 16px rgba(59, 130, 246, 0.5);
+        transform: translate(-18px, -18px);
+        animation: pulse 2s infinite;
+      ">🚢</div>
+      <style>
+        @keyframes pulse {
+          0%, 100% { transform: translate(-18px, -18px) scale(1); }
+          50% { transform: translate(-18px, -18px) scale(1.1); }
+        }
+      </style>`,
+      iconSize: [36, 36],
+      iconAnchor: [18, 18]
+    });
+
+    // Add markers
+    const originMarker = L.marker(originCoords, { icon: originIcon }).addTo(map);
+    const destMarker = L.marker(destCoords, { icon: destIcon }).addTo(map);
+
+    // Calculate vessel position (65% of the way)
+    const vesselProgress = 0.65;
+    const vesselCoords: [number, number] = [
+      originCoords[0] + (destCoords[0] - originCoords[0]) * vesselProgress,
+      originCoords[1] + (destCoords[1] - originCoords[1]) * vesselProgress
+    ];
+    const vesselMarker = L.marker(vesselCoords, { icon: vesselIcon }).addTo(map);
+
+    // Add shipping route polyline
+    const routeLine = L.polyline([originCoords, destCoords], {
+      color: '#3b82f6',
+      weight: 4,
+      opacity: 0.8,
+      dashArray: '10, 10'
+    }).addTo(map);
+
+    // Add completed route (green)
+    const completedRoute = L.polyline([originCoords, vesselCoords], {
+      color: '#10b981',
+      weight: 6,
+      opacity: 0.9
+    }).addTo(map);
+
+    // Add popups with rich information
+    originMarker.bindPopup(`
+      <div style="font-family: system-ui; min-width: 200px;">
+        <div style="background: linear-gradient(135deg, #10b981, #059669); color: white; padding: 8px; margin: -8px -8px 8px -8px; border-radius: 4px;">
+          <h3 style="margin: 0; font-size: 16px; display: flex; align-items: center;">
+            🏭 Origin Port
+          </h3>
+        </div>
+        <div style="padding: 4px 0;">
+          <p style="margin: 4px 0; font-size: 14px; font-weight: bold;">${shipment.pol}</p>
+          <p style="margin: 4px 0; font-size: 12px; color: #666;">
+            <strong>Code:</strong> ${shipment.polPortLocode || 'N/A'}
+          </p>
+          <p style="margin: 4px 0; font-size: 12px; color: #666;">
+            <strong>ETD:</strong> ${shipment.polEtdAt ? new Date(shipment.polEtdAt).toLocaleDateString() : 'N/A'}
+          </p>
+        </div>
+      </div>
+    `);
+
+    destMarker.bindPopup(`
+      <div style="font-family: system-ui; min-width: 200px;">
+        <div style="background: linear-gradient(135deg, #ef4444, #dc2626); color: white; padding: 8px; margin: -8px -8px 8px -8px; border-radius: 4px;">
+          <h3 style="margin: 0; font-size: 16px; display: flex; align-items: center;">
+            🏙️ Destination Port
+          </h3>
+        </div>
+        <div style="padding: 4px 0;">
+          <p style="margin: 4px 0; font-size: 14px; font-weight: bold;">${shipment.pod}</p>
+          <p style="margin: 4px 0; font-size: 12px; color: #666;">
+            <strong>Code:</strong> ${shipment.podPortLocode || 'N/A'}
+          </p>
+          <p style="margin: 4px 0; font-size: 12px; color: #666;">
+            <strong>ETA:</strong> ${shipment.podArrival ? new Date(shipment.podArrival).toLocaleDateString() : 'N/A'}
+          </p>
+        </div>
+      </div>
+    `);
+
+    vesselMarker.bindPopup(`
+      <div style="font-family: system-ui; min-width: 220px;">
+        <div style="background: linear-gradient(135deg, #3b82f6, #1d4ed8); color: white; padding: 8px; margin: -8px -8px 8px -8px; border-radius: 4px;">
+          <h3 style="margin: 0; font-size: 16px; display: flex; align-items: center;">
+            🚢 Vessel in Transit
+          </h3>
+        </div>
+        <div style="padding: 4px 0;">
+          <p style="margin: 4px 0; font-size: 14px; font-weight: bold;">${shipment.podVesselName || 'COSCO SHIPPING ORCHID'}</p>
+          <p style="margin: 4px 0; font-size: 12px; color: #666;">
+            <strong>Voyage:</strong> ${shipment.podVoyageNumber || '030E'}
+          </p>
+          <p style="margin: 4px 0; font-size: 12px; color: #666;">
+            <strong>Container:</strong> ${shipment.containerNumber || 'N/A'}
+          </p>
+          <p style="margin: 4px 0; font-size: 12px; color: #666;">
+            <strong>Progress:</strong> 65% Complete
+          </p>
+          <div style="background: #f3f4f6; border-radius: 4px; padding: 4px; margin-top: 8px;">
+            <div style="background: linear-gradient(90deg, #10b981, #3b82f6); height: 4px; border-radius: 2px; width: 65%;"></div>
+          </div>
+        </div>
+      </div>
+    `);
+
+    // Fit map to show all markers with padding
+    const group = new L.FeatureGroup([originMarker, destMarker, vesselMarker]);
+    map.fitBounds(group.getBounds().pad(0.1));
+
+    // Cleanup function
+    return () => {
+      if (mapInstanceRef.current) {
+        mapInstanceRef.current.remove();
+        mapInstanceRef.current = null;
+      }
+    };
+  }, [shipment]);
+
   if (!shipment) {
     return (
       <div className="w-full h-96 bg-gray-100 rounded-lg flex items-center justify-center">
@@ -18,131 +263,42 @@ function RouteMap({ shipment }: { shipment: Container }) {
   }
 
   return (
-    <div className="relative w-full h-96 bg-gradient-to-br from-slate-50 to-blue-50 rounded-lg overflow-hidden border border-gray-200 shadow-lg">
-      {/* Grid Background */}
-      <div className="absolute inset-0 opacity-30">
-        <svg width="100%" height="100%" className="h-full w-full">
-          <defs>
-            <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
-              <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#e2e8f0" strokeWidth="1"/>
-            </pattern>
-          </defs>
-          <rect width="100%" height="100%" fill="url(#grid)" />
-        </svg>
-      </div>
-
-      {/* World Map Background */}
-      <div className="absolute inset-0 flex items-center justify-center">
-        <div 
-          className="w-full h-full bg-cover bg-center opacity-20"
-          style={{
-            backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 600'%3E%3Cpath d='M100 200 Q200 150 350 180 L400 200 Q450 220 500 200 L600 180 Q700 160 800 180 L900 200 Q1000 220 1100 200' stroke='%23334155' stroke-width='3' fill='none' opacity='0.6'/%3E%3Ccircle cx='150' cy='180' r='8' fill='%2310b981'/%3E%3Ccircle cx='900' cy='190' r='8' fill='%23ef4444'/%3E%3C/svg%3E")`
-          }}
-        />
-      </div>
-
-      {/* Route Information Panel */}
-      <div className="absolute top-6 left-6 bg-white/95 backdrop-blur-sm rounded-xl p-4 shadow-lg border border-white/50 max-w-sm">
-        <div className="flex items-center space-x-3 mb-3">
-          <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
-          <h3 className="font-semibold text-gray-900">Live Tracking</h3>
-        </div>
-        
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2">
-              <Anchor className="w-4 h-4 text-green-600" />
-              <span className="text-sm font-medium text-gray-700">Origin</span>
-            </div>
-            <span className="text-sm font-semibold text-gray-900">{shipment.pol}</span>
-          </div>
-          
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2">
-              <MapPin className="w-4 h-4 text-red-600" />
-              <span className="text-sm font-medium text-gray-700">Destination</span>
-            </div>
-            <span className="text-sm font-semibold text-gray-900">{shipment.pod}</span>
-          </div>
-          
-          <div className="border-t border-gray-200 pt-3">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs text-gray-500">Journey Progress</span>
-              <span className="text-xs font-medium text-blue-600">65%</span>
-            </div>
-            <div className="w-full bg-gray-200 rounded-full h-2">
-              <div className="bg-gradient-to-r from-green-500 to-blue-500 h-2 rounded-full transition-all duration-1000" style={{ width: '65%' }}></div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Vessel Status Panel */}
-      <div className="absolute top-6 right-6 bg-white/95 backdrop-blur-sm rounded-xl p-4 shadow-lg border border-white/50 max-w-sm">
-        <div className="flex items-center space-x-3 mb-3">
-          <Ship className="w-5 h-5 text-blue-600" />
-          <h3 className="font-semibold text-gray-900">Vessel Status</h3>
-        </div>
-        
-        <div className="space-y-2">
-          <div className="flex justify-between">
-            <span className="text-sm text-gray-600">Vessel:</span>
-            <span className="text-sm font-medium text-gray-900">{shipment.podVesselName || 'COSCO SHIPPING ORCHID'}</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-sm text-gray-600">Voyage:</span>
-            <span className="text-sm font-medium text-gray-900">{shipment.podVoyageNumber || '030E'}</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-sm text-gray-600">Container:</span>
-            <span className="text-sm font-medium text-blue-600">{shipment.containerNumber || 'N/A'}</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-sm text-gray-600">Status:</span>
-            <div className="flex items-center space-x-1">
-              <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-              <span className="text-sm font-medium text-green-600">In Transit</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Route Timeline */}
-      <div className="absolute bottom-6 left-6 right-6 bg-white/95 backdrop-blur-sm rounded-xl p-4 shadow-lg border border-white/50">
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="font-semibold text-gray-900">Shipping Timeline</h3>
-          <Badge variant="outline" className="text-xs">ETA: {shipment.podArrival ? new Date(shipment.podArrival).toLocaleDateString() : 'TBD'}</Badge>
-        </div>
-        
-        <div className="flex items-center justify-between relative">
-          {/* Progress Line */}
-          <div className="absolute top-1/2 left-0 right-0 h-0.5 bg-gray-200 -translate-y-1/2"></div>
-          <div className="absolute top-1/2 left-0 h-0.5 bg-gradient-to-r from-green-500 to-blue-500 -translate-y-1/2 transition-all duration-1000" style={{ width: '65%' }}></div>
-          
-          {/* Milestones */}
-          <div className="flex justify-between w-full relative z-10">
-            <div className="flex flex-col items-center">
-              <div className="w-4 h-4 bg-green-500 rounded-full border-2 border-white shadow-sm"></div>
-              <span className="text-xs text-gray-600 mt-1 text-center">Departed<br />{shipment.pol}</span>
-            </div>
-            
-            <div className="flex flex-col items-center">
-              <div className="w-4 h-4 bg-blue-500 rounded-full border-2 border-white shadow-sm animate-pulse"></div>
-              <span className="text-xs text-gray-600 mt-1 text-center">In Transit<br />Pacific Ocean</span>
-            </div>
-            
-            <div className="flex flex-col items-center">
-              <div className="w-4 h-4 bg-gray-300 rounded-full border-2 border-white shadow-sm"></div>
-              <span className="text-xs text-gray-600 mt-1 text-center">Arriving<br />{shipment.pod}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Live Updates Indicator */}
-      <div className="absolute top-6 left-1/2 transform -translate-x-1/2 bg-green-500 text-white px-3 py-1 rounded-full text-xs font-medium flex items-center space-x-1">
+    <div className="relative w-full h-96 rounded-lg overflow-hidden border border-gray-200 shadow-lg">
+      <div ref={mapRef} style={{ width: '100%', height: '100%' }} />
+      
+      {/* Live Status Overlay */}
+      <div className="absolute top-4 left-4 bg-green-500 text-white px-3 py-1 rounded-full text-xs font-medium flex items-center space-x-1 shadow-lg">
         <div className="w-2 h-2 bg-white rounded-full animate-ping"></div>
-        <span>Live Tracking Active</span>
+        <span>Live Tracking</span>
+      </div>
+      
+      {/* Progress Info */}
+      <div className="absolute top-4 right-4 bg-white/95 backdrop-blur-sm rounded-lg p-3 shadow-lg border border-white/50">
+        <div className="text-xs text-gray-600 mb-1">Journey Progress</div>
+        <div className="flex items-center space-x-2">
+          <div className="w-16 bg-gray-200 rounded-full h-2">
+            <div className="bg-gradient-to-r from-green-500 to-blue-500 h-2 rounded-full" style={{ width: '65%' }}></div>
+          </div>
+          <span className="text-sm font-medium text-blue-600">65%</span>
+        </div>
+      </div>
+      
+      {/* Route Info */}
+      <div className="absolute bottom-4 left-4 right-4 bg-white/95 backdrop-blur-sm rounded-lg p-3 shadow-lg border border-white/50">
+        <div className="flex items-center justify-between text-sm">
+          <div className="flex items-center space-x-2">
+            <Ship className="w-4 h-4 text-blue-600" />
+            <span className="font-medium">{shipment.podVesselName || 'COSCO SHIPPING ORCHID'}</span>
+          </div>
+          <div className="flex items-center space-x-2">
+            <Package className="w-4 h-4 text-green-600" />
+            <span>{shipment.containerNumber || 'N/A'}</span>
+          </div>
+          <div className="flex items-center space-x-2">
+            <Navigation className="w-4 h-4 text-gray-600" />
+            <span>Voyage {shipment.podVoyageNumber || '030E'}</span>
+          </div>
+        </div>
       </div>
     </div>
   );
