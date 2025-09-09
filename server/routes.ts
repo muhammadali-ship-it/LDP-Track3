@@ -1268,11 +1268,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Terminal49 Webhook endpoint
   app.post('/api/webhook/terminal49', async (req, res) => {
+    const startTime = Date.now();
+    let signatureVerified = false;
+    let containersUpdated: string[] = [];
+    let dataChanges: string[] = [];
+    
     try {
       const { db } = await import('./db');
       const { webhookEvents, containers } = await import('@shared/schema');
       const { eq } = await import('drizzle-orm');
       const crypto = await import('crypto');
+      
+      // Capture request metadata
+      const sourceIp = req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown';
+      const userAgent = req.headers['user-agent'] || 'unknown';
+      const requestHeaders = JSON.stringify(req.headers);
       
       // Get the raw body for signature verification
       const rawBody = JSON.stringify(req.body);
@@ -1286,10 +1296,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
           .update(rawBody)
           .digest('hex');
         
-        if (signature !== expectedSignature) {
+        signatureVerified = signature === expectedSignature;
+        
+        if (!signatureVerified) {
           console.error('Invalid webhook signature');
+          
+          // Log failed signature verification
+          const webhookData = req.body;
+          const webhookId = webhookData.data?.id || 'unknown';
+          const eventType = webhookData.data?.attributes?.event || 'unknown';
+          
+          await db.insert(webhookEvents).values({
+            webhookId: webhookId,
+            event: eventType,
+            payload: rawBody,
+            signatureVerified: false,
+            sourceIp: sourceIp.toString(),
+            userAgent: userAgent.toString(),
+            headers: requestHeaders,
+            processingTimeMs: (Date.now() - startTime).toString(),
+            status: 'failed',
+            error: 'Invalid webhook signature'
+          });
+          
           return res.status(401).json({ error: 'Invalid signature' });
         }
+      } else if (webhookSecret) {
+        // Secret configured but no signature provided
+        signatureVerified = false;
+      } else {
+        // No secret configured (development mode)
+        signatureVerified = true;
       }
       
       const webhookData = req.body;
@@ -1299,6 +1336,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Check if we've already processed this webhook
       const existing = await db.select().from(webhookEvents).where(eq(webhookEvents.webhookId, webhookId));
       if (existing.length > 0) {
+        // Log duplicate webhook attempt
+        await db.insert(webhookEvents).values({
+          webhookId: webhookId + '_duplicate_' + Date.now(),
+          event: eventType,
+          payload: rawBody,
+          signatureVerified,
+          sourceIp: sourceIp.toString(),
+          userAgent: userAgent.toString(),
+          headers: requestHeaders,
+          processingTimeMs: (Date.now() - startTime).toString(),
+          status: 'skipped',
+          error: 'Duplicate webhook - already processed'
+        });
+        
         return res.status(200).json({ message: 'Already processed' });
       }
       
@@ -1307,6 +1358,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         webhookId: webhookId,
         event: eventType,
         payload: rawBody,
+        signatureVerified,
+        sourceIp: sourceIp.toString(),
+        userAgent: userAgent.toString(),
+        headers: requestHeaders,
         status: 'processing'
       });
       
@@ -1319,9 +1374,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         for (const item of included) {
           if (item.type === 'shipment') {
-            await processShipmentUpdate(item, db, containers);
+            const shipmentId = await processShipmentUpdate(item, db, containers);
+            if (shipmentId) {
+              containersUpdated.push(shipmentId);
+              dataChanges.push(`shipment_updated:${shipmentId}`);
+            }
           } else if (item.type === 'container') {
-            await processContainerUpdate(item, db, containers);
+            const containerId = await processContainerUpdate(item, db, containers);
+            if (containerId) {
+              containersUpdated.push(containerId);
+              dataChanges.push(`container_updated:${containerId}`);
+            }
           }
         }
         
@@ -1334,11 +1397,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         for (const item of included) {
           if (item.type === 'container') {
-            await processContainerUpdate(item, db, containers);
+            const containerId = await processContainerUpdate(item, db, containers);
+            if (containerId) {
+              containersUpdated.push(containerId);
+              dataChanges.push(`container_updated:${containerId}`);
+            }
           } else if (item.type === 'container_updated_event') {
             // Process changeset to see what changed
             const changeset = item.attributes?.changeset || {};
             console.log('Container changes:', changeset);
+            dataChanges.push(`changeset:${Object.keys(changeset).join(',')}`);
           }
         }
         
@@ -1351,9 +1419,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         for (const item of included) {
           if (item.type === 'container') {
-            await processContainerUpdate(item, db, containers);
+            const containerId = await processContainerUpdate(item, db, containers);
+            if (containerId) {
+              containersUpdated.push(containerId);
+              dataChanges.push(`transport_update:${containerId}`);
+            }
           } else if (item.type === 'transport_event') {
             console.log('Transport event:', item.attributes);
+            dataChanges.push(`transport_event:${item.attributes?.event || 'unknown'}`);
           }
         }
         
@@ -1361,9 +1434,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         broadcastUpdate('transport_event', { event: eventType, timestamp: new Date() });
       }
       
-      // Mark webhook as processed
+      // Mark webhook as processed with complete logging
+      const processingTime = Date.now() - startTime;
       await db.update(webhookEvents)
-        .set({ status: 'processed' })
+        .set({ 
+          status: 'processed',
+          processingTimeMs: processingTime.toString(),
+          containersUpdated: containersUpdated.join(','),
+          dataChanges: dataChanges.join(';')
+        })
         .where(eq(webhookEvents.webhookId, webhookId));
       
       res.status(200).json({ message: 'Webhook processed successfully' });
@@ -1379,10 +1458,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const webhookId = req.body?.data?.id;
         
         if (webhookId) {
+          const processingTime = Date.now() - startTime;
           await db.update(webhookEvents)
             .set({ 
               status: 'failed',
-              error: error instanceof Error ? error.message : 'Unknown error'
+              error: error instanceof Error ? error.message : 'Unknown error',
+              processingTimeMs: processingTime.toString(),
+              containersUpdated: containersUpdated.join(','),
+              dataChanges: dataChanges.join(';')
             })
             .where(eq(webhookEvents.webhookId, webhookId));
         }
@@ -1396,13 +1479,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   
   // Helper function to process shipment updates
-  async function processShipmentUpdate(shipmentData: any, db: any, containers: any) {
+  async function processShipmentUpdate(shipmentData: any, db: any, containers: any): Promise<string | null> {
     const { eq } = await import('drizzle-orm');
     const attributes = shipmentData.attributes || {};
     const relationships = shipmentData.relationships || {};
     
     const bolNumber = attributes.bill_of_lading_number;
-    if (!bolNumber) return;
+    if (!bolNumber) return null;
     
     console.log(`Updating shipment: ${bolNumber}`);
     
@@ -1436,15 +1519,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Insert new record
       await db.insert(containers).values(updateData);
     }
+    
+    return bolNumber;
   }
   
   // Helper function to process container updates
-  async function processContainerUpdate(containerData: any, db: any, containers: any) {
+  async function processContainerUpdate(containerData: any, db: any, containers: any): Promise<string | null> {
     const { eq } = await import('drizzle-orm');
     const attributes = containerData.attributes || {};
     
     const containerNumber = attributes.number;
-    if (!containerNumber) return;
+    if (!containerNumber) return null;
     
     console.log(`Updating container: ${containerNumber}`);
     
@@ -1468,7 +1553,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       await db.update(containers)
         .set(updateData)
         .where(eq(containers.containerNumber, containerNumber));
+      
+      return containerNumber;
     }
+    
+    return null;
   }
   
   // Create fresh CSV file from Terminal49 API and save to database
