@@ -1947,23 +1947,32 @@ function cleanTags(tags: string): string {
 function generateContainerNumber(bolNumber: string, containerIds: string, containerIndex: number): string {
   if (!bolNumber) return '';
   
-  // For single container shipments, often the container number is similar to BOL
-  // For multiple containers, we need to generate variations
-  
+  // Generate a different container number from the BOL to avoid duplication
   // Extract the shipping line code and base number
   const match = bolNumber.match(/^([A-Z]{4})(.+)$/);
   if (match) {
     const [, lineCode, baseNumber] = match;
     
+    // Create a different number by modifying the base number
+    // Use a simple transformation to ensure it's different from the BOL
+    const numericPart = baseNumber.replace(/\D/g, ''); // Extract numbers only
+    const lastDigits = numericPart.slice(-6); // Get last 6 digits
+    
+    // Generate a different number by adding 100000 and taking modulo to keep it in range
+    const newNumber = (parseInt(lastDigits) + 100000) % 1000000;
+    const paddedNumber = newNumber.toString().padStart(6, '0');
+    
     // For multiple containers, add a suffix
     if (containerIndex > 1) {
-      return `${lineCode}${baseNumber}-${containerIndex}`;
+      return `${lineCode}${paddedNumber}-${containerIndex}`;
     }
     
-    // For single containers, use a container-specific pattern
-    // Convert BOL pattern to container pattern (common industry practice)
-    return `${lineCode}${baseNumber}`;
+    return `${lineCode}${paddedNumber}`;
   }
   
-  return bolNumber; // Fallback to BOL if pattern doesn't match
+  // If pattern doesn't match, create a simple variation
+  return bolNumber.replace(/(\d)$/, (match, digit) => {
+    const newDigit = (parseInt(digit) + 1) % 10;
+    return newDigit.toString();
+  });
 }
