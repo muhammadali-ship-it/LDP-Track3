@@ -1266,84 +1266,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   const httpServer = createServer(app);
   
-  // Create fresh CSV file from Terminal49 API
+  // Create fresh CSV file from Terminal49 API and save to database
   app.get('/api/create-fresh-csv', async (req, res) => {
     try {
       const { spawn } = await import('child_process');
       const path = await import('path');
-
-      console.log('Executing main.py to fetch fresh Terminal49 data...');
-      
-      // Execute main.py to fetch fresh data
-      const pythonProcess = spawn('python3', ['main.py'], {
-        cwd: process.cwd(),
-        stdio: ['pipe', 'pipe', 'pipe']
-      });
-
-      let output = '';
-      let errorOutput = '';
-
-      pythonProcess.stdout.on('data', (data) => {
-        output += data.toString();
-      });
-
-      pythonProcess.stderr.on('data', (data) => {
-        errorOutput += data.toString();
-      });
-
-      pythonProcess.on('close', async (code) => {
-        if (code === 0) {
-          console.log('main.py executed successfully');
-          
-          // Find the most recent CSV file created by main.py
-          const fs = await import('fs');
-          const files = fs.readdirSync(process.cwd());
-          const csvFiles = files.filter(file => file.startsWith('shipments_data_') && file.endsWith('.csv'));
-          
-          if (csvFiles.length > 0) {
-            // Sort by filename (which includes timestamp) to get the most recent
-            csvFiles.sort().reverse();
-            const latestCsvFile = csvFiles[0];
-            const csvFilePath = path.join(process.cwd(), latestCsvFile);
-            
-            // Check file exists and get size
-            if (fs.existsSync(csvFilePath)) {
-              const stats = fs.statSync(csvFilePath);
-              console.log(`CSV file created successfully: ${csvFilePath} (${stats.size} bytes)`);
-              
-              res.json({
-                success: true,
-                message: 'Fresh CSV file created successfully',
-                filename: latestCsvFile,
-                size: stats.size
-              });
-            } else {
-              res.status(404).json({ error: 'CSV file not found after creation' });
-            }
-          } else {
-            res.status(404).json({ error: 'No CSV file was created by main.py' });
-          }
-        } else {
-          console.error('main.py execution failed:', errorOutput);
-          res.status(500).json({ error: 'Failed to execute main.py', details: errorOutput });
-        }
-      });
-
-      pythonProcess.on('error', (err) => {
-        console.error('Failed to start main.py:', err);
-        res.status(500).json({ error: 'Failed to start main.py process' });
-      });
-    } catch (error) {
-      console.error('Unexpected error in create-fresh-csv:', error);
-      res.status(500).json({ error: 'Internal server error' });
-    }
-  });
-  
-  // Create fresh CSV file from Terminal49 API
-  app.get('/api/create-fresh-csv', async (req, res) => {
-    try {
-      const { spawn } = await import('child_process');
-      const path = await import('path');
+      const { db } = await import('./db');
+      const { containers } = await import('@shared/schema');
+      const { eq } = await import('drizzle-orm');
 
       console.log('Executing main.py to fetch fresh Terminal49 data...');
       
@@ -1383,12 +1313,109 @@ export async function registerRoutes(app: Express): Promise<Server> {
             const stats = fs.statSync(csvFilePath);
             console.log(`CSV file created successfully: ${csvFilePath} (${stats.size} bytes)`);
             
-            res.json({
-              success: true,
-              message: 'Fresh CSV file created successfully',
-              filename: latestCsvFile,
-              size: stats.size
-            });
+            try {
+              // Parse CSV and save to database
+              const csvContent = fs.readFileSync(csvFilePath, 'utf-8');
+              const lines = csvContent.trim().split('\n');
+              
+              console.log(`Parsing ${lines.length - 1} shipment records...`);
+              
+              // Clear existing data
+              await db.delete(containers);
+              
+              const containerRecords = [];
+              
+              // Parse CSV (skip header line)
+              for (let i = 1; i < lines.length; i++) {
+                const values = parseCSVLine(lines[i]);
+                
+                if (values.length >= 37) {
+                  const containerRecord = {
+                    shipmentId: values[0] || null,
+                    bolNumber: values[1] || null,
+                    normalizedNumber: values[2] || null,
+                    customerName: values[3] || null,
+                    refNumbers: values[4] || null,
+                    tags: values[5] || null,
+                    shippingLineName: values[6] || null,
+                    shippingLineScac: values[7] || null,
+                    shippingLineShortName: values[8] || null,
+                    polPortName: values[9] || null,
+                    polPortLocode: values[10] || null,
+                    polEtdAt: values[11] || null,
+                    polAtdAt: values[12] || null,
+                    polOriginalEtdAt: values[13] || null,
+                    polTimezone: values[14] || null,
+                    podPortName: values[15] || null,
+                    podPortLocode: values[16] || null,
+                    podEtaAt: values[17] || null,
+                    podAtaAt: values[18] || null,
+                    podOriginalEtaAt: values[19] || null,
+                    podTimezone: values[20] || null,
+                    podVesselImo: values[21] || null,
+                    podVesselName: values[22] || null,
+                    podVoyageNumber: values[23] || null,
+                    destinationName: values[24] || null,
+                    destinationLocode: values[25] || null,
+                    destinationEtaAt: values[26] || null,
+                    destinationAtaAt: values[27] || null,
+                    destinationOriginalEtaAt: values[28] || null,
+                    destinationTimezone: values[29] || null,
+                    lineTrackingLastAttemptedAt: values[30] || null,
+                    lineTrackingLastSucceededAt: values[31] || null,
+                    lineTrackingStoppedAt: values[32] || null,
+                    lineTrackingStoppedReason: values[33] || null,
+                    containerCount: values[34] || null,
+                    containerIds: values[35] || null,
+                    createdAt: values[36] || null,
+                    updatedAt: values[37] || null,
+                    // Legacy fields for backward compatibility with current UI
+                    containerNumber: generateContainerNumber(values[1] || '', values[34] || '1', i),
+                    equipmentType: getEquipmentType(values[34] || '1'),
+                    shippingLine: values[6] || null,
+                    status: getStatus(values[33]),
+                    pol: values[9] || null,
+                    pod: values[15] || null,
+                    podArrival: values[17] || values[18] || null,
+                    podHolds: getHoldStatus(values[33]),
+                    podFees: '',
+                    podTerminal: getTerminal(values[15]),
+                    shipmentTags: cleanTags(values[5] || ''),
+                    isActivelyTracked: !values[33] || values[33] === ''
+                  };
+                  
+                  containerRecords.push(containerRecord);
+                }
+              }
+              
+              // Insert data in batches to avoid memory issues
+              const batchSize = 100;
+              let insertedCount = 0;
+              
+              for (let i = 0; i < containerRecords.length; i += batchSize) {
+                const batch = containerRecords.slice(i, i + batchSize);
+                await db.insert(containers).values(batch);
+                insertedCount += batch.length;
+                console.log(`Inserted batch ${Math.ceil((i + 1) / batchSize)}: ${insertedCount} records`);
+              }
+              
+              console.log(`Successfully saved ${insertedCount} shipment records to database`);
+              
+              res.json({
+                success: true,
+                message: 'Fresh data fetched and saved to database successfully',
+                filename: latestCsvFile,
+                size: stats.size,
+                recordsProcessed: insertedCount
+              });
+              
+            } catch (dbError) {
+              console.error('Database error:', dbError);
+              res.status(500).json({ 
+                error: 'Failed to save data to database', 
+                details: dbError instanceof Error ? dbError.message : 'Unknown database error'
+              });
+            }
           } else {
             res.status(404).json({ error: 'No CSV file was created by main.py' });
           }
@@ -1797,79 +1824,18 @@ except Exception as e:
     }
   });
 
-  // CSV Data API endpoint (no authentication required)
+  // Shipments API endpoint - fetch from database
   app.get('/api/shipments', async (req, res) => {
     try {
-      // Import the CSV parser
-      const fs = await import('fs');
-      const path = await import('path');
+      const { db } = await import('./db');
+      const { containers } = await import('@shared/schema');
       
-      // Load container mapping
-      let containerMapping: { [key: string]: string[] } = {};
-      try {
-        const mappingPath = path.join(process.cwd(), 'container_mapping.json');
-        if (fs.existsSync(mappingPath)) {
-          const mappingContent = fs.readFileSync(mappingPath, 'utf-8');
-          containerMapping = JSON.parse(mappingContent);
-        }
-      } catch (e) {
-        console.log('Container mapping not found, using defaults');
-      }
-      
-      // Find the most recent CSV file
-      const files = fs.readdirSync(process.cwd());
-      const csvFiles = files.filter(file => file.startsWith('shipments_data_') && file.endsWith('.csv'));
-      
-      if (csvFiles.length === 0) {
-        return res.status(404).json({ error: 'No shipment data files found' });
-      }
-      
-      // Sort by filename (which includes timestamp) to get the most recent
-      csvFiles.sort().reverse();
-      const latestFile = csvFiles[0];
-      const csvPath = path.join(process.cwd(), latestFile);
-      const csvContent = fs.readFileSync(csvPath, 'utf-8');
-      
-      const lines = csvContent.trim().split('\n');
-      const shipments = [];
-      
-      // Parse CSV (limit to first 50 records for performance)
-      for (let i = 1; i < Math.min(lines.length, 51); i++) {
-        const values = parseCSVLine(lines[i]);
-        
-        if (values.length >= 40) {
-          const bolNumber = values[1] || '';
-          // Get actual container number from mapping or generate if not found
-          const containers = containerMapping[bolNumber] || [];
-          const containerNumber = containers[0] || generateContainerNumber(bolNumber, values[37], 1);
-          
-          const shipment = {
-            id: i.toString(),
-            shipmentId: bolNumber, // bol_number (MBL - Master Bill of Lading)
-            containerNumber: containerNumber, // Actual container number from mapping
-            bolNumber: bolNumber, // bol_number (MBL)
-            equipmentType: getEquipmentType(values[36] || '1'),
-            shippingLine: values[6] || '', // shipping_line_name
-            status: getStatus(values[33]),
-            pol: values[9] || '', // pol_port_name
-            pod: values[15] || '', // pod_port_name
-            podArrival: values[17] || values[19] || null,
-            podHolds: getHoldStatus(values[33]),
-            podFees: '',
-            podTerminal: getTerminal(values[15]),
-            shipmentTags: cleanTags(values[5] || ''),
-            isActivelyTracked: !values[33] || values[33] === '',
-            createdAt: values[34] || '',
-            updatedAt: values[35] || '',
-          };
-          
-          shipments.push(shipment);
-        }
-      }
+      // Fetch all containers from database
+      const shipments = await db.select().from(containers).limit(100); // Limit for performance
       
       res.json({ data: shipments, count: shipments.length });
     } catch (error) {
-      console.error('Error loading shipment data:', error);
+      console.error('Error loading shipment data from database:', error);
       res.status(500).json({ error: 'Failed to load shipment data' });
     }
   });
