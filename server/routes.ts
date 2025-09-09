@@ -6,6 +6,7 @@ import { Strategy as GoogleStrategy } from "passport-google-oauth20";
 import { storage } from "./storage";
 import { insertUserSchema, insertPortalSchema, insertUserPortalAccessSchema } from "@shared/schema";
 import { z } from "zod";
+import { WebSocketServer, WebSocket } from "ws";
 
 // Configure Google OAuth Strategy
 const googleClientId = process.env.GOOGLE_CLIENT_ID || process.env.GOOGLE_OAUTH_CLIENT_ID;
@@ -123,6 +124,8 @@ const requireAdmin = (req: any, res: any, next: any) => {
   }
   next();
 };
+
+let wss: WebSocketServer | null = null;
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Session configuration
@@ -1266,6 +1269,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   const httpServer = createServer(app);
   
+  // Set up WebSocket server for real-time updates
+  wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+  
+  wss.on('connection', (ws: WebSocket) => {
+    console.log('WebSocket client connected');
+    
+    ws.on('message', (message: string) => {
+      try {
+        const data = JSON.parse(message.toString());
+        console.log('WebSocket message received:', data);
+      } catch (error) {
+        console.error('Invalid WebSocket message:', error);
+      }
+    });
+    
+    ws.on('close', () => {
+      console.log('WebSocket client disconnected');
+    });
+    
+    // Send initial connection message
+    ws.send(JSON.stringify({ type: 'connected', message: 'Connected to real-time updates' }));
+  });
+  
   // Create fresh CSV file from Terminal49 API and save to database
   app.get('/api/create-fresh-csv', async (req, res) => {
     try {
@@ -1901,6 +1927,169 @@ except Exception as e:
       res.status(500).json({ error: 'Failed to process request' });
     }
   });
+
+  // Terminal49 Webhook endpoint
+  app.post('/api/webhooks/terminal49', async (req, res) => {
+    try {
+      console.log('Received Terminal49 webhook:', JSON.stringify(req.body, null, 2));
+      
+      const { data, included } = req.body;
+      
+      if (!data) {
+        return res.status(400).json({ error: 'Invalid webhook payload' });
+      }
+      
+      // Store the webhook event for processing
+      const webhookEvent = await storage.createWebhookEvent({
+        eventType: data.type || 'unknown',
+        eventId: data.id || null,
+        resourceType: data.type || null,
+        resourceId: data.id || null,
+        payload: JSON.stringify(req.body),
+        processedAt: null
+      });
+      
+      // Process the webhook based on type
+      if (data.type === 'tracking_request' || data.type === 'shipment') {
+        await processShipmentWebhook(data, included);
+      } else if (data.type === 'container') {
+        await processContainerWebhook(data, included);
+      } else if (data.type === 'transport_event') {
+        await processTransportEventWebhook(data, included);
+      }
+      
+      // Mark event as processed
+      await storage.markWebhookEventProcessed(webhookEvent.id);
+      
+      // Broadcast update via WebSocket if available
+      if (wss) {
+        broadcastContainerUpdate({
+          type: 'container_update',
+          data: data
+        });
+      }
+      
+      res.status(200).json({ success: true, eventId: webhookEvent.id });
+    } catch (error) {
+      console.error('Webhook processing error:', error);
+      res.status(500).json({ error: 'Failed to process webhook' });
+    }
+  });
+  
+  // Helper functions for webhook processing
+  async function processShipmentWebhook(data: any, included: any[]) {
+    const attributes = data.attributes || {};
+    const relationships = data.relationships || {};
+    
+    // Extract container IDs from relationships
+    const containerIds = relationships.containers?.data?.map((c: any) => c.id) || [];
+    
+    // Create or update each container
+    for (const containerId of containerIds) {
+      const containerData = {
+        shipmentId: data.id,
+        bolNumber: attributes.bill_of_lading_number || attributes.reference_number,
+        normalizedNumber: attributes.normalized_number,
+        customerName: attributes.customer_name,
+        refNumbers: JSON.stringify(attributes.reference_numbers || []),
+        tags: JSON.stringify(attributes.tags || []),
+        shippingLineName: attributes.shipping_line?.name,
+        shippingLineScac: attributes.shipping_line?.scac,
+        polPortName: attributes.pol?.name,
+        polPortLocode: attributes.pol?.locode,
+        polEtdAt: attributes.pol_etd_at,
+        polAtdAt: attributes.pol_atd_at,
+        podPortName: attributes.pod?.name,
+        podPortLocode: attributes.pod?.locode,
+        podEtaAt: attributes.pod_eta_at,
+        podAtaAt: attributes.pod_ata_at,
+        destinationName: attributes.destination?.name,
+        destinationLocode: attributes.destination?.locode,
+        destinationEtaAt: attributes.destination_eta_at,
+        destinationAtaAt: attributes.destination_ata_at,
+        containerIds: JSON.stringify(containerIds),
+        containerCount: String(containerIds.length),
+        isActivelyTracked: attributes.tracking_status === 'on_track',
+        createdAt: attributes.created_at,
+        updatedAt: attributes.updated_at
+      };
+      
+      // Find container details from included data if available
+      const containerIncluded = included?.find((inc: any) => inc.type === 'container' && inc.id === containerId);
+      const finalContainerData = containerIncluded 
+        ? {
+            ...containerData,
+            containerNumber: containerIncluded.attributes?.number,
+            equipmentType: containerIncluded.attributes?.equipment_type
+          }
+        : containerData;
+      
+      await storage.upsertContainer(containerId, finalContainerData as any);
+    }
+  }
+  
+  async function processContainerWebhook(data: any, included: any[]) {
+    const attributes = data.attributes || {};
+    
+    const containerData = {
+      containerNumber: attributes.number,
+      equipmentType: attributes.equipment_type,
+      pickupLfd: attributes.pickup_lfd,
+      pickupAppointmentAt: attributes.pickup_appointment_at,
+      availableForPickup: attributes.available_for_pickup === true,
+      holdsAtPodTerminal: JSON.stringify(attributes.holds_at_pod_terminal || []),
+      feesAtPodTerminal: JSON.stringify(attributes.fees_at_pod_terminal || []),
+      podDischargedAt: attributes.pod_discharged_at,
+      podFullOutAt: attributes.pod_full_out_at,
+      finalDestinationFullOutAt: attributes.final_destination_full_out_at,
+      emptyTerminatedAt: attributes.empty_terminated_at,
+      lastFreeDayOn: attributes.last_free_day_on,
+      availabilityKnown: attributes.availability_known === true,
+      currentLocationId: attributes.current_location?.id,
+      currentLocationType: attributes.current_location?.type
+    };
+    
+    await storage.upsertContainer(attributes.number, containerData);
+  }
+  
+  async function processTransportEventWebhook(data: any, included: any[]) {
+    const attributes = data.attributes || {};
+    const relationships = data.relationships || {};
+    
+    // Find the container this event belongs to
+    const containerId = relationships.container?.data?.id;
+    if (containerId) {
+      const container = await storage.getContainer(containerId);
+      if (container) {
+        // Update container with latest event info
+        const events = JSON.parse(container.transportEvents || '[]');
+        events.push({
+          id: data.id,
+          event: attributes.event,
+          location: attributes.location,
+          timestamp: attributes.timestamp,
+          voyage: attributes.voyage,
+          vessel: attributes.vessel
+        });
+        
+        await storage.updateContainer(container.id, {
+          transportEvents: JSON.stringify(events)
+        });
+      }
+    }
+  }
+  
+  // WebSocket broadcast function
+  function broadcastContainerUpdate(message: any) {
+    if (!wss) return;
+    
+    const messageStr = JSON.stringify(message);
+    wss.clients.forEach((client: any) => {
+      if (client.readyState === WebSocket.OPEN) {
+        client.send(messageStr);
+      }
+    });
+  }
 
   // Shipments API endpoint - fetch from database
   app.get('/api/shipments', async (req, res) => {
