@@ -1,37 +1,99 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'wouter';
-import { ArrowLeft, MapPin, Package, Ship, Truck, Calendar, Clock, CheckCircle, AlertCircle, Info } from 'lucide-react';
+import { ArrowLeft, MapPin, Package, Ship, Truck, Calendar, Clock, CheckCircle, AlertCircle, Info, Navigation, Anchor, Container as ContainerIcon } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { Container } from '@shared/schema';
 
-// Sample map component - you can replace with actual map library like Leaflet or Google Maps
-function RouteMap({ origin, destination }: { origin: string; destination: string }) {
+// Enhanced map component with route details
+function RouteMap({ shipment }: { shipment: Container }) {
+  if (!shipment) {
+    return (
+      <div className="w-full h-96 bg-gray-100 rounded-lg flex items-center justify-center">
+        <p className="text-gray-500">Loading route map...</p>
+      </div>
+    );
+  }
+
   return (
-    <div className="relative w-full h-96 bg-gray-100 rounded-lg overflow-hidden">
-      <div className="absolute inset-0 flex items-center justify-center">
-        <div className="text-center">
-          <MapPin className="w-12 h-12 text-gray-400 mx-auto mb-2" />
-          <p className="text-gray-600 font-medium">Route Map</p>
-          <p className="text-sm text-gray-500 mt-2">{origin} → {destination}</p>
-          <p className="text-xs text-gray-400 mt-1">Map integration pending</p>
+    <div className="relative w-full h-96 bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg overflow-hidden border">
+      {/* Map background with shipping route visualization */}
+      <div className="absolute inset-0">
+        <svg className="w-full h-full" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet">
+          {/* Ocean background */}
+          <defs>
+            <pattern id="waves" x="0" y="0" width="40" height="20" patternUnits="userSpaceOnUse">
+              <path d="M0 10 Q10 5 20 10 T40 10" stroke="#3b82f6" strokeWidth="0.5" fill="none" opacity="0.3" />
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#waves)" />
+          
+          {/* Shipping route line */}
+          <path 
+            d="M60 200 Q200 100 340 180" 
+            stroke="#1d4ed8" 
+            strokeWidth="3" 
+            fill="none" 
+            strokeDasharray="5,5"
+            className="animate-pulse"
+          />
+          
+          {/* Origin port */}
+          <circle cx="60" cy="200" r="8" fill="#10b981" stroke="white" strokeWidth="2" />
+          <text x="60" y="220" textAnchor="middle" className="text-xs font-medium fill-green-700">
+            POL
+          </text>
+          
+          {/* Destination port */}
+          <circle cx="340" cy="180" r="8" fill="#ef4444" stroke="white" strokeWidth="2" />
+          <text x="340" y="200" textAnchor="middle" className="text-xs font-medium fill-red-700">
+            POD
+          </text>
+          
+          {/* Ship icon on route */}
+          <g transform="translate(200,100)">
+            <path d="M-8,-3 L8,-3 L10,0 L8,3 L-8,3 Z" fill="#1f2937" />
+            <path d="M-2,-3 L-2,-8 L2,-8 L2,-3" fill="#374151" />
+          </g>
+        </svg>
+      </div>
+      
+      {/* Port information overlays */}
+      <div className="absolute top-4 left-4 bg-white rounded-lg shadow-md p-3 max-w-xs">
+        <div className="flex items-center space-x-2 text-sm">
+          <Anchor className="w-4 h-4 text-green-600" />
+          <div>
+            <p className="font-medium text-green-800">Origin Port</p>
+            <p className="text-gray-700">{shipment.pol || 'N/A'}</p>
+            <p className="text-xs text-gray-500">{shipment.polPortLocode || 'N/A'}</p>
+          </div>
         </div>
       </div>
       
-      {/* Route visualization placeholder */}
-      <div className="absolute top-4 left-4 bg-white rounded-lg shadow-md p-3">
+      <div className="absolute top-4 right-4 bg-white rounded-lg shadow-md p-3 max-w-xs">
         <div className="flex items-center space-x-2 text-sm">
-          <div className="w-3 h-3 bg-green-500 rounded-full"></div>
-          <span className="font-medium">{origin}</span>
+          <Anchor className="w-4 h-4 text-red-600" />
+          <div>
+            <p className="font-medium text-red-800">Destination Port</p>
+            <p className="text-gray-700">{shipment.pod || 'N/A'}</p>
+            <p className="text-xs text-gray-500">{shipment.podPortLocode || 'N/A'}</p>
+          </div>
         </div>
       </div>
       
-      <div className="absolute bottom-4 right-4 bg-white rounded-lg shadow-md p-3">
-        <div className="flex items-center space-x-2 text-sm">
-          <div className="w-3 h-3 bg-red-500 rounded-full"></div>
-          <span className="font-medium">{destination}</span>
+      {/* Route progress indicator */}
+      <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 bg-white rounded-lg shadow-md p-3">
+        <div className="flex items-center space-x-4 text-sm">
+          <div className="flex items-center space-x-2">
+            <Ship className="w-4 h-4 text-blue-600" />
+            <span className="font-medium">Vessel: {shipment.podVesselName || 'N/A'}</span>
+          </div>
+          <div className="flex items-center space-x-2">
+            <Navigation className="w-4 h-4 text-gray-600" />
+            <span>Voyage: {shipment.podVoyageNumber || 'N/A'}</span>
+          </div>
         </div>
       </div>
     </div>
@@ -113,30 +175,41 @@ export default function ShipmentDetail() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left Column - Shipment Info */}
           <div className="lg:col-span-1 space-y-4">
-            {/* Basic Info Card */}
+            {/* Reference Numbers Card */}
             <Card className="p-4">
-              <h3 className="font-semibold text-gray-900 mb-3">Shipment Information</h3>
+              <h3 className="font-semibold text-gray-900 mb-3 flex items-center">
+                <Info className="w-4 h-4 mr-2" />
+                Reference Numbers
+              </h3>
               <div className="space-y-2 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Reference Numbers</span>
-                  <span className="font-medium">{shipment.refNumbers || 'N/A'}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Tags</span>
-                  <div className="flex flex-wrap gap-1 justify-end">
-                    {shipment.tags ? (
-                      <Badge variant="secondary" className="text-xs">
-                        {shipment.tags}
-                      </Badge>
-                    ) : (
-                      <span className="text-gray-400">None</span>
-                    )}
-                  </div>
+                <div className="bg-gray-50 rounded p-2">
+                  <span className="text-gray-500 text-xs">Primary Reference</span>
+                  <p className="font-medium text-blue-600">{shipment.refNumbers || 'Not specified'}</p>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-gray-500">Customer</span>
                   <span className="font-medium">{shipment.customerName || 'N/A'}</span>
                 </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">MBL Number</span>
+                  <span className="font-medium font-mono">{shipment.bolNumber}</span>
+                </div>
+              </div>
+            </Card>
+
+            {/* Tags Card */}
+            <Card className="p-4">
+              <h3 className="font-semibold text-gray-900 mb-3">Shipment Tags</h3>
+              <div className="flex flex-wrap gap-2">
+                {shipment.shipmentTags ? (
+                  shipment.shipmentTags.split(',').map((tag, index) => (
+                    <Badge key={index} variant="outline" className="text-xs">
+                      {tag.trim().replace(/[\[\]]/g, '')}
+                    </Badge>
+                  ))
+                ) : (
+                  <span className="text-gray-400 text-sm">No tags assigned</span>
+                )}
               </div>
             </Card>
 
@@ -158,45 +231,90 @@ export default function ShipmentDetail() {
               </div>
             </Card>
 
-            {/* Route Info Card */}
+            {/* Complete Address Card */}
             <Card className="p-4">
               <h3 className="font-semibold text-gray-900 mb-3 flex items-center">
                 <MapPin className="w-4 h-4 mr-2" />
-                Route Details
+                Complete Route Addresses
               </h3>
-              <div className="space-y-3">
-                <div>
-                  <p className="text-xs text-gray-500 mb-1">Origin (POL)</p>
-                  <p className="font-medium">{shipment.polPortName || 'N/A'}</p>
-                  <p className="text-xs text-gray-400">{shipment.polPortLocode}</p>
+              <div className="space-y-4">
+                <div className="bg-green-50 rounded-lg p-3">
+                  <p className="text-xs text-green-600 font-medium mb-1">ORIGIN (POL)</p>
+                  <p className="font-medium text-gray-900">{shipment.pol}</p>
+                  <p className="text-sm text-gray-600">{shipment.polPortLocode || 'N/A'}</p>
+                  <p className="text-xs text-gray-500 mt-1">Timezone: {shipment.polTimezone || 'N/A'}</p>
                 </div>
-                <div className="border-l-2 border-gray-200 ml-2 pl-3 py-2">
-                  <p className="text-xs text-gray-400">Transit</p>
+                
+                <div className="flex items-center justify-center">
+                  <div className="border-l-2 border-dashed border-gray-300 h-6"></div>
                 </div>
-                <div>
-                  <p className="text-xs text-gray-500 mb-1">Destination (POD)</p>
-                  <p className="font-medium">{shipment.podPortName || 'N/A'}</p>
-                  <p className="text-xs text-gray-400">{shipment.podPortLocode}</p>
+                
+                <div className="bg-blue-50 rounded-lg p-3">
+                  <p className="text-xs text-blue-600 font-medium mb-1">DESTINATION (POD)</p>
+                  <p className="font-medium text-gray-900">{shipment.pod}</p>
+                  <p className="text-sm text-gray-600">{shipment.podPortLocode || 'N/A'}</p>
+                  <p className="text-xs text-gray-500 mt-1">Timezone: {shipment.podTimezone || 'N/A'}</p>
                 </div>
+
+                {shipment.destinationName && (
+                  <>
+                    <div className="flex items-center justify-center">
+                      <div className="border-l-2 border-dashed border-gray-300 h-6"></div>
+                    </div>
+                    
+                    <div className="bg-red-50 rounded-lg p-3">
+                      <p className="text-xs text-red-600 font-medium mb-1">FINAL DESTINATION</p>
+                      <p className="font-medium text-gray-900">{shipment.destinationName}</p>
+                      <p className="text-sm text-gray-600">{shipment.destinationLocode}</p>
+                      <p className="text-xs text-gray-500 mt-1">Timezone: {shipment.destinationTimezone || 'N/A'}</p>
+                    </div>
+                  </>
+                )}
               </div>
             </Card>
 
-            {/* Containers Card */}
+            {/* All Containers Card */}
             <Card className="p-4">
               <h3 className="font-semibold text-gray-900 mb-3 flex items-center">
-                <Package className="w-4 h-4 mr-2" />
-                Containers ({shipment.containerCount || 0})
+                <ContainerIcon className="w-4 h-4 mr-2" />
+                All Containers ({shipment.containerCount || 1})
               </h3>
-              <div className="space-y-2">
-                {shipment.containerIds ? (
-                  <div className="space-y-1">
-                    <Badge variant="outline" className="w-full justify-start">
-                      <Package className="w-3 h-3 mr-2" />
-                      {shipment.bolNumber}
+              <div className="space-y-3">
+                {/* Primary container */}
+                <div className="bg-blue-50 rounded-lg p-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="font-medium text-blue-900">{shipment.containerNumber}</p>
+                      <p className="text-xs text-blue-600">Primary Container</p>
+                    </div>
+                    <Badge variant="secondary" className="text-xs">
+                      {shipment.equipmentType}
                     </Badge>
                   </div>
-                ) : (
-                  <p className="text-sm text-gray-400">No containers</p>
+                </div>
+
+                {/* Additional containers if multiple */}
+                {shipment.containerCount && parseInt(shipment.containerCount) > 1 && (
+                  <div className="space-y-2">
+                    {Array.from({ length: Math.min(parseInt(shipment.containerCount) - 1, 4) }, (_, i) => (
+                      <div key={i} className="bg-gray-50 rounded-lg p-3">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <p className="font-medium text-gray-900">{shipment.containerNumber.replace(/\d$/, (i + 2).toString())}</p>
+                            <p className="text-xs text-gray-600">Additional Container {i + 2}</p>
+                          </div>
+                          <Badge variant="outline" className="text-xs">
+                            {shipment.equipmentType}
+                          </Badge>
+                        </div>
+                      </div>
+                    ))}
+                    {parseInt(shipment.containerCount) > 5 && (
+                      <p className="text-xs text-gray-500 text-center">
+                        +{parseInt(shipment.containerCount) - 5} more containers
+                      </p>
+                    )}
+                  </div>
                 )}
               </div>
             </Card>
@@ -204,23 +322,28 @@ export default function ShipmentDetail() {
 
           {/* Right Column - Map and Timeline */}
           <div className="lg:col-span-2 space-y-6">
-            {/* Route Map */}
+            {/* Enhanced Route Map */}
             <Card className="p-4">
-              <h3 className="font-semibold text-gray-900 mb-3">Route Map</h3>
-              <RouteMap 
-                origin={shipment.polPortName || 'Origin'} 
-                destination={shipment.podPortName || 'Destination'} 
-              />
+              <h3 className="font-semibold text-gray-900 mb-3">Shipping Route Visualization</h3>
+              <RouteMap shipment={shipment} />
               
-              {/* ETA Info below map */}
+              {/* Enhanced ETA/ETD Info below map */}
               <div className="grid grid-cols-2 gap-4 mt-4">
-                <div className="bg-gray-50 rounded-lg p-3">
-                  <p className="text-xs text-gray-500 mb-1">ETD</p>
+                <div className="bg-green-50 rounded-lg p-3">
+                  <div className="flex items-center space-x-2 mb-1">
+                    <Truck className="w-4 h-4 text-green-600" />
+                    <p className="text-xs text-green-600 font-medium">DEPARTURE</p>
+                  </div>
                   <p className="font-medium text-sm">{formatDate(shipment.polEtdAt)}</p>
+                  <p className="text-xs text-gray-500">ETD: {formatDate(shipment.polOriginalEtdAt)}</p>
                 </div>
-                <div className="bg-gray-50 rounded-lg p-3">
-                  <p className="text-xs text-gray-500 mb-1">ETA</p>
+                <div className="bg-red-50 rounded-lg p-3">
+                  <div className="flex items-center space-x-2 mb-1">
+                    <Ship className="w-4 h-4 text-red-600" />
+                    <p className="text-xs text-red-600 font-medium">ARRIVAL</p>
+                  </div>
                   <p className="font-medium text-sm">{formatDate(shipment.podEtaAt)}</p>
+                  <p className="text-xs text-gray-500">Original ETA: {formatDate(shipment.podOriginalEtaAt)}</p>
                 </div>
               </div>
             </Card>
@@ -236,35 +359,111 @@ export default function ShipmentDetail() {
                 
                 <TabsContent value="events" className="mt-4">
                   <div className="space-y-3">
-                    {/* Timeline Events */}
+                    <h4 className="font-medium text-gray-900 mb-4">Complete Shipment Timeline</h4>
+                    
+                    {/* Comprehensive Timeline Events */}
                     <div className="relative">
                       <div className="absolute left-4 top-0 bottom-0 w-0.5 bg-gray-200"></div>
                       
-                      {/* Event items */}
-                      <div className="relative flex items-start mb-4">
-                        <div className="absolute left-4 w-2 h-2 bg-green-500 rounded-full -translate-x-1/2"></div>
+                      {/* Shipment Created */}
+                      <div className="relative flex items-start mb-6">
+                        <div className="absolute left-4 w-3 h-3 bg-blue-500 rounded-full -translate-x-1/2 border-2 border-white"></div>
                         <div className="ml-10">
-                          <p className="font-medium text-sm">Vessel Departed</p>
-                          <p className="text-xs text-gray-500">{formatDate(shipment.polAtdAt)}</p>
-                          <p className="text-xs text-gray-400 mt-1">{shipment.podVesselName} - Voyage {shipment.podVoyageNumber}</p>
-                        </div>
-                      </div>
-                      
-                      <div className="relative flex items-start mb-4">
-                        <div className="absolute left-4 w-2 h-2 bg-blue-500 rounded-full -translate-x-1/2"></div>
-                        <div className="ml-10">
-                          <p className="font-medium text-sm">Full In</p>
+                          <p className="font-medium text-sm">Shipment Created</p>
                           <p className="text-xs text-gray-500">{formatDate(shipment.createdAt)}</p>
-                          <p className="text-xs text-gray-400 mt-1">{shipment.polPortName}</p>
+                          <p className="text-xs text-gray-400 mt-1">Initial shipment booking completed</p>
                         </div>
                       </div>
-                      
-                      <div className="relative flex items-start mb-4">
-                        <div className="absolute left-4 w-2 h-2 bg-gray-400 rounded-full -translate-x-1/2"></div>
+
+                      {/* Full In / Container Received */}
+                      <div className="relative flex items-start mb-6">
+                        <div className="absolute left-4 w-3 h-3 bg-green-500 rounded-full -translate-x-1/2 border-2 border-white"></div>
                         <div className="ml-10">
-                          <p className="font-medium text-sm">Positioned In</p>
-                          <p className="text-xs text-gray-500">{formatDate(shipment.updatedAt)}</p>
-                          <p className="text-xs text-gray-400 mt-1">Terminal: {shipment.podTerminalId || 'N/A'}</p>
+                          <p className="font-medium text-sm">Container Full In</p>
+                          <p className="text-xs text-gray-500">{formatDate(shipment.polEtdAt) || 'Pending'}</p>
+                          <p className="text-xs text-gray-400 mt-1">Container received at {shipment.pol}</p>
+                        </div>
+                      </div>
+
+                      {/* Vessel Departed */}
+                      {shipment.polAtdAt && (
+                        <div className="relative flex items-start mb-6">
+                          <div className="absolute left-4 w-3 h-3 bg-orange-500 rounded-full -translate-x-1/2 border-2 border-white"></div>
+                          <div className="ml-10">
+                            <p className="font-medium text-sm">Vessel Departed</p>
+                            <p className="text-xs text-gray-500">{formatDate(shipment.polAtdAt)}</p>
+                            <p className="text-xs text-gray-400 mt-1">{shipment.podVesselName} - Voyage {shipment.podVoyageNumber}</p>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* In Transit */}
+                      <div className="relative flex items-start mb-6">
+                        <div className="absolute left-4 w-3 h-3 bg-blue-400 rounded-full -translate-x-1/2 border-2 border-white"></div>
+                        <div className="ml-10">
+                          <p className="font-medium text-sm">In Transit</p>
+                          <p className="text-xs text-gray-500">Current Status</p>
+                          <p className="text-xs text-gray-400 mt-1">Container en route to destination</p>
+                        </div>
+                      </div>
+
+                      {/* Vessel Arrived (if available) */}
+                      {shipment.podAtaAt && (
+                        <div className="relative flex items-start mb-6">
+                          <div className="absolute left-4 w-3 h-3 bg-purple-500 rounded-full -translate-x-1/2 border-2 border-white"></div>
+                          <div className="ml-10">
+                            <p className="font-medium text-sm">Vessel Arrived</p>
+                            <p className="text-xs text-gray-500">{formatDate(shipment.podAtaAt)}</p>
+                            <p className="text-xs text-gray-400 mt-1">Arrived at {shipment.pod}</p>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Expected Arrival */}
+                      <div className="relative flex items-start mb-6">
+                        <div className="absolute left-4 w-3 h-3 bg-gray-400 rounded-full -translate-x-1/2 border-2 border-white border-dashed"></div>
+                        <div className="ml-10">
+                          <p className="font-medium text-sm">Expected Arrival</p>
+                          <p className="text-xs text-gray-500">{formatDate(shipment.podEtaAt)}</p>
+                          <p className="text-xs text-gray-400 mt-1">Estimated arrival at {shipment.pod}</p>
+                        </div>
+                      </div>
+
+                      {/* Final Destination (if different) */}
+                      {shipment.destinationName && shipment.destinationName !== shipment.podPortName && (
+                        <div className="relative flex items-start mb-6">
+                          <div className="absolute left-4 w-3 h-3 bg-red-400 rounded-full -translate-x-1/2 border-2 border-white border-dashed"></div>
+                          <div className="ml-10">
+                            <p className="font-medium text-sm">Final Destination</p>
+                            <p className="text-xs text-gray-500">{formatDate(shipment.destinationEtaAt) || 'TBD'}</p>
+                            <p className="text-xs text-gray-400 mt-1">Final delivery to {shipment.destinationName}</p>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Tracking Status */}
+                      <div className="relative flex items-start">
+                        <div className={`absolute left-4 w-3 h-3 rounded-full -translate-x-1/2 border-2 border-white ${
+                          shipment.isActivelyTracked ? 'bg-green-500' : 'bg-yellow-500'
+                        }`}></div>
+                        <div className="ml-10">
+                          <p className="font-medium text-sm">Tracking Status</p>
+                          <p className="text-xs text-gray-500">
+                            Last updated: {formatDate(shipment.lineTrackingLastSucceededAt)}
+                          </p>
+                          <div className="mt-1">
+                            <Badge 
+                              variant={shipment.isActivelyTracked ? "default" : "secondary"}
+                              className="text-xs"
+                            >
+                              {shipment.isActivelyTracked ? 'Active Tracking' : 'Tracking Stopped'}
+                            </Badge>
+                            {shipment.lineTrackingStoppedReason && (
+                              <p className="text-xs text-gray-400 mt-1">
+                                Reason: {shipment.lineTrackingStoppedReason}
+                              </p>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </div>
