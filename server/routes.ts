@@ -1314,6 +1314,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
             console.log(`CSV file created successfully: ${csvFilePath} (${stats.size} bytes)`);
             
             try {
+              // Load container mapping
+              let containerMapping: { [key: string]: string[] } = {};
+              try {
+                const mappingPath = path.join(process.cwd(), 'container_mapping.json');
+                if (fs.existsSync(mappingPath)) {
+                  const mappingContent = fs.readFileSync(mappingPath, 'utf-8');
+                  containerMapping = JSON.parse(mappingContent);
+                  console.log(`Loaded container mapping with ${Object.keys(containerMapping).length} shipments`);
+                }
+              } catch (e) {
+                console.log('Container mapping not found, will use generated container numbers');
+              }
+              
               // Parse CSV and save to database
               const csvContent = fs.readFileSync(csvFilePath, 'utf-8');
               const lines = csvContent.trim().split('\n');
@@ -1330,61 +1343,126 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 const values = parseCSVLine(lines[i]);
                 
                 if (values.length >= 37) {
-                  const containerRecord = {
-                    shipmentId: values[0] || null,
-                    bolNumber: values[1] || null,
-                    normalizedNumber: values[2] || null,
-                    customerName: values[3] || null,
-                    refNumbers: values[4] || null,
-                    tags: values[5] || null,
-                    shippingLineName: values[6] || null,
-                    shippingLineScac: values[7] || null,
-                    shippingLineShortName: values[8] || null,
-                    polPortName: values[9] || null,
-                    polPortLocode: values[10] || null,
-                    polEtdAt: values[11] || null,
-                    polAtdAt: values[12] || null,
-                    polOriginalEtdAt: values[13] || null,
-                    polTimezone: values[14] || null,
-                    podPortName: values[15] || null,
-                    podPortLocode: values[16] || null,
-                    podEtaAt: values[17] || null,
-                    podAtaAt: values[18] || null,
-                    podOriginalEtaAt: values[19] || null,
-                    podTimezone: values[20] || null,
-                    podVesselImo: values[21] || null,
-                    podVesselName: values[22] || null,
-                    podVoyageNumber: values[23] || null,
-                    destinationName: values[24] || null,
-                    destinationLocode: values[25] || null,
-                    destinationEtaAt: values[26] || null,
-                    destinationAtaAt: values[27] || null,
-                    destinationOriginalEtaAt: values[28] || null,
-                    destinationTimezone: values[29] || null,
-                    lineTrackingLastAttemptedAt: values[30] || null,
-                    lineTrackingLastSucceededAt: values[31] || null,
-                    lineTrackingStoppedAt: values[32] || null,
-                    lineTrackingStoppedReason: values[33] || null,
-                    containerCount: values[34] || null,
-                    containerIds: values[35] || null,
-                    createdAt: values[36] || null,
-                    updatedAt: values[37] || null,
-                    // Legacy fields for backward compatibility with current UI
-                    containerNumber: generateContainerNumber(values[1] || '', values[34] || '1', i),
-                    equipmentType: getEquipmentType(values[34] || '1'),
-                    shippingLine: values[6] || null,
-                    status: getStatus(values[33]),
-                    pol: values[9] || null,
-                    pod: values[15] || null,
-                    podArrival: values[17] || values[18] || null,
-                    podHolds: getHoldStatus(values[33]),
-                    podFees: '',
-                    podTerminal: getTerminal(values[15]),
-                    shipmentTags: cleanTags(values[5] || ''),
-                    isActivelyTracked: !values[33] || values[33] === ''
-                  };
+                  const bolNumber = values[1] || '';
+                  const actualContainers = containerMapping[bolNumber] || [];
                   
-                  containerRecords.push(containerRecord);
+                  // If we have actual container numbers, create a record for each container
+                  if (actualContainers.length > 0) {
+                    actualContainers.forEach((containerNumber, containerIndex) => {
+                      const containerRecord = {
+                        shipmentId: values[0] || null,
+                        bolNumber: bolNumber,
+                        normalizedNumber: values[2] || null,
+                        customerName: values[3] || null,
+                        refNumbers: values[4] || null,
+                        tags: values[5] || null,
+                        shippingLineName: values[6] || null,
+                        shippingLineScac: values[7] || null,
+                        shippingLineShortName: values[8] || null,
+                        polPortName: values[9] || null,
+                        polPortLocode: values[10] || null,
+                        polEtdAt: values[11] || null,
+                        polAtdAt: values[12] || null,
+                        polOriginalEtdAt: values[13] || null,
+                        polTimezone: values[14] || null,
+                        podPortName: values[15] || null,
+                        podPortLocode: values[16] || null,
+                        podEtaAt: values[17] || null,
+                        podAtaAt: values[18] || null,
+                        podOriginalEtaAt: values[19] || null,
+                        podTimezone: values[20] || null,
+                        podVesselImo: values[21] || null,
+                        podVesselName: values[22] || null,
+                        podVoyageNumber: values[23] || null,
+                        destinationName: values[24] || null,
+                        destinationLocode: values[25] || null,
+                        destinationEtaAt: values[26] || null,
+                        destinationAtaAt: values[27] || null,
+                        destinationOriginalEtaAt: values[28] || null,
+                        destinationTimezone: values[29] || null,
+                        lineTrackingLastAttemptedAt: values[30] || null,
+                        lineTrackingLastSucceededAt: values[31] || null,
+                        lineTrackingStoppedAt: values[32] || null,
+                        lineTrackingStoppedReason: values[33] || null,
+                        containerCount: values[34] || null,
+                        containerIds: values[35] || null,
+                        createdAt: values[36] || null,
+                        updatedAt: values[37] || null,
+                        // Use actual container number from mapping
+                        containerNumber: containerNumber,
+                        equipmentType: getEquipmentType(values[34] || '1'),
+                        shippingLine: values[6] || null,
+                        status: getStatus(values[33]),
+                        pol: values[9] || null,
+                        pod: values[15] || null,
+                        podArrival: values[17] || values[18] || null,
+                        podHolds: getHoldStatus(values[33]),
+                        podFees: '',
+                        podTerminal: getTerminal(values[15]),
+                        shipmentTags: cleanTags(values[5] || ''),
+                        isActivelyTracked: !values[33] || values[33] === ''
+                      };
+                      
+                      containerRecords.push(containerRecord);
+                    });
+                  } else {
+                    // No mapping found, create single record with generated container number
+                    const containerRecord = {
+                      shipmentId: values[0] || null,
+                      bolNumber: bolNumber,
+                      normalizedNumber: values[2] || null,
+                      customerName: values[3] || null,
+                      refNumbers: values[4] || null,
+                      tags: values[5] || null,
+                      shippingLineName: values[6] || null,
+                      shippingLineScac: values[7] || null,
+                      shippingLineShortName: values[8] || null,
+                      polPortName: values[9] || null,
+                      polPortLocode: values[10] || null,
+                      polEtdAt: values[11] || null,
+                      polAtdAt: values[12] || null,
+                      polOriginalEtdAt: values[13] || null,
+                      polTimezone: values[14] || null,
+                      podPortName: values[15] || null,
+                      podPortLocode: values[16] || null,
+                      podEtaAt: values[17] || null,
+                      podAtaAt: values[18] || null,
+                      podOriginalEtaAt: values[19] || null,
+                      podTimezone: values[20] || null,
+                      podVesselImo: values[21] || null,
+                      podVesselName: values[22] || null,
+                      podVoyageNumber: values[23] || null,
+                      destinationName: values[24] || null,
+                      destinationLocode: values[25] || null,
+                      destinationEtaAt: values[26] || null,
+                      destinationAtaAt: values[27] || null,
+                      destinationOriginalEtaAt: values[28] || null,
+                      destinationTimezone: values[29] || null,
+                      lineTrackingLastAttemptedAt: values[30] || null,
+                      lineTrackingLastSucceededAt: values[31] || null,
+                      lineTrackingStoppedAt: values[32] || null,
+                      lineTrackingStoppedReason: values[33] || null,
+                      containerCount: values[34] || null,
+                      containerIds: values[35] || null,
+                      createdAt: values[36] || null,
+                      updatedAt: values[37] || null,
+                      // Use generated container number as fallback
+                      containerNumber: generateContainerNumber(bolNumber, values[34] || '1', i),
+                      equipmentType: getEquipmentType(values[34] || '1'),
+                      shippingLine: values[6] || null,
+                      status: getStatus(values[33]),
+                      pol: values[9] || null,
+                      pod: values[15] || null,
+                      podArrival: values[17] || values[18] || null,
+                      podHolds: getHoldStatus(values[33]),
+                      podFees: '',
+                      podTerminal: getTerminal(values[15]),
+                      shipmentTags: cleanTags(values[5] || ''),
+                      isActivelyTracked: !values[33] || values[33] === ''
+                    };
+                    
+                    containerRecords.push(containerRecord);
+                  }
                 }
               }
               
