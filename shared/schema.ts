@@ -72,8 +72,15 @@ export const webhookEvents = pgTable("webhook_events", {
   webhookId: text("webhook_id").notNull().unique(), // Terminal49 webhook notification ID
   event: text("event").notNull(), // Event type like 'container.updated', 'tracking_request.succeeded'
   payload: text("payload").notNull(), // Full webhook payload as JSON
+  signatureVerified: boolean("signature_verified").default(false).notNull(), // Whether HMAC signature was valid
+  sourceIp: text("source_ip"), // IP address of webhook sender
+  userAgent: text("user_agent"), // User agent from webhook request
+  headers: text("headers"), // Request headers as JSON
+  processingTimeMs: text("processing_time_ms"), // How long it took to process
+  containersUpdated: text("containers_updated"), // List of container IDs that were updated
+  dataChanges: text("data_changes"), // Summary of what data changed
   processedAt: timestamp("processed_at").defaultNow().notNull(),
-  status: text("status").default('processed').notNull(), // processed, failed, pending
+  status: text("status").default('processed').notNull(), // processed, failed, pending, skipped
   error: text("error"), // Error message if processing failed
 });
 
@@ -232,6 +239,11 @@ export const insertShipmentSchema = createInsertSchema(shipments).omit({
   updatedAt: true,
 });
 
+export const insertWebhookEventSchema = createInsertSchema(webhookEvents).omit({
+  id: true,
+  processedAt: true,
+});
+
 // Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
@@ -245,6 +257,8 @@ export type InsertContainer = z.infer<typeof insertContainerSchema>;
 export type Container = typeof containers.$inferSelect;
 export type InsertShipment = z.infer<typeof insertShipmentSchema>;
 export type Shipment = typeof shipments.$inferSelect;
+export type InsertWebhookEvent = z.infer<typeof insertWebhookEventSchema>;
+export type WebhookEvent = typeof webhookEvents.$inferSelect;
 
 // Extended types for API responses
 export type UserWithPortals = User & {
