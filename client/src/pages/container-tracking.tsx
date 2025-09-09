@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useAuth } from "@/hooks/use-auth";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -9,9 +9,57 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ChevronDown, ChevronRight, RefreshCw, Filter, Search, Download, Table2, Grid } from "lucide-react";
 import AllColumnsTable from "@/components/AllColumnsTable";
 import type { Container } from "@shared/schema";
+import { useToast } from "@/hooks/use-toast";
 
 // Hook to fetch real shipment data from your CSV file
 function useShipmentData() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  
+  // Set up Server-Sent Events for real-time updates
+  useEffect(() => {
+    const eventSource = new EventSource('/api/sse');
+    
+    eventSource.addEventListener('shipment_updated', (event) => {
+      const data = JSON.parse(event.data);
+      console.log('Shipment updated via webhook:', data);
+      // Invalidate and refetch shipment data
+      queryClient.invalidateQueries({ queryKey: ['/api/shipments'] });
+      toast({
+        title: "Data Updated",
+        description: "Shipment data has been automatically updated from Terminal49",
+        duration: 3000,
+      });
+    });
+    
+    eventSource.addEventListener('container_updated', (event) => {
+      const data = JSON.parse(event.data);
+      console.log('Container updated via webhook:', data);
+      // Invalidate and refetch shipment data
+      queryClient.invalidateQueries({ queryKey: ['/api/shipments'] });
+      toast({
+        title: "Container Updated",
+        description: "Container status has been automatically updated",
+        duration: 3000,
+      });
+    });
+    
+    eventSource.addEventListener('transport_event', (event) => {
+      const data = JSON.parse(event.data);
+      console.log('Transport event via webhook:', data);
+      // Invalidate and refetch shipment data
+      queryClient.invalidateQueries({ queryKey: ['/api/shipments'] });
+    });
+    
+    eventSource.onerror = (error) => {
+      console.error('SSE connection error:', error);
+    };
+    
+    return () => {
+      eventSource.close();
+    };
+  }, [queryClient, toast]);
+  
   return useQuery({
     queryKey: ['/api/shipments'],
     queryFn: async () => {
@@ -28,7 +76,7 @@ function useShipmentData() {
       return data.data as Container[];
     },
     staleTime: 0, // Data is immediately stale to ensure fresh fetches
-    refetchInterval: 2 * 60 * 1000, // Refresh every 2 minutes
+    refetchInterval: 5 * 60 * 1000, // Refresh every 5 minutes (reduced since we have webhooks now)
   });
 }
 

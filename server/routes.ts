@@ -1266,6 +1266,211 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   const httpServer = createServer(app);
   
+  // Terminal49 Webhook endpoint
+  app.post('/api/webhook/terminal49', async (req, res) => {
+    try {
+      const { db } = await import('./db');
+      const { webhookEvents, containers } = await import('@shared/schema');
+      const { eq } = await import('drizzle-orm');
+      const crypto = await import('crypto');
+      
+      // Get the raw body for signature verification
+      const rawBody = JSON.stringify(req.body);
+      const signature = req.headers['x-t49-webhook-signature'] as string;
+      const webhookSecret = process.env.TERMINAL49_WEBHOOK_SECRET || '';
+      
+      // Verify webhook signature if secret is configured
+      if (webhookSecret && signature) {
+        const expectedSignature = crypto
+          .createHmac('sha256', webhookSecret)
+          .update(rawBody)
+          .digest('hex');
+        
+        if (signature !== expectedSignature) {
+          console.error('Invalid webhook signature');
+          return res.status(401).json({ error: 'Invalid signature' });
+        }
+      }
+      
+      const webhookData = req.body;
+      const webhookId = webhookData.data?.id;
+      const eventType = webhookData.data?.attributes?.event;
+      
+      // Check if we've already processed this webhook
+      const existing = await db.select().from(webhookEvents).where(eq(webhookEvents.webhookId, webhookId));
+      if (existing.length > 0) {
+        return res.status(200).json({ message: 'Already processed' });
+      }
+      
+      // Store webhook event
+      await db.insert(webhookEvents).values({
+        webhookId: webhookId,
+        event: eventType,
+        payload: rawBody,
+        status: 'processing'
+      });
+      
+      console.log(`Processing webhook event: ${eventType}`);
+      
+      // Process different event types
+      if (eventType === 'tracking_request.succeeded') {
+        // A new tracking request succeeded - fetch and update shipment data
+        const included = webhookData.included || [];
+        
+        for (const item of included) {
+          if (item.type === 'shipment') {
+            await processShipmentUpdate(item, db, containers);
+          } else if (item.type === 'container') {
+            await processContainerUpdate(item, db, containers);
+          }
+        }
+        
+        // Broadcast update to connected clients
+        broadcastUpdate('shipment_updated', { event: eventType, timestamp: new Date() });
+        
+      } else if (eventType === 'container.updated') {
+        // Container properties changed
+        const included = webhookData.included || [];
+        
+        for (const item of included) {
+          if (item.type === 'container') {
+            await processContainerUpdate(item, db, containers);
+          } else if (item.type === 'container_updated_event') {
+            // Process changeset to see what changed
+            const changeset = item.attributes?.changeset || {};
+            console.log('Container changes:', changeset);
+          }
+        }
+        
+        // Broadcast update to connected clients
+        broadcastUpdate('container_updated', { event: eventType, timestamp: new Date() });
+        
+      } else if (eventType?.includes('transport')) {
+        // Transport events (vessel_arrived, full_out, etc.)
+        const included = webhookData.included || [];
+        
+        for (const item of included) {
+          if (item.type === 'container') {
+            await processContainerUpdate(item, db, containers);
+          } else if (item.type === 'transport_event') {
+            console.log('Transport event:', item.attributes);
+          }
+        }
+        
+        // Broadcast update to connected clients
+        broadcastUpdate('transport_event', { event: eventType, timestamp: new Date() });
+      }
+      
+      // Mark webhook as processed
+      await db.update(webhookEvents)
+        .set({ status: 'processed' })
+        .where(eq(webhookEvents.webhookId, webhookId));
+      
+      res.status(200).json({ message: 'Webhook processed successfully' });
+      
+    } catch (error) {
+      console.error('Webhook processing error:', error);
+      
+      // Try to mark webhook as failed
+      try {
+        const { db } = await import('./db');
+        const { webhookEvents } = await import('@shared/schema');
+        const { eq } = await import('drizzle-orm');
+        const webhookId = req.body?.data?.id;
+        
+        if (webhookId) {
+          await db.update(webhookEvents)
+            .set({ 
+              status: 'failed',
+              error: error instanceof Error ? error.message : 'Unknown error'
+            })
+            .where(eq(webhookEvents.webhookId, webhookId));
+        }
+      } catch (dbError) {
+        console.error('Failed to update webhook status:', dbError);
+      }
+      
+      // Return 200 to prevent retries for bad data
+      res.status(200).json({ error: 'Error processed' });
+    }
+  });
+  
+  // Helper function to process shipment updates
+  async function processShipmentUpdate(shipmentData: any, db: any, containers: any) {
+    const { eq } = await import('drizzle-orm');
+    const attributes = shipmentData.attributes || {};
+    const relationships = shipmentData.relationships || {};
+    
+    const bolNumber = attributes.bill_of_lading_number;
+    if (!bolNumber) return;
+    
+    console.log(`Updating shipment: ${bolNumber}`);
+    
+    // Check if record exists
+    const existing = await db.select().from(containers).where(eq(containers.bolNumber, bolNumber)).limit(1);
+    
+    const updateData = {
+      shipmentId: bolNumber,
+      bolNumber: bolNumber,
+      normalizedNumber: attributes.normalized_number,
+      customerName: attributes.customer_name,
+      refNumbers: JSON.stringify(attributes.ref_numbers || []),
+      tags: JSON.stringify(attributes.tags || []),
+      shippingLineName: attributes.shipping_line_name,
+      shippingLineScac: attributes.shipping_line_scac,
+      polPortName: attributes.port_of_lading_name,
+      polPortLocode: attributes.port_of_lading_locode,
+      podPortName: attributes.port_of_discharge_name,
+      podPortLocode: attributes.port_of_discharge_locode,
+      podEtaAt: attributes.pod_eta_at,
+      podAtaAt: attributes.pod_ata_at,
+      // Add more fields as needed
+    };
+    
+    if (existing.length > 0) {
+      // Update existing record
+      await db.update(containers)
+        .set(updateData)
+        .where(eq(containers.bolNumber, bolNumber));
+    } else {
+      // Insert new record
+      await db.insert(containers).values(updateData);
+    }
+  }
+  
+  // Helper function to process container updates
+  async function processContainerUpdate(containerData: any, db: any, containers: any) {
+    const { eq } = await import('drizzle-orm');
+    const attributes = containerData.attributes || {};
+    
+    const containerNumber = attributes.number;
+    if (!containerNumber) return;
+    
+    console.log(`Updating container: ${containerNumber}`);
+    
+    // Find the container by number
+    const existing = await db.select().from(containers).where(eq(containers.containerNumber, containerNumber)).limit(1);
+    
+    const updateData = {
+      equipmentType: attributes.equipment_type,
+      pickupLfd: attributes.pickup_lfd,
+      availableForPickup: attributes.available_for_pickup,
+      lastFreeDayOn: attributes.last_free_day_on,
+      emptyTerminatedAt: attributes.empty_terminated_at,
+      podDischargedAt: attributes.pod_discharged_at,
+      podFullOutAt: attributes.pod_full_out_at,
+      finalDestinationFullOutAt: attributes.final_destination_full_out_at,
+      // Add more fields as needed
+    };
+    
+    if (existing.length > 0) {
+      // Update existing record
+      await db.update(containers)
+        .set(updateData)
+        .where(eq(containers.containerNumber, containerNumber));
+    }
+  }
+  
   // Create fresh CSV file from Terminal49 API and save to database
   app.get('/api/create-fresh-csv', async (req, res) => {
     try {
@@ -1902,6 +2107,41 @@ except Exception as e:
     }
   });
 
+  // Server-Sent Events endpoint for real-time updates
+  const sseClients = new Set<any>();
+  
+  app.get('/api/sse', (req, res) => {
+    // Set up SSE headers
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      'Connection': 'keep-alive',
+      'Access-Control-Allow-Origin': '*',
+    });
+    
+    // Keep connection alive
+    const keepAlive = setInterval(() => {
+      res.write(':keep-alive\n\n');
+    }, 30000);
+    
+    // Add client to set
+    sseClients.add(res);
+    
+    // Remove client on disconnect
+    req.on('close', () => {
+      clearInterval(keepAlive);
+      sseClients.delete(res);
+    });
+  });
+  
+  // Function to broadcast updates to all SSE clients
+  function broadcastUpdate(event: string, data: any) {
+    const message = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+    sseClients.forEach(client => {
+      client.write(message);
+    });
+  }
+  
   // Shipments API endpoint - fetch from database
   app.get('/api/shipments', async (req, res) => {
     try {

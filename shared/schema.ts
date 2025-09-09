@@ -66,6 +66,17 @@ export const activityLogs = pgTable("activity_logs", {
   timestamp: timestamp("timestamp").defaultNow().notNull(),
 });
 
+// Webhook events tracking table
+export const webhookEvents = pgTable("webhook_events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  webhookId: text("webhook_id").notNull().unique(), // Terminal49 webhook notification ID
+  event: text("event").notNull(), // Event type like 'container.updated', 'tracking_request.succeeded'
+  payload: text("payload").notNull(), // Full webhook payload as JSON
+  processedAt: timestamp("processed_at").defaultNow().notNull(),
+  status: text("status").default('processed').notNull(), // processed, failed, pending
+  error: text("error"), // Error message if processing failed
+});
+
 // Container tracking tables with all CSV columns
 export const containers = pgTable("containers", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
