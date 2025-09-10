@@ -4,50 +4,8 @@ import { useToast } from "@/hooks/use-toast";
 import { Download, RefreshCw } from "lucide-react";
 
 export default function LandingPage() {
-  const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const { toast } = useToast();
-
-  useEffect(() => {
-    // Check for error parameters in URL
-    const urlParams = new URLSearchParams(window.location.search);
-    const error = urlParams.get('error');
-    
-    if (error === 'not_registered') {
-      toast({
-        variant: "destructive",
-        title: "Access Denied",
-        description: "No account found for your email. Please contact your administrator to request access.",
-        duration: 8000,
-      });
-      // Clean up URL
-      window.history.replaceState({}, document.title, window.location.pathname);
-    } else if (error === 'session_error') {
-      toast({
-        variant: "destructive",
-        title: "Session Error",
-        description: "There was a problem with your login session. Please try again.",
-        duration: 5000,
-      });
-      window.history.replaceState({}, document.title, window.location.pathname);
-    } else if (error === 'disabled') {
-      toast({
-        variant: "destructive",
-        title: "Account Disabled",
-        description: "Your account has been disabled. Please contact your administrator.",
-        duration: 8000,
-      });
-      window.history.replaceState({}, document.title, window.location.pathname);
-    } else if (error === 'pending') {
-      toast({
-        variant: "destructive",
-        title: "Account Pending",
-        description: "Your account is pending approval. Please contact your administrator to activate your account.",
-        duration: 8000,
-      });
-      window.history.replaceState({}, document.title, window.location.pathname);
-    }
-  }, [toast]);
 
   useEffect(() => {
     // Initialize GSAP animations with delay for DOM ready
@@ -94,16 +52,6 @@ export default function LandingPage() {
     return () => clearTimeout(timer);
   }, []);
 
-  const handleGoogleLogin = async () => {
-    try {
-      setIsLoggingIn(true);
-      window.location.href = '/api/auth/google';
-    } catch (error) {
-      console.error('Login error:', error);
-      setIsLoggingIn(false);
-    }
-  };
-
   // Function to create fresh CSV data
   const handleDownloadFreshData = async () => {
     setIsDownloading(true);
@@ -140,44 +88,39 @@ export default function LandingPage() {
   return (
     <div className="relative min-h-screen flex bg-gray-950">
       {/* Left Side - Animated Graphics */}
-      <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-purple-900/20 via-blue-900/20 to-indigo-900/20 backdrop-blur-xl relative overflow-hidden items-center justify-center border-r border-white/5">
-        {/* Animated logistics elements */}
+      <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-orange-900/20 via-red-900/20 to-amber-900/20 backdrop-blur-xl relative overflow-hidden items-center justify-center border-r border-white/5">
+        {/* Animated container tracking elements */}
         <div className="absolute inset-0">
           {/* Ships */}
-          <div className="absolute top-20 left-10 text-purple-400/30 animate-float" style={{ animationDelay: '0s', animationDuration: '6s' }}>
+          <div className="absolute top-20 left-10 text-orange-400/30 animate-float" style={{ animationDelay: '0s', animationDuration: '6s' }}>
             <i className="fas fa-ship text-6xl"></i>
           </div>
-          <div className="absolute bottom-32 right-20 text-blue-400/20 animate-float" style={{ animationDelay: '2s', animationDuration: '8s' }}>
+          <div className="absolute bottom-32 right-20 text-red-400/20 animate-float" style={{ animationDelay: '2s', animationDuration: '8s' }}>
             <i className="fas fa-ship text-4xl"></i>
           </div>
           
-          {/* Airplanes */}
-          <div className="absolute top-40 right-32 text-indigo-400/25 animate-float" style={{ animationDelay: '1s', animationDuration: '7s' }}>
-            <i className="fas fa-plane text-5xl"></i>
+          {/* Containers */}
+          <div className="absolute top-40 right-32 text-amber-400/25 animate-float" style={{ animationDelay: '1s', animationDuration: '7s' }}>
+            <i className="fas fa-boxes text-5xl"></i>
           </div>
-          <div className="absolute bottom-48 left-24 text-purple-400/30 animate-float" style={{ animationDelay: '3s', animationDuration: '9s' }}>
-            <i className="fas fa-plane text-4xl transform rotate-45"></i>
+          <div className="absolute bottom-48 left-24 text-orange-400/30 animate-float" style={{ animationDelay: '3s', animationDuration: '9s' }}>
+            <i className="fas fa-boxes text-4xl"></i>
           </div>
           
           {/* Trucks */}
-          <div className="absolute top-64 left-32 text-blue-400/20 animate-float" style={{ animationDelay: '1.5s', animationDuration: '6.5s' }}>
+          <div className="absolute top-64 left-32 text-red-400/20 animate-float" style={{ animationDelay: '1.5s', animationDuration: '6.5s' }}>
             <i className="fas fa-truck text-5xl"></i>
           </div>
-          <div className="absolute bottom-20 right-40 text-indigo-400/25 animate-float" style={{ animationDelay: '2.5s', animationDuration: '7.5s' }}>
+          <div className="absolute bottom-20 right-40 text-amber-400/25 animate-float" style={{ animationDelay: '2.5s', animationDuration: '7.5s' }}>
             <i className="fas fa-truck text-4xl"></i>
-          </div>
-          
-          {/* Containers */}
-          <div className="absolute top-32 left-1/2 text-white/15 animate-float" style={{ animationDelay: '0.5s', animationDuration: '8s' }}>
-            <i className="fas fa-boxes text-6xl"></i>
           </div>
           
           {/* Route lines */}
           <svg className="absolute inset-0 w-full h-full">
             <defs>
               <linearGradient id="routeGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#ffffff" stopOpacity="0.1" />
-                <stop offset="100%" stopColor="#ffffff" stopOpacity="0.05" />
+                <stop offset="0%" stopColor="#f97316" stopOpacity="0.2" />
+                <stop offset="100%" stopColor="#dc2626" stopOpacity="0.1" />
               </linearGradient>
             </defs>
             <path d="M100,200 Q300,100 500,300 T900,200" stroke="url(#routeGradient)" strokeWidth="2" fill="none" strokeDasharray="5,5">
@@ -186,82 +129,40 @@ export default function LandingPage() {
             <path d="M50,400 Q250,300 450,500 T850,400" stroke="url(#routeGradient)" strokeWidth="1.5" fill="none" strokeDasharray="4,4">
               <animate attributeName="stroke-dashoffset" values="0;8" dur="4s" repeatCount="indefinite"/>
             </path>
-            <path d="M150,100 Q350,200 550,150 T950,300" stroke="url(#routeGradient)" strokeWidth="1" fill="none" strokeDasharray="3,3">
-              <animate attributeName="stroke-dashoffset" values="0;6" dur="5s" repeatCount="indefinite"/>
-            </path>
           </svg>
         </div>
         
         {/* Center text on left side */}
         <div className="relative z-10 text-center px-12">
-          <h1 className="text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-purple-400 via-blue-400 to-indigo-400 mb-4">Welcome to Voyager</h1>
-          <p className="text-xl text-gray-400">Your Enterprise Gateway for Logistics Excellence</p>
+          <h1 className="text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-red-400 to-amber-400 mb-4">LDP Track</h1>
+          <p className="text-xl text-gray-400">Container Tracking & Logistics Dashboard</p>
           <div className="mt-8 p-4 rounded-lg bg-white/5 backdrop-blur-sm border border-white/10">
-            <p className="text-sm text-purple-300">
-              <i className="fas fa-info-circle mr-2"></i>
-              Access restricted to authorized @ldplogistic.com accounts
+            <p className="text-sm text-orange-300">
+              <i className="fas fa-shipping-fast mr-2"></i>
+              Real-time container tracking and shipment monitoring
             </p>
           </div>
         </div>
       </div>
 
-      {/* Right Side - Login Section */}
+      {/* Right Side - Main Section */}
       <div className="w-full lg:w-1/2 flex items-center justify-center px-4 sm:px-6 lg:px-8 bg-gray-950 min-h-screen">
         <div className="w-full max-w-md">
           {/* Logo and Header */}
           <div className="text-center mb-8">
-            <div className="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-gradient-to-br from-purple-600 to-blue-600 shadow-2xl shadow-purple-500/25 mb-6">
-              <i className="fas fa-compass text-3xl text-white" data-testid="icon-hero"></i>
+            <div className="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-gradient-to-br from-orange-600 to-red-600 shadow-2xl shadow-orange-500/25 mb-6">
+              <i className="fas fa-shipping-fast text-3xl text-white" data-testid="icon-hero"></i>
             </div>
-            <h1 className="text-5xl font-bold bg-gradient-to-r from-purple-400 via-blue-400 to-indigo-400 bg-clip-text text-transparent mb-3">
-              Voyager
+            <h1 className="text-5xl font-bold bg-gradient-to-r from-orange-400 via-red-400 to-amber-400 bg-clip-text text-transparent mb-3">
+              LDP Track
             </h1>
             <p className="text-gray-400 text-lg">
-              Enterprise Resource Planning Gateway
+              Container Tracking Dashboard
             </p>
           </div>
 
-          {/* Login Card */}
-          <div className="bg-gray-900/50 backdrop-blur-xl border border-white/10 rounded-3xl p-8 shadow-2xl shadow-purple-500/10">
-
-            {/* Login Buttons */}
-            <div className="space-y-4">
-              <Button
-                className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold py-4 px-6 rounded-2xl shadow-lg hover:shadow-blue-500/25 transition-all duration-300 flex items-center justify-center space-x-3 group"
-                onClick={handleGoogleLogin}
-                data-testid="button-google-login"
-                disabled={isLoggingIn}
-              >
-                <i className="fab fa-google text-xl group-hover:scale-110 transition-transform"></i>
-                <span>{isLoggingIn ? 'Redirecting...' : 'Access via Google'}</span>
-                <i className="fas fa-arrow-right ml-auto group-hover:translate-x-1 transition-transform"></i>
-              </Button>
-              
-              <Button
-                className="w-full bg-gray-800/50 border border-gray-700 text-gray-400 font-semibold py-4 px-6 rounded-2xl shadow-lg transition-all duration-300 flex items-center justify-center space-x-3 opacity-60 cursor-not-allowed"
-                disabled
-                data-testid="button-microsoft-login"
-              >
-                <i className="fab fa-microsoft text-xl"></i>
-                <span>Microsoft Access</span>
-                <span className="ml-auto text-xs bg-gray-700/50 px-2 py-1 rounded-full">Soon</span>
-              </Button>
-            </div>
-            
-            {/* Test Access - For Development */}
-            <div className="mt-6 pt-6 border-t border-gray-800">
-              <a
-                href="/api/auth/test"
-                className="w-full flex items-center justify-center text-gray-600 hover:text-gray-400 text-sm transition-colors duration-200"
-              >
-                <i className="fas fa-flask mr-2"></i>
-                <span>Test Access (Development)</span>
-              </a>
-            </div>
-          </div>
-
           {/* Quick Access */}
-          <div className="text-center mt-8">
+          <div className="text-center">
             <div className="bg-gray-900/30 backdrop-blur-xl border border-white/10 rounded-2xl p-6 mb-6 space-y-4">
               <h3 className="text-lg font-semibold text-white mb-3">Quick Access</h3>
               
@@ -303,7 +204,7 @@ export default function LandingPage() {
           {/* Footer Info */}
           <div className="text-center mt-8">
             <p className="text-gray-500 text-sm">
-              Enterprise Resource Planning Gateway
+              Container Tracking & Logistics Dashboard
             </p>
             <div className="flex items-center justify-center space-x-6 mt-4 text-gray-600">
               <div className="flex items-center space-x-1">
@@ -311,12 +212,12 @@ export default function LandingPage() {
                 <span className="text-xs">SSL Secured</span>
               </div>
               <div className="flex items-center space-x-1">
-                <i className="fas fa-lock text-blue-500"></i>
-                <span className="text-xs">SSO Protected</span>
+                <i className="fas fa-shipping-fast text-orange-500"></i>
+                <span className="text-xs">Real-time Tracking</span>
               </div>
               <div className="flex items-center space-x-1">
-                <i className="fas fa-globe text-purple-500"></i>
-                <span className="text-xs">Global Access</span>
+                <i className="fas fa-globe text-red-500"></i>
+                <span className="text-xs">Global Coverage</span>
               </div>
             </div>
           </div>
@@ -325,9 +226,9 @@ export default function LandingPage() {
 
       {/* Animated Background Elements */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute -top-10 -right-10 w-72 h-72 bg-purple-500 rounded-full opacity-10 blur-3xl animate-pulse"></div>
-        <div className="absolute -bottom-10 -left-10 w-96 h-96 bg-blue-500 rounded-full opacity-10 blur-3xl animate-pulse" style={{ animationDelay: '2s' }}></div>
-        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-indigo-500 rounded-full opacity-5 blur-3xl animate-pulse" style={{ animationDelay: '4s' }}></div>
+        <div className="absolute -top-10 -right-10 w-72 h-72 bg-orange-500 rounded-full opacity-10 blur-3xl animate-pulse"></div>
+        <div className="absolute -bottom-10 -left-10 w-96 h-96 bg-red-500 rounded-full opacity-10 blur-3xl animate-pulse" style={{ animationDelay: '2s' }}></div>
+        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-amber-500 rounded-full opacity-5 blur-3xl animate-pulse" style={{ animationDelay: '4s' }}></div>
       </div>
     </div>
   );
