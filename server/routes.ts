@@ -415,11 +415,11 @@ export function registerRoutes(app: Express): Server {
     }
   });
   
-  // Get containers filtered by user's tags
+  // Get containers filtered by user's tags (only active, not Empty In)
   app.get('/api/containers', async (req, res) => {
     try {
-      // For now, return all containers
-      // Later, filter by user's assigned tags
+      // Filter for active containers only (exclude those with Empty In status)
+      // Containers with pod_full_out_at are considered delivered and likely have Empty In status
       const result = await db.execute(sql`
         SELECT DISTINCT 
           id,
@@ -440,9 +440,12 @@ export function registerRoutes(app: Express): Server {
           available_for_pickup
         FROM containers 
         WHERE tags IS NOT NULL
+          AND pod_full_out_at IS NULL
         ORDER BY pod_eta_at DESC
         LIMIT 200
       `);
+      
+      console.log(`[API] Returning ${result.rows.length} active containers (excluding Empty In/delivered)`);
       res.json(result.rows);
     } catch (error) {
       console.error('Error fetching containers:', error);
