@@ -251,11 +251,23 @@ export default function AdminPanel() {
                             </div>
                             <div className="flex items-center space-x-4">
                               <div className="flex flex-wrap gap-1">
-                                {shipment.tags && JSON.parse(shipment.tags).slice(0, 3).map((tag: string, idx: number) => (
-                                  <Badge key={idx} className="bg-orange-900/30 text-orange-400 border-orange-700">
-                                    {tag}
-                                  </Badge>
-                                ))}
+                                {shipment.tags && (() => {
+                                  try {
+                                    const tags = JSON.parse(shipment.tags);
+                                    return Array.isArray(tags) ? tags.slice(0, 3).map((tag: string, idx: number) => (
+                                      <Badge key={idx} className="bg-orange-900/30 text-orange-400 border-orange-700">
+                                        {tag}
+                                      </Badge>
+                                    )) : null;
+                                  } catch {
+                                    // If tags is not valid JSON, try to display it as is
+                                    return shipment.tags.split(',').slice(0, 3).map((tag: string, idx: number) => (
+                                      <Badge key={idx} className="bg-orange-900/30 text-orange-400 border-orange-700">
+                                        {tag.trim()}
+                                      </Badge>
+                                    ));
+                                  }
+                                })()}
                               </div>
                               <Badge className={shipment.status === 'active' ? 
                                 'bg-green-900/30 text-green-400 border-green-700' : 

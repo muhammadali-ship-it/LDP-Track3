@@ -1,452 +1,380 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { useAuth } from "@/hooks/use-auth";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ChevronDown, ChevronRight, RefreshCw, Filter, Search, Download, Table2, Grid } from "lucide-react";
-import AllColumnsTable from "@/components/AllColumnsTable";
-import type { Container } from "@shared/schema";
-import { useToast } from "@/hooks/use-toast";
-
-// Hook to fetch real shipment data from your CSV file
-function useShipmentData() {
-  const queryClient = useQueryClient();
-  const { toast } = useToast();
-  
-  // Set up Server-Sent Events for real-time updates
-  useEffect(() => {
-    const eventSource = new EventSource('/api/sse');
-    
-    eventSource.addEventListener('shipment_updated', (event) => {
-      const data = JSON.parse(event.data);
-      console.log('Shipment updated via webhook:', data);
-      // Invalidate and refetch shipment data
-      queryClient.invalidateQueries({ queryKey: ['/api/shipments'] });
-      toast({
-        title: "Data Updated",
-        description: "Shipment data has been automatically updated from Terminal49",
-        duration: 3000,
-      });
-    });
-    
-    eventSource.addEventListener('container_updated', (event) => {
-      const data = JSON.parse(event.data);
-      console.log('Container updated via webhook:', data);
-      // Invalidate and refetch shipment data
-      queryClient.invalidateQueries({ queryKey: ['/api/shipments'] });
-      toast({
-        title: "Container Updated",
-        description: "Container status has been automatically updated",
-        duration: 3000,
-      });
-    });
-    
-    eventSource.addEventListener('transport_event', (event) => {
-      const data = JSON.parse(event.data);
-      console.log('Transport event via webhook:', data);
-      // Invalidate and refetch shipment data
-      queryClient.invalidateQueries({ queryKey: ['/api/shipments'] });
-    });
-    
-    eventSource.onerror = (error) => {
-      console.error('SSE connection error:', error);
-    };
-    
-    return () => {
-      eventSource.close();
-    };
-  }, [queryClient, toast]);
-  
-  return useQuery({
-    queryKey: ['/api/shipments'],
-    queryFn: async () => {
-      const response = await fetch('/api/shipments', {
-        cache: 'no-cache', // Ensure we always get fresh data
-        headers: {
-          'Cache-Control': 'no-cache',
-        },
-      });
-      if (!response.ok) {
-        throw new Error('Failed to fetch shipment data');
-      }
-      const data = await response.json();
-      return data.data as Container[];
-    },
-    staleTime: 0, // Data is immediately stale to ensure fresh fetches
-    refetchInterval: 5 * 60 * 1000, // Refresh every 5 minutes (reduced since we have webhooks now)
-  });
-}
-
-interface ContainerRowProps {
-  container: Container;
-  isExpanded: boolean;
-  onToggle: () => void;
-}
-
-function ContainerRow({ container, isExpanded, onToggle }: ContainerRowProps) {
-  const formatDate = (dateString: Date | string | null) => {
-    if (!dateString) return '';
-    const date = typeof dateString === 'string' ? new Date(dateString) : dateString;
-    if (isNaN(date.getTime())) return '';
-    
-    return new Intl.DateTimeFormat('en-US', {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    }).format(date);
-  };
-
-  const getStatusIndicator = (status: string | null, holds: string | null) => {
-    if (holds === 'hold-customs' || (holds && holds.includes('hold'))) {
-      return <div className="w-2 h-2 bg-yellow-400 rounded-full mr-2"></div>;
-    } else if (status === 'active' || container.isActivelyTracked) {
-      return <div className="w-2 h-2 bg-green-500 rounded-full mr-2"></div>;
-    }
-    return <div className="w-2 h-2 bg-gray-400 rounded-full mr-2"></div>;
-  };
-
-  const getStatusBadge = (holds: string | null) => {
-    if (holds === 'hold-customs' || (holds && holds.includes('customs'))) {
-      return <Badge variant="secondary" className="bg-yellow-100 text-yellow-800 border-yellow-200 text-xs">hold: customs</Badge>;
-    } else if (holds === 'completed') {
-      return <Badge variant="secondary" className="bg-green-100 text-green-800 border-green-200 text-xs">completed</Badge>;
-    } else if (holds === 'cancelled') {
-      return <Badge variant="secondary" className="bg-red-100 text-red-800 border-red-200 text-xs">cancelled</Badge>;
-    }
-    return '';
-  };
-
-  const getEquipmentDisplay = (equipment: string | null) => {
-    if (!equipment) return '';
-    if (equipment === '40_DH') return "40' DH";
-    if (equipment === '20_DS') return "20' DS";
-    if (equipment === '40_HC') return "40' HC";
-    return equipment.replace('_', "' ");
-  };
-
-  const getShipmentNumber = (container: Container) => {
-    // Return the shipment ID for the shipment column
-    return container.shipmentId || '';
-  };
-
-  return (
-    <>
-      <tr className="border-b border-gray-100 hover:bg-gray-50/50 transition-colors" data-testid={`row-container-${container.id}`}>
-        {/* Container */}
-        <td className="py-3 px-4">
-          <div className="flex items-center">
-            {getStatusIndicator(container.status, container.podHolds || '')}
-            <button
-              onClick={onToggle}
-              className="mr-2 text-gray-500 hover:text-gray-700"
-              data-testid={`button-expand-${container.id}`}
-            >
-              {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-            </button>
-            <a 
-              href={`/shipment/${container.shipmentId || container.bolNumber || container.containerNumber}`}
-              className="text-blue-600 hover:text-blue-800 hover:underline font-mono text-sm"
-            >
-              {container.containerNumber}
-            </a>
-          </div>
-        </td>
-        
-        {/* Shipment */}
-        <td className="py-3 px-4 text-sm font-mono" data-testid={`text-shipment-${container.id}`}>
-          <a 
-            href={`/shipment/${container.shipmentId || container.bolNumber || container.containerNumber}`}
-            className="text-blue-600 hover:text-blue-800 hover:underline"
-          >
-            {getShipmentNumber(container)}
-          </a>
-        </td>
-        
-        {/* Equipment */}
-        <td className="py-3 px-4 text-sm text-gray-900" data-testid={`text-equipment-${container.id}`}>
-          {getEquipmentDisplay(container.equipmentType)}
-        </td>
-        
-        {/* Shipping line */}
-        <td className="py-3 px-4 text-sm text-gray-900" data-testid={`text-shipping-line-${container.id}`}>
-          {container.shippingLine}
-        </td>
-        
-        {/* POL */}
-        <td className="py-3 px-4 text-sm text-gray-900" data-testid={`text-pol-${container.id}`}>
-          {container.pol}
-        </td>
-        
-        {/* POD */}
-        <td className="py-3 px-4 text-sm text-gray-900" data-testid={`text-pod-${container.id}`}>
-          {container.pod}
-        </td>
-        
-        {/* POD Arrival */}
-        <td className="py-3 px-4 text-sm text-gray-900" data-testid={`text-pod-arrival-${container.id}`}>
-          {container.podArrival ? (
-            <div className="flex items-center">
-              <div className="w-1 h-1 bg-green-500 rounded-full mr-2"></div>
-              {formatDate(container.podArrival)} EDT
-            </div>
-          ) : (
-            <span className="text-gray-500">-</span>
-          )}
-        </td>
-        
-        {/* POD Holds */}
-        <td className="py-3 px-4" data-testid={`text-pod-holds-${container.id}`}>
-          {getStatusBadge(container.podHolds || '')}
-        </td>
-        
-        {/* POD Fees */}
-        <td className="py-3 px-4 text-sm text-gray-900" data-testid={`text-pod-fees-${container.id}`}>
-          {container.podFees || ''}
-        </td>
-        
-        {/* POD Terminal */}
-        <td className="py-3 px-4 text-sm text-gray-900" data-testid={`text-pod-terminal-${container.id}`}>
-          {container.podTerminal}
-        </td>
-      </tr>
-      
-      {isExpanded && (
-        <tr className="bg-gray-50/30 border-b border-gray-100">
-          <td colSpan={10} className="py-4 px-8">
-            <div className="text-sm text-gray-600 space-y-2">
-              <div><strong>Container Details:</strong></div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>Status: {container.status}</div>
-                <div>Equipment Type: {getEquipmentDisplay(container.equipmentType)}</div>
-                <div>Actively Tracked: {container.isActivelyTracked ? 'Yes' : 'No'}</div>
-                {container.shipmentTags && <div>Tags: {container.shipmentTags}</div>}
-                {container.createdAt && <div>Created: {formatDate(container.createdAt)}</div>}
-                {container.updatedAt && <div>Updated: {formatDate(container.updatedAt)}</div>}
-              </div>
-            </div>
-          </td>
-        </tr>
-      )}
-    </>
-  );
-}
+import { 
+  Package, 
+  ChevronDown, 
+  ChevronRight,
+  Ship,
+  MapPin,
+  Calendar,
+  Search,
+  Filter,
+  RefreshCw,
+  Grid,
+  Table2,
+  Truck,
+  Container
+} from "lucide-react";
 
 export default function ContainerTracking() {
-  const { user } = useAuth();
-  const [searchTerm, setSearchTerm] = useState('');
-  const [activelyTrackedFilter, setActivelyTrackedFilter] = useState('YES');
-  const [shipmentTags, setShipmentTags] = useState('CR-DEAN WEST, CR-MASON REED');
-  const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
-  const [currentView, setCurrentView] = useState<'standard' | 'all-columns'>('standard');
-  // Fetch real shipment data from your CSV file
-  const { data: containers, isLoading, error } = useShipmentData();
+  const [expandedShipments, setExpandedShipments] = useState<Set<string>>(new Set());
+  const [searchTerm, setSearchTerm] = useState("");
+  const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
+  const [filterStatus, setFilterStatus] = useState("all");
 
-  const filteredContainers = useMemo(() => {
-    if (!containers) return [];
-    
-    return containers.filter(container => {
-      const matchesSearch = searchTerm === '' || 
-        (container.containerNumber && container.containerNumber.toLowerCase().includes(searchTerm.toLowerCase())) ||
-        (container.shippingLine && container.shippingLine.toLowerCase().includes(searchTerm.toLowerCase())) ||
-        (container.pol && container.pol.toLowerCase().includes(searchTerm.toLowerCase())) ||
-        (container.pod && container.pod.toLowerCase().includes(searchTerm.toLowerCase()));
-      
-      const matchesActiveFilter = activelyTrackedFilter === 'YES' 
-        ? container.isActivelyTracked 
-        : !container.isActivelyTracked;
+  // Fetch containers data
+  const { data: containers = [], isLoading, refetch } = useQuery({
+    queryKey: ['/api/containers'],
+  });
 
-      return matchesSearch && matchesActiveFilter;
-    });
-  }, [containers, searchTerm, activelyTrackedFilter]);
-
-  const toggleRow = (containerId: string) => {
-    const newExpanded = new Set(expandedRows);
-    if (newExpanded.has(containerId)) {
-      newExpanded.delete(containerId);
+  const toggleShipmentExpand = (shipmentId: string) => {
+    const newExpanded = new Set(expandedShipments);
+    if (newExpanded.has(shipmentId)) {
+      newExpanded.delete(shipmentId);
     } else {
-      newExpanded.add(containerId);
+      newExpanded.add(shipmentId);
     }
-    setExpandedRows(newExpanded);
+    setExpandedShipments(newExpanded);
   };
 
-  // Loading state
-  if (isLoading) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <RefreshCw className="w-8 h-8 animate-spin mx-auto mb-4 text-blue-600" />
-          <h2 className="text-xl font-semibold text-gray-900 mb-2">Loading Container Data</h2>
-          <p className="text-gray-600">Fetching your shipment information from CSV file...</p>
-        </div>
-      </div>
-    );
-  }
+  // Group containers by BOL number for nested view
+  const groupedContainers = containers.reduce((acc: any, container: any) => {
+    const bol = container.bol_number || 'Unknown';
+    if (!acc[bol]) {
+      // Parse tags safely
+      let parsedTags = [];
+      if (container.tags) {
+        try {
+          const tags = JSON.parse(container.tags);
+          parsedTags = Array.isArray(tags) ? tags : [];
+        } catch {
+          // If not valid JSON, treat as comma-separated string
+          parsedTags = container.tags.split(',').map((t: string) => t.trim());
+        }
+      }
+      
+      acc[bol] = {
+        bol_number: bol,
+        shipment_id: container.shipment_id,
+        customer_name: container.customer_name,
+        tags: parsedTags,
+        destination_name: container.destination_name,
+        pod_eta_at: container.pod_eta_at,
+        status: container.status,
+        shipping_line_name: container.shipping_line_name,
+        containers: []
+      };
+    }
+    acc[bol].containers.push(container);
+    return acc;
+  }, {});
 
-  // Error state
-  if (error) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <h2 className="text-xl font-semibold text-gray-900 mb-2">Error Loading Data</h2>
-          <p className="text-gray-600 mb-4">Failed to load shipment data from CSV file</p>
-          <Button onClick={() => window.location.reload()} variant="outline">
-            <RefreshCw className="w-4 h-4 mr-2" />
-            Retry
-          </Button>
-        </div>
-      </div>
-    );
-  }
+  const shipments = Object.values(groupedContainers);
+
+  // Filter shipments based on search and status
+  const filteredShipments = shipments.filter((shipment: any) => {
+    const matchesSearch = searchTerm === "" || 
+      shipment.bol_number?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      shipment.customer_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      shipment.destination_name?.toLowerCase().includes(searchTerm.toLowerCase());
+    
+    const matchesStatus = filterStatus === "all" || shipment.status === filterStatus;
+    
+    return matchesSearch && matchesStatus;
+  });
+
+  const formatDate = (dateString: string | null) => {
+    if (!dateString) return 'N/A';
+    return new Date(dateString).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric'
+    });
+  };
+
+  const getStatusColor = (status: string | null) => {
+    switch(status) {
+      case 'active': return 'bg-green-900/30 text-green-400 border-green-700';
+      case 'completed': return 'bg-blue-900/30 text-blue-400 border-blue-700';
+      case 'hold': return 'bg-yellow-900/30 text-yellow-400 border-yellow-700';
+      case 'cancelled': return 'bg-red-900/30 text-red-400 border-red-700';
+      default: return 'bg-gray-900/30 text-gray-400 border-gray-700';
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-gray-950">
       {/* Header */}
-      <div className="bg-white border-b border-gray-200 px-6 py-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-lg font-bold text-gray-900 mb-1" data-testid="title-dashboard">
-              MASON AND DEAN - CONTAINER TRACKING DASHBOARD
-            </h1>
-            <div className="flex items-center text-sm text-gray-500 space-x-4">
-              <span>Containers in view: {filteredContainers.length}</span>
-              <div className="flex items-center">
-                <RefreshCw className="w-3 h-3 mr-1" />
-                <span data-testid="text-last-updated">2 minutes ago</span>
+      <div className="bg-gradient-to-r from-orange-900/20 to-red-900/20 backdrop-blur-xl border-b border-white/10">
+        <div className="container mx-auto px-4 py-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-3">
+              <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-orange-600 to-red-600 flex items-center justify-center">
+                <Ship className="w-6 h-6 text-white" />
+              </div>
+              <h1 className="text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-orange-400 to-red-400">
+                Container Tracking
+              </h1>
+            </div>
+            <div className="flex items-center space-x-4">
+              <a href="/admin" className="text-gray-400 hover:text-orange-400 transition-colors">
+                Admin
+              </a>
+              <a href="/" className="text-gray-400 hover:text-orange-400 transition-colors">
+                Home
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <div className="container mx-auto px-4 py-8">
+        {/* Controls */}
+        <div className="mb-6 space-y-4">
+          <div className="flex flex-col md:flex-row gap-4">
+            {/* Search */}
+            <div className="flex-1">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                <Input
+                  type="text"
+                  placeholder="Search by BOL, customer, or destination..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-10 bg-gray-900/50 border-gray-800 text-white placeholder-gray-500"
+                />
               </div>
             </div>
-          </div>
-          <div className="text-right">
-            <div className="text-sm text-gray-700">Your Containers, Tracked in Real Time</div>
-            <div className="flex items-center justify-end mt-1">
-              <div className="w-2 h-2 bg-green-500 rounded-full mr-2"></div>
-              <span className="text-xs text-gray-500">Online</span>
+
+            {/* Status Filter */}
+            <select
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value)}
+              className="px-4 py-2 bg-gray-900/50 border border-gray-800 rounded-lg text-white"
+            >
+              <option value="all">All Status</option>
+              <option value="active">Active</option>
+              <option value="completed">Completed</option>
+              <option value="hold">On Hold</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+
+            {/* View Mode Toggle */}
+            <div className="flex gap-2">
+              <Button
+                variant={viewMode === "grid" ? "default" : "outline"}
+                size="icon"
+                onClick={() => setViewMode("grid")}
+                className={viewMode === "grid" ? 
+                  "bg-gradient-to-r from-orange-600 to-red-600" : 
+                  "border-gray-700 text-gray-400 hover:bg-gray-800"
+                }
+              >
+                <Grid className="w-4 h-4" />
+              </Button>
+              <Button
+                variant={viewMode === "table" ? "default" : "outline"}
+                size="icon"
+                onClick={() => setViewMode("table")}
+                className={viewMode === "table" ? 
+                  "bg-gradient-to-r from-orange-600 to-red-600" : 
+                  "border-gray-700 text-gray-400 hover:bg-gray-800"
+                }
+              >
+                <Table2 className="w-4 h-4" />
+              </Button>
             </div>
-          </div>
-        </div>
-      </div>
 
-      {/* Filters */}
-      <div className="bg-gray-50 border-b border-gray-200 px-6 py-3">
-        <div className="flex items-center space-x-6 text-sm">
-          <div className="flex items-center space-x-2">
-            <Input
-              placeholder="BOL / ref / container"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-56 h-8 text-sm"
-              data-testid="input-search"
-            />
-            <Search className="w-4 h-4 text-gray-400" />
-          </div>
-          
-          <div className="flex items-center space-x-2">
-            <span className="text-gray-600">Filtered by</span>
-            <Filter className="w-4 h-4 text-gray-400" />
-          </div>
-
-          <div className="flex items-center space-x-2">
-            <span className="text-gray-600">Actively tracked</span>
-            <select 
-              value={activelyTrackedFilter}
-              onChange={(e) => setActivelyTrackedFilter(e.target.value)}
-              className="border border-gray-300 rounded px-2 py-1 text-sm bg-white"
-              data-testid="select-actively-tracked"
-            >
-              <option value="YES">YES</option>
-              <option value="NO">NO</option>
-            </select>
-          </div>
-
-          <div className="flex items-center space-x-2">
-            <span className="text-gray-600">Shipment tags</span>
-            <select className="border border-gray-300 rounded px-2 py-1 text-sm bg-white w-64">
-              <option>CR-DEAN WEST, CR-MASON REED</option>
-            </select>
-          </div>
-
-          <div className="flex items-center space-x-2 ml-auto">
+            {/* Refresh Button */}
             <Button
-              variant={currentView === 'standard' ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => setCurrentView('standard')}
-              className="h-8 text-xs"
-              data-testid="button-standard-view"
+              onClick={() => refetch()}
+              className="bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-500 hover:to-red-500"
             >
-              Standard View
-            </Button>
-            <Button
-              variant={currentView === 'all-columns' ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => setCurrentView('all-columns')}
-              className="h-8 text-xs"
-              data-testid="button-all-columns-view"
-            >
-              All Columns (43)
+              <RefreshCw className="w-4 h-4 mr-2" />
+              Refresh
             </Button>
           </div>
         </div>
-      </div>
 
-      {/* Container Tables - Full width */}
-      <div className="px-6 py-4">
-        {currentView === 'standard' ? (
-          <Card className="overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full" data-testid="table-containers">
-                <thead className="bg-gray-50 border-b border-gray-200">
-                  <tr>
-                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Container
-                    </th>
-                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Shipment
-                    </th>
-                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Equipment
-                    </th>
-                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Shipping line
-                    </th>
-                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      POL
-                    </th>
-                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      POD
-                    </th>
-                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      POD Arrival
-                    </th>
-                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      POD Holds
-                    </th>
-                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      POD Fees
-                    </th>
-                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      POD Terminal
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
-                  {filteredContainers.map((container) => (
-                    <ContainerRow
-                      key={container.id}
-                      container={container}
-                      isExpanded={expandedRows.has(container.id)}
-                      onToggle={() => toggleRow(container.id)}
-                    />
-                  ))}
-                </tbody>
-              </table>
+        {/* Shipments List */}
+        <div className="space-y-4">
+          {isLoading ? (
+            <Card className="bg-gray-900/50 border-white/10">
+              <CardContent className="p-8">
+                <div className="text-center text-gray-400">Loading shipments...</div>
+              </CardContent>
+            </Card>
+          ) : filteredShipments.length === 0 ? (
+            <Card className="bg-gray-900/50 border-white/10">
+              <CardContent className="p-8">
+                <div className="text-center text-gray-400">No shipments found</div>
+              </CardContent>
+            </Card>
+          ) : viewMode === "grid" ? (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {filteredShipments.map((shipment: any) => (
+                <Card key={shipment.bol_number} className="bg-gray-900/50 border-white/10 hover:border-orange-700/50 transition-colors">
+                  <CardHeader 
+                    className="cursor-pointer"
+                    onClick={() => toggleShipmentExpand(shipment.bol_number)}
+                  >
+                    <div className="flex items-start justify-between">
+                      <div className="flex items-start space-x-3">
+                        <div className="text-gray-400 mt-1">
+                          {expandedShipments.has(shipment.bol_number) ? 
+                            <ChevronDown className="w-5 h-5" /> : 
+                            <ChevronRight className="w-5 h-5" />
+                          }
+                        </div>
+                        <div className="space-y-1">
+                          <CardTitle className="text-orange-400">
+                            {shipment.bol_number}
+                          </CardTitle>
+                          <CardDescription className="text-gray-400">
+                            {shipment.customer_name || 'Unknown Customer'}
+                          </CardDescription>
+                        </div>
+                      </div>
+                      <Badge className={getStatusColor(shipment.status)}>
+                        {shipment.status || 'Unknown'}
+                      </Badge>
+                    </div>
+                  </CardHeader>
+                  
+                  <CardContent className="space-y-3">
+                    <div className="grid grid-cols-2 gap-4 text-sm">
+                      <div>
+                        <div className="text-gray-500">Shipping Line</div>
+                        <div className="text-white flex items-center">
+                          <Ship className="w-3 h-3 mr-1 text-orange-400" />
+                          {shipment.shipping_line_name || 'N/A'}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-gray-500">Destination</div>
+                        <div className="text-white flex items-center">
+                          <MapPin className="w-3 h-3 mr-1 text-red-400" />
+                          {shipment.destination_name || 'N/A'}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-gray-500">POD ETA</div>
+                        <div className="text-white flex items-center">
+                          <Calendar className="w-3 h-3 mr-1 text-blue-400" />
+                          {formatDate(shipment.pod_eta_at)}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-gray-500">Containers</div>
+                        <div className="text-white flex items-center">
+                          <Package className="w-3 h-3 mr-1 text-green-400" />
+                          {shipment.containers.length}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Expanded Container Details */}
+                    {expandedShipments.has(shipment.bol_number) && (
+                      <div className="border-t border-gray-800 pt-3 space-y-2">
+                        <div className="text-sm font-semibold text-orange-400">Containers:</div>
+                        {shipment.containers.map((container: any) => (
+                          <div key={container.id} className="bg-gray-900/30 rounded-lg p-3 text-sm">
+                            <div className="grid grid-cols-2 gap-2">
+                              <div>
+                                <span className="text-gray-500">Number: </span>
+                                <span className="text-orange-300 font-mono">{container.container_number}</span>
+                              </div>
+                              <div>
+                                <span className="text-gray-500">Type: </span>
+                                <span className="text-gray-300">{container.equipment_type || 'N/A'}</span>
+                              </div>
+                              {container.pickup_appointment_at && (
+                                <div className="col-span-2">
+                                  <span className="text-gray-500">Pickup: </span>
+                                  <span className="text-blue-400">{formatDate(container.pickup_appointment_at)}</span>
+                                </div>
+                              )}
+                              {container.last_free_day_on && (
+                                <div className="col-span-2">
+                                  <span className="text-gray-500">Last Free Day: </span>
+                                  <span className="text-yellow-400">{formatDate(container.last_free_day_on)}</span>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              ))}
             </div>
-          </Card>
-        ) : (
-          <AllColumnsTable containers={filteredContainers} />
-        )}
+          ) : (
+            /* Table View */
+            <Card className="bg-gray-900/50 border-white/10">
+              <CardContent className="p-0">
+                <div className="overflow-x-auto">
+                  <table className="w-full">
+                    <thead className="bg-gray-900/50 border-b border-gray-800">
+                      <tr>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          BOL Number
+                        </th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          Customer
+                        </th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          Destination
+                        </th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          POD ETA
+                        </th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          Status
+                        </th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          Containers
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-800">
+                      {filteredShipments.map((shipment: any) => (
+                        <tr key={shipment.bol_number} className="hover:bg-gray-900/30 transition-colors">
+                          <td className="px-4 py-3 text-sm text-orange-400 font-medium">
+                            {shipment.bol_number}
+                          </td>
+                          <td className="px-4 py-3 text-sm text-gray-300">
+                            {shipment.customer_name || 'Unknown'}
+                          </td>
+                          <td className="px-4 py-3 text-sm text-gray-300">
+                            {shipment.destination_name || 'N/A'}
+                          </td>
+                          <td className="px-4 py-3 text-sm text-gray-300">
+                            {formatDate(shipment.pod_eta_at)}
+                          </td>
+                          <td className="px-4 py-3">
+                            <Badge className={getStatusColor(shipment.status)}>
+                              {shipment.status || 'Unknown'}
+                            </Badge>
+                          </td>
+                          <td className="px-4 py-3 text-sm text-gray-300">
+                            {shipment.containers.length}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </div>
       </div>
     </div>
   );
