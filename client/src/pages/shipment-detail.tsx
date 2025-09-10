@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import ShipmentMap from '@/components/ShipmentMap';
+import AllEvents from '@/components/AllEvents';
 
 export default function ShipmentDetail() {
   const { id } = useParams();
@@ -445,67 +446,8 @@ export default function ShipmentDetail() {
                 </TabsList>
                 
                 <TabsContent value="events" className="mt-4">
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between mb-4">
-                      <h4 className="font-medium text-white">All Events</h4>
-                      <Badge variant="outline" className="text-xs text-gray-300 border-gray-600">
-                        {events.length} events
-                      </Badge>
-                    </div>
-                    
-                    {/* Events List */}
-                    <div className="space-y-3">
-                      {sortedEvents.length > 0 ? (
-                        sortedEvents.map((event: any) => {
-                          const eventDate = formatEventDate(event.timestamp);
-                          const isCurrentEvent = sortedEvents[0].id === event.id;
-                          return (
-                            <div key={event.id} className={`flex items-start space-x-4 p-4 rounded-lg border ${
-                              isCurrentEvent ? 'bg-green-900/20 border-green-600/30 text-green-400' : 'bg-[#0f1419] border-gray-700 text-white hover:bg-gray-800/50'
-                            }`} data-testid={`event-${event.id}`}>
-                              <div className="flex-shrink-0 mt-1">
-                                <div className={`w-8 h-8 rounded-full flex items-center justify-center text-lg ${
-                                  isCurrentEvent ? 'bg-green-600' : 'bg-gray-600'
-                                }`}>
-                                  {getEventIcon(event.event_type)}
-                                </div>
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <div className="flex items-start justify-between">
-                                  <div>
-                                    <p className={`font-medium ${isCurrentEvent ? 'text-green-400' : 'text-white'}`}>
-                                      {event.event_type?.replace(/_/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase()) || 'Event'}
-                                    </p>
-                                    <p className="text-gray-400 text-sm mt-1">
-                                      {event.location || primaryContainer.pol_port_name || 'Unknown Location'}
-                                      {event.vessel_name && (
-                                        <span className="ml-2">
-                                          {event.vessel_name}
-                                          {event.voyage_number && ` / ${event.voyage_number}`}
-                                        </span>
-                                      )}
-                                    </p>
-                                  </div>
-                                  <div className="text-right">
-                                    <p className="text-sm text-gray-400">
-                                      {typeof eventDate === 'object' ? eventDate.date : eventDate}
-                                    </p>
-                                    <p className="text-sm text-gray-400">
-                                      {typeof eventDate === 'object' ? eventDate.time : ''}
-                                    </p>
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })
-                      ) : (
-                        <div className="text-center py-8 text-gray-400">
-                          0 events
-                        </div>
-                      )}
-                    </div>
-                  </div>
+                  {/* Use the new AllEvents component for timeline display */}
+                  <AllEvents shipmentId={id || ''} />
                 </TabsContent>
                 
                 <TabsContent value="history" className="mt-4">
