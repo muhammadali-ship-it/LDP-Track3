@@ -190,51 +190,44 @@ export default function ShipmentMap({ shipment }: ShipmentMapProps) {
 
     mapInstanceRef.current = map;
 
-    // Add OpenStreetMap tile layer
+    // Add clean ocean-focused tile layer for shipping
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '© OpenStreetMap contributors',
-      maxZoom: 19
+      maxZoom: 19,
+      className: 'shipping-map-tiles'
     }).addTo(map);
 
-    // Custom icons for markers
+    // Custom icons for ports - Terminal49 style
     const originIcon = L.divIcon({
       className: 'custom-div-icon',
       html: `<div style="
-        background: linear-gradient(135deg, #10b981, #059669);
+        background: #10b981;
         color: white;
-        width: 32px;
-        height: 32px;
+        width: 16px;
+        height: 16px;
         border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 16px;
-        border: 3px solid white;
-        box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4);
-        transform: translate(-16px, -16px);
-      ">🏭</div>`,
-      iconSize: [32, 32],
-      iconAnchor: [16, 16]
+        border: 2px solid white;
+        box-shadow: 0 2px 8px rgba(16, 185, 129, 0.6);
+        transform: translate(-8px, -8px);
+      "></div>`,
+      iconSize: [16, 16],
+      iconAnchor: [8, 8]
     });
 
     const destIcon = L.divIcon({
       className: 'custom-div-icon',
       html: `<div style="
-        background: linear-gradient(135deg, #ef4444, #dc2626);
+        background: #ef4444;
         color: white;
-        width: 32px;
-        height: 32px;
+        width: 16px;
+        height: 16px;
         border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 16px;
-        border: 3px solid white;
-        box-shadow: 0 4px 12px rgba(239, 68, 68, 0.4);
-        transform: translate(-16px, -16px);
-      ">🏙️</div>`,
-      iconSize: [32, 32],
-      iconAnchor: [16, 16]
+        border: 2px solid white;
+        box-shadow: 0 2px 8px rgba(239, 68, 68, 0.6);
+        transform: translate(-8px, -8px);
+      "></div>`,
+      iconSize: [16, 16],
+      iconAnchor: [8, 8]
     });
 
     // Add markers
@@ -246,13 +239,12 @@ export default function ShipmentMap({ shipment }: ShipmentMapProps) {
       .addTo(map)
       .bindPopup(`<strong>Destination:</strong><br>${shipment.pod_port_name || shipment.pod || 'Unknown'}`);
 
-    // Draw route line with animation
+    // Draw shipping route line - Terminal49 style
     const routeLine = L.polyline([originCoords, destCoords], {
       color: '#3b82f6',
-      weight: 3,
-      opacity: 0.7,
-      dashArray: '10, 10',
-      className: 'animated-route'
+      weight: 2,
+      opacity: 0.8,
+      className: 'shipping-route'
     }).addTo(map);
 
     // Add ship icon moving along the route
@@ -265,26 +257,22 @@ export default function ShipmentMap({ shipment }: ShipmentMapProps) {
     const shipIcon = L.divIcon({
       className: 'custom-div-icon',
       html: `<div style="
-        background: linear-gradient(135deg, #3b82f6, #2563eb);
+        background: #3b82f6;
         color: white;
-        width: 28px;
-        height: 28px;
+        width: 12px;
+        height: 12px;
         border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 14px;
         border: 2px solid white;
-        box-shadow: 0 4px 12px rgba(59, 130, 246, 0.5);
-        transform: translate(-14px, -14px);
-      ">🚢</div>`,
-      iconSize: [28, 28],
-      iconAnchor: [14, 14]
+        box-shadow: 0 2px 6px rgba(59, 130, 246, 0.6);
+        transform: translate(-6px, -6px);
+      "></div>`,
+      iconSize: [12, 12],
+      iconAnchor: [6, 6]
     });
 
     L.marker([lat, lng], { icon: shipIcon })
       .addTo(map)
-      .bindPopup(`<strong>Current Location</strong><br>Progress: ${Math.round(shipProgress * 100)}%`);
+      .bindPopup(`<strong>Vessel Location</strong><br>Progress: ${Math.round(shipProgress * 100)}%`);
 
     // Fit bounds to show both markers
     const bounds = L.latLngBounds([originCoords, destCoords]);

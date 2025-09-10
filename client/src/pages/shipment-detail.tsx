@@ -270,36 +270,42 @@ export default function ShipmentDetail() {
           </Card>
         </div>
         
+        {/* Full Width Map - Terminal49 Style */}
+        <Card className="bg-[#1a1f2e] border-gray-800 mb-8">
+          <CardContent className="p-0">
+            <div className="relative">
+              <div className="h-80 bg-gray-800 rounded-lg overflow-hidden">
+                <ShipmentMap shipment={primaryContainer} />
+              </div>
+              {/* Map Controls/Legend */}
+              <div className="absolute bottom-4 left-4 right-4 flex justify-between items-end">
+                <div className="flex space-x-4">
+                  <div className="bg-black/50 backdrop-blur-sm rounded-lg px-3 py-2 flex items-center space-x-2">
+                    <div className="w-3 h-3 rounded-full bg-green-500"></div>
+                    <div>
+                      <p className="text-xs text-gray-300">{primaryContainer.pol_port_name || 'Origin'}</p>
+                    </div>
+                  </div>
+                  <div className="bg-black/50 backdrop-blur-sm rounded-lg px-3 py-2 flex items-center space-x-2">
+                    <div className="w-3 h-3 rounded-full bg-red-500"></div>
+                    <div>
+                      <p className="text-xs text-gray-300">{primaryContainer.pod_port_name || 'Destination'}</p>
+                    </div>
+                  </div>
+                </div>
+                <div className="bg-black/50 backdrop-blur-sm rounded-lg px-3 py-2">
+                  <p className="text-xs text-gray-300">
+                    {primaryContainer.shipping_line_name ? `${primaryContainer.shipping_line_scac} ${primaryContainer.shipping_line_name}` : 'Shipping Line'}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Left Column */}
           <div className="space-y-6">
-            {/* Route Map */}
-            <Card className="bg-[#1a1f2e] border-gray-800 p-6">
-              <h3 className="font-medium text-white mb-4">Shipment Route</h3>
-              <div className="h-64 bg-gray-800 rounded-lg overflow-hidden">
-                <ShipmentMap shipment={primaryContainer} />
-              </div>
-              <div className="mt-4 grid grid-cols-2 gap-4">
-                <div className="flex items-center space-x-2">
-                  <div className="w-3 h-3 rounded-full bg-green-500"></div>
-                  <div>
-                    <p className="text-xs text-gray-400">Origin</p>
-                    <p className="text-sm font-medium text-white" data-testid="text-origin">
-                      {primaryContainer.pol_port_name || 'N/A'}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <div className="w-3 h-3 rounded-full bg-red-500"></div>
-                  <div>
-                    <p className="text-xs text-gray-400">Destination</p>
-                    <p className="text-sm font-medium text-white" data-testid="text-destination">
-                      {primaryContainer.pod_port_name || 'N/A'}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </Card>
 
             {/* Container Details */}
             <Card className="bg-[#1a1f2e] border-gray-800 p-6">
