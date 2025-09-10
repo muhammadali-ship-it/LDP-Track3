@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { queryClient } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -33,9 +32,7 @@ export default function ContainerTracking() {
 
   // Fetch containers data
   const { data: containers = [], isLoading, refetch } = useQuery({
-    queryKey: ['/api/containers', Date.now()], // Force fresh data with timestamp
-    staleTime: 0, // Always refetch to avoid stale data
-    gcTime: 0, // Don't cache responses (renamed from cacheTime in v5)
+    queryKey: ['/api/containers'],
   });
 
   // Remove shipment events API call since we simplified the view
@@ -182,10 +179,7 @@ export default function ContainerTracking() {
             </div>
             <div className="flex items-center space-x-4">
               <Button 
-                onClick={() => {
-                  queryClient.invalidateQueries({ queryKey: ['/api/containers'] });
-                  refetch();
-                }} 
+                onClick={() => refetch()} 
                 size="sm"
                 className="bg-[#0f1419] hover:bg-gray-900 text-gray-400 hover:text-white border border-gray-700"
               >
