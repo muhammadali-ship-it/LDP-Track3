@@ -211,8 +211,16 @@ export class Terminal49Client {
     let containersImported = 0;
     let eventsImported = 0;
     
+    console.log(`Starting import of ${shipments.length} shipments...`);
+    
     for (const shipment of shipments) {
       const attributes = shipment.attributes || {};
+      const bol = attributes.bill_of_lading_number;
+      
+      // Log specific shipments we're tracking
+      if (bol && bol.includes('ZIMUSNH7824504')) {
+        console.log(`Processing tracked shipment: ${bol} (ID: ${shipment.id})`);
+      }
       
       try {
         // Insert or update shipment
@@ -237,10 +245,17 @@ export class Terminal49Client {
       // Get container IDs from relationships
       let containerIds = shipment.relationships?.containers?.data || [];
       
+      if (bol && bol.includes('ZIMUSNH7824504')) {
+        console.log(`  - Containers in relationships: ${containerIds.length}`);
+      }
+      
       // If no containers in relationships, fetch them directly
       if (containerIds.length === 0) {
         const containers = await this.fetchShipmentContainers(shipment.id);
         containerIds = containers.map(c => ({ id: c.id, type: 'container' }));
+        if (bol && bol.includes('ZIMUSNH7824504')) {
+          console.log(`  - Fetched ${containers.length} containers via API for ${bol}`);
+        }
         if (containers.length > 0) {
           console.log(`Fetched ${containers.length} containers for shipment ${shipment.id}`);
         }
@@ -361,6 +376,7 @@ export class Terminal49Client {
       }
     }
     
+    console.log(`Import completed: ${shipmentsImported} shipments, ${containersImported} containers, ${eventsImported} events`);
     return { shipmentsImported, containersImported, eventsImported };
   }
 
