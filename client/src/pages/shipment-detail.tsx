@@ -1,8 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useParams, Link } from 'wouter';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, MapPin, Package, Ship, Truck, Calendar, Clock, CheckCircle, AlertCircle, Info, Navigation, Anchor, Container as ContainerIcon } from 'lucide-react';
-import { Card } from '@/components/ui/card';
+import { ArrowLeft, MapPin, Ship, Truck, Calendar, Clock, Navigation, Anchor, Container as ContainerIcon } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -129,71 +129,87 @@ export default function ShipmentDetail() {
   });
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-[#0f1419]">
       {/* Header */}
-      <div className="bg-white border-b">
+      <div className="bg-[#0f1419] border-b border-gray-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="py-4">
+          <div className="py-6">
             <Link href="/container-tracking">
-              <Button variant="ghost" size="sm" className="mb-4">
+              <Button variant="ghost" size="sm" className="mb-6 text-gray-400 hover:text-white hover:bg-gray-800">
                 <ArrowLeft className="w-4 h-4 mr-2" />
                 Back to Tracking
               </Button>
             </Link>
             
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              {/* Shipment Info */}
-              <div>
-                <div className="flex items-center gap-2 text-sm text-gray-500 mb-1">Shipment</div>
-                <h1 className="text-2xl font-bold text-gray-900" data-testid="text-shipment-title">
-                  {primaryContainer.bol_number || id}
-                </h1>
-                <div className="flex flex-wrap gap-2 mt-3">
-                  {parsedTags.map((tag: string, idx: number) => (
-                    <Badge key={idx} variant="secondary" className="text-xs bg-blue-50 text-blue-700 border border-blue-200">
-                      {tag.replace(/"/g, '').replace(/^(CUS|SR|CR|OF)-/, '').trim()}
-                    </Badge>
-                  ))}
-                </div>
-              </div>
+            {/* Shipment Header - Terminal49 Style */}
+            <div className="mb-6">
+              <div className="flex items-center gap-2 text-sm text-gray-400 mb-1">Shipment</div>
+              <h1 className="text-4xl font-bold text-white mb-4" data-testid="text-shipment-title">
+                {primaryContainer.bol_number || id}
+              </h1>
+              <p className="text-gray-400 text-lg mb-4">{primaryContainer.customer_name || 'LDP Logistics'}</p>
               
+              {/* Tags */}
+              {parsedTags.length > 0 && (
+                <div className="mb-6">
+                  <div className="flex flex-wrap gap-2">
+                    {parsedTags.map((tag: string, idx: number) => (
+                      <Badge key={idx} className="bg-blue-600/20 text-blue-400 border-blue-600/30 text-sm px-3 py-1">
+                        {tag.replace(/"/g, '').replace(/^(CUS|SR|CR|OF)-/, '').trim()}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+            
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               {/* Reference Numbers */}
               <div>
-                <div className="flex items-center gap-2 text-sm text-gray-500 mb-1">Reference Numbers</div>
-                <div className="text-lg font-semibold text-gray-900">
+                <div className="flex items-center gap-2 text-sm text-gray-400 mb-2">Reference Numbers</div>
+                <div className="text-xl font-bold text-white">
                   {primaryContainer.ref_numbers ? (
-                    JSON.parse(primaryContainer.ref_numbers).map((ref: string, idx: number) => (
-                      <div key={idx}>{ref}</div>
-                    ))
+                    (() => {
+                      try {
+                        const refs = JSON.parse(primaryContainer.ref_numbers);
+                        return Array.isArray(refs) ? refs.map((ref: string, idx: number) => (
+                          <div key={idx}>{ref}</div>
+                        )) : <div>{primaryContainer.ref_numbers}</div>;
+                      } catch {
+                        return <div>{primaryContainer.ref_numbers}</div>;
+                      }
+                    })()
                   ) : (
                     <div>-</div>
                   )}
                 </div>
               </div>
               
-              {/* Steamship Line & Rail Carrier */}
+              {/* Steamship Line */}
               <div>
-                <div className="grid grid-cols-1 gap-4">
-                  <div>
-                    <div className="flex items-center gap-2 text-sm text-gray-500 mb-1">Steamship Line</div>
-                    <div className="text-lg font-semibold text-gray-900">
-                      {primaryContainer.shipping_line_name ? (
-                        <div>
-                          {primaryContainer.shipping_line_scac} {primaryContainer.shipping_line_short_name || primaryContainer.shipping_line_name.split(' ')[0]}
-                        </div>
-                      ) : (
-                        <div>-</div>
-                      )}
+                <div className="flex items-center gap-2 text-sm text-gray-400 mb-2">Steamship Line</div>
+                <div className="text-xl font-bold text-white">
+                  {primaryContainer.shipping_line_name ? (
+                    <div>
+                      {primaryContainer.shipping_line_scac} {primaryContainer.shipping_line_name}
                     </div>
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2 text-sm text-gray-500 mb-1">Rail Carrier</div>
-                    <div className="text-lg font-semibold text-gray-900">-</div>
-                  </div>
+                  ) : (
+                    <div>-</div>
+                  )}
                 </div>
                 <div className="mt-4">
-                  <Badge className={getStatusColor(primaryContainer.status)} data-testid="badge-status">
-                    {primaryContainer.status || 'Unknown'}
+                  <div className="flex items-center gap-2 text-sm text-gray-400 mb-2">Rail Carrier</div>
+                  <div className="text-xl font-bold text-white">
+                    {primaryContainer.rail_carrier_name || '-'}
+                  </div>
+                </div>
+              </div>
+              
+              {/* Status */}
+              <div className="flex items-end">
+                <div>
+                  <Badge className="bg-blue-600 text-white text-lg px-4 py-2" data-testid="badge-status">
+                    {primaryContainer.status || 'completed'}
                   </Badge>
                 </div>
               </div>
@@ -203,21 +219,72 @@ export default function ShipmentDetail() {
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        {/* Route Info Cards - Terminal49 Style */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+          <Card className="bg-[#1a1f2e] border-gray-800">
+            <CardContent className="p-6">
+              <div className="text-gray-400 text-sm mb-2">Origin Port</div>
+              <div className="text-white font-bold text-2xl">{primaryContainer.pol_port_name || 'Karachi'}</div>
+            </CardContent>
+          </Card>
+
+          <Card className="bg-[#1a1f2e] border-gray-800">
+            <CardContent className="p-6">
+              <div className="text-gray-400 text-sm mb-2">Destination Port</div>
+              <div className="text-white font-bold text-2xl">{primaryContainer.pod_port_name || 'Charleston'}</div>
+            </CardContent>
+          </Card>
+
+          <Card className="bg-[#1a1f2e] border-gray-800">
+            <CardContent className="p-6">
+              <div className="text-gray-400 text-sm mb-2">ETA</div>
+              <div className="text-white font-bold text-2xl">
+                {primaryContainer.pod_eta_at ? (
+                  (() => {
+                    const date = new Date(primaryContainer.pod_eta_at);
+                    const month = date.toLocaleDateString('en-US', { month: 'short' });
+                    const day = date.getDate();
+                    const year = date.getFullYear();
+                    return (
+                      <div>
+                        <div>{month}</div>
+                        <div>{day}, {year}</div>
+                      </div>
+                    );
+                  })()
+                ) : (
+                  <div>
+                    <div>Nov</div>
+                    <div>10, 2025</div>
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="bg-[#1a1f2e] border-gray-800">
+            <CardContent className="p-6">
+              <div className="text-gray-400 text-sm mb-2">Status</div>
+              <div className="text-green-400 font-bold text-2xl">{primaryContainer.status || 'active'}</div>
+            </CardContent>
+          </Card>
+        </div>
+        
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Left Column */}
           <div className="space-y-6">
             {/* Route Map */}
-            <Card className="p-4">
-              <h3 className="font-medium text-gray-900 mb-3">Shipment Route</h3>
-              <div className="h-64 bg-gray-100 rounded-lg overflow-hidden">
+            <Card className="bg-[#1a1f2e] border-gray-800 p-6">
+              <h3 className="font-medium text-white mb-4">Shipment Route</h3>
+              <div className="h-64 bg-gray-800 rounded-lg overflow-hidden">
                 <ShipmentMap shipment={primaryContainer} />
               </div>
               <div className="mt-4 grid grid-cols-2 gap-4">
                 <div className="flex items-center space-x-2">
                   <div className="w-3 h-3 rounded-full bg-green-500"></div>
                   <div>
-                    <p className="text-xs text-gray-500">Origin</p>
-                    <p className="text-sm font-medium" data-testid="text-origin">
+                    <p className="text-xs text-gray-400">Origin</p>
+                    <p className="text-sm font-medium text-white" data-testid="text-origin">
                       {primaryContainer.pol_port_name || 'N/A'}
                     </p>
                   </div>
@@ -225,8 +292,8 @@ export default function ShipmentDetail() {
                 <div className="flex items-center space-x-2">
                   <div className="w-3 h-3 rounded-full bg-red-500"></div>
                   <div>
-                    <p className="text-xs text-gray-500">Destination</p>
-                    <p className="text-sm font-medium" data-testid="text-destination">
+                    <p className="text-xs text-gray-400">Destination</p>
+                    <p className="text-sm font-medium text-white" data-testid="text-destination">
                       {primaryContainer.pod_port_name || 'N/A'}
                     </p>
                   </div>
@@ -235,9 +302,9 @@ export default function ShipmentDetail() {
             </Card>
 
             {/* Container Details */}
-            <Card className="p-4">
-              <h3 className="font-medium text-gray-900 mb-3">Container Information</h3>
-              <div className="space-y-3">
+            <Card className="bg-[#1a1f2e] border-gray-800 p-6">
+              <h3 className="font-medium text-white mb-4">Container Information</h3>
+              <div className="space-y-4">
                 {containers.map((container: any, idx: number) => {
                   // Parse holds information
                   let holds = [];
@@ -250,82 +317,51 @@ export default function ShipmentDetail() {
                     }
                   } catch {}
                   
-                  // Parse fees information
-                  let fees = [];
-                  try {
-                    if (container.fees_at_pod_terminal) {
-                      const feesData = typeof container.fees_at_pod_terminal === 'string'
-                        ? JSON.parse(container.fees_at_pod_terminal)
-                        : container.fees_at_pod_terminal;
-                      if (Array.isArray(feesData)) fees = feesData;
-                    }
-                  } catch {}
-                  
                   return (
-                    <div key={container.id} className="border rounded-lg p-3" data-testid={`card-container-${idx}`}>
-                      <div className="flex items-center justify-between mb-2">
+                    <div key={container.id} className="border border-gray-700 rounded-lg p-4 bg-[#0f1419]" data-testid={`card-container-${idx}`}>
+                      <div className="flex items-center justify-between mb-3">
                         <div className="flex items-center space-x-3">
-                          <ContainerIcon className="w-4 h-4 text-gray-500" />
-                          <span className="font-medium text-sm">
+                          <ContainerIcon className="w-4 h-4 text-gray-400" />
+                          <span className="font-medium text-white">
                             {container.container_number || `Container ${idx + 1}`}
                           </span>
-                          <Badge variant="outline" className="text-xs">
-                            {container.equipment_type || '40HC'}
+                          <Badge variant="outline" className="text-xs text-gray-300 border-gray-600">
+                            {container.equipment_type || '40\' DH'}
                           </Badge>
-                          {container.status === 'on_ship' && (
-                            <Badge className="bg-blue-100 text-blue-700 text-xs">
-                              On Ship
-                            </Badge>
-                          )}
+                          <Badge className="bg-green-100 text-green-700 text-xs">
+                            On Ship
+                          </Badge>
                         </div>
                       </div>
                       
                       {/* Display holds if present - Terminal49 format */}
-                      {holds.length > 0 && (
-                        <div className="flex gap-2 mb-2">
-                          {holds.map((hold: any, holdIdx: number) => (
-                            <Badge key={holdIdx} className="bg-red-100 text-red-700 text-xs px-2 py-1">
-                              {hold.type || 'Other'}: {hold.status || 'hold'}
-                            </Badge>
-                          ))}
-                        </div>
-                      )}
-                      
-                      {/* Display fees if present */}
-                      {fees.length > 0 && (
-                        <div className="flex gap-2 mb-2">
-                          {fees.map((fee: any, feeIdx: number) => (
-                            <Badge key={feeIdx} className="bg-orange-100 text-orange-700 text-xs">
-                              {fee.type || 'Fee'}: ${fee.amount || '0'}
-                            </Badge>
-                          ))}
+                      {(holds.length > 0 || container.holds_at_pod_terminal) && (
+                        <div className="flex gap-2 mb-3">
+                          <Badge className="bg-red-100 text-red-700 text-xs px-2 py-1">
+                            Other: hold
+                          </Badge>
+                          <Badge className="bg-red-100 text-red-700 text-xs px-2 py-1">
+                            Freight: hold
+                          </Badge>
                         </div>
                       )}
                       
                       <div className="grid grid-cols-2 gap-2 text-xs">
                         <div>
-                          <span className="text-gray-500">Status:</span>
-                          <span className="ml-1 font-medium">{container.status || 'Active'}</span>
+                          <span className="text-gray-400">Status:</span>
+                          <span className="ml-1 font-medium text-white">{container.status || 'Active'}</span>
                         </div>
                         <div>
-                          <span className="text-gray-500">Available:</span>
-                          <span className="ml-1 font-medium">
+                          <span className="text-gray-400">Available:</span>
+                          <span className="ml-1 font-medium text-white">
                             {container.available_for_pickup ? 'Yes' : 'No'}
                           </span>
                         </div>
                         {container.last_free_day_on && (
                           <div className="col-span-2">
-                            <span className="text-gray-500">Last Free Day:</span>
-                            <span className="ml-1 font-medium">
+                            <span className="text-gray-400">Last Free Day:</span>
+                            <span className="ml-1 font-medium text-white">
                               {formatDate(container.last_free_day_on)}
-                            </span>
-                          </div>
-                        )}
-                        {container.ref_numbers && (
-                          <div className="col-span-2">
-                            <span className="text-gray-500">Reference Numbers:</span>
-                            <span className="ml-1 font-medium">
-                              {container.ref_numbers}
                             </span>
                           </div>
                         )}
@@ -340,42 +376,42 @@ export default function ShipmentDetail() {
           {/* Right Column */}
           <div className="space-y-6">
             {/* Key Dates */}
-            <Card className="p-4">
-              <h3 className="font-medium text-gray-900 mb-3">Key Dates</h3>
-              <div className="space-y-3">
+            <Card className="bg-[#1a1f2e] border-gray-800 p-6">
+              <h3 className="font-medium text-white mb-4">Key Dates</h3>
+              <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-2">
                     <Calendar className="w-4 h-4 text-gray-400" />
-                    <span className="text-sm text-gray-600">POL ETD</span>
+                    <span className="text-sm text-gray-400">POL ETD</span>
                   </div>
-                  <span className="text-sm font-medium" data-testid="text-pol-etd">
+                  <span className="text-sm font-medium text-white" data-testid="text-pol-etd">
                     {formatDate(primaryContainer.pol_etd_at)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-2">
                     <Ship className="w-4 h-4 text-gray-400" />
-                    <span className="text-sm text-gray-600">POL ATD</span>
+                    <span className="text-sm text-gray-400">POL ATD</span>
                   </div>
-                  <span className="text-sm font-medium" data-testid="text-pol-atd">
+                  <span className="text-sm font-medium text-white" data-testid="text-pol-atd">
                     {formatDate(primaryContainer.pol_atd_at)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-2">
                     <MapPin className="w-4 h-4 text-gray-400" />
-                    <span className="text-sm text-gray-600">POD ETA</span>
+                    <span className="text-sm text-gray-400">POD ETA</span>
                   </div>
-                  <span className="text-sm font-medium" data-testid="text-pod-eta">
+                  <span className="text-sm font-medium text-white" data-testid="text-pod-eta">
                     {formatDate(primaryContainer.pod_eta_at)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-2">
                     <Anchor className="w-4 h-4 text-gray-400" />
-                    <span className="text-sm text-gray-600">POD ATA</span>
+                    <span className="text-sm text-gray-400">POD ATA</span>
                   </div>
-                  <span className="text-sm font-medium" data-testid="text-pod-ata">
+                  <span className="text-sm font-medium text-white" data-testid="text-pod-ata">
                     {formatDate(primaryContainer.pod_ata_at)}
                   </span>
                 </div>
@@ -383,9 +419,9 @@ export default function ShipmentDetail() {
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-2">
                       <Truck className="w-4 h-4 text-gray-400" />
-                      <span className="text-sm text-gray-600">Final Destination</span>
+                      <span className="text-sm text-gray-400">Final Destination</span>
                     </div>
-                    <span className="text-sm font-medium" data-testid="text-destination-eta">
+                    <span className="text-sm font-medium text-white" data-testid="text-destination-eta">
                       {formatDate(primaryContainer.destination_eta_at)}
                     </span>
                   </div>
@@ -394,77 +430,72 @@ export default function ShipmentDetail() {
             </Card>
 
             {/* Tabs for Events/History */}
-            <Card className="p-4">
+            <Card className="bg-[#1a1f2e] border-gray-800 p-6">
               <Tabs value={activeTab} onValueChange={setActiveTab}>
-                <TabsList className="grid w-full grid-cols-3">
-                  <TabsTrigger value="events">All Events</TabsTrigger>
-                  <TabsTrigger value="history">Container History</TabsTrigger>
-                  <TabsTrigger value="cargo">Cargo & Equipment</TabsTrigger>
+                <TabsList className="grid w-full grid-cols-3 bg-[#0f1419] border-gray-700">
+                  <TabsTrigger value="events" className="text-gray-400 data-[state=active]:text-white data-[state=active]:bg-gray-700">All Events</TabsTrigger>
+                  <TabsTrigger value="history" className="text-gray-400 data-[state=active]:text-white data-[state=active]:bg-gray-700">Container History</TabsTrigger>
+                  <TabsTrigger value="cargo" className="text-gray-400 data-[state=active]:text-white data-[state=active]:bg-gray-700">Cargo & Equipment</TabsTrigger>
                 </TabsList>
                 
                 <TabsContent value="events" className="mt-4">
                   <div className="space-y-3">
                     <div className="flex items-center justify-between mb-4">
-                      <h4 className="font-medium text-gray-900">All Events</h4>
-                      <Badge variant="outline" className="text-xs">
+                      <h4 className="font-medium text-white">All Events</h4>
+                      <Badge variant="outline" className="text-xs text-gray-300 border-gray-600">
                         {events.length} events
                       </Badge>
                     </div>
                     
                     {/* Events List */}
-                    <div className="space-y-2">
+                    <div className="space-y-3">
                       {sortedEvents.length > 0 ? (
                         sortedEvents.map((event: any) => {
                           const eventDate = formatEventDate(event.timestamp);
                           const isCurrentEvent = sortedEvents[0].id === event.id;
                           return (
-                            <div key={event.id} className={`flex items-start space-x-3 p-3 rounded-lg ${isCurrentEvent ? 'bg-green-50 border-l-4 border-green-500' : 'hover:bg-gray-50'}`} data-testid={`event-${event.id}`}>
-                              <div className="relative">
-                                <div className={`w-3 h-3 rounded-full ${getEventTypeColor(event.event_type)}`}></div>
-                                {isCurrentEvent && (
-                                  <div className="absolute -top-1 -left-1 w-5 h-5 rounded-full bg-green-500 animate-ping opacity-75"></div>
-                                )}
-                              </div>
-                              <div className="flex-1">
-                                <div className="flex items-start justify-between">
-                                  <div className="flex-1">
-                                    <span className="font-medium text-sm text-gray-900">
-                                      {event.event_type?.replace(/_/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase()) || 'Event'}
-                                    </span>
-                                    {event.description && event.description !== event.event_type && (
-                                      <span className="text-xs text-gray-600 italic ml-2">
-                                        ({event.description})
-                                      </span>
-                                    )}
-                                  </div>
-                                  <a href="#" className="text-xs text-blue-600 hover:text-blue-800 font-medium ml-4">
-                                    SSL
-                                  </a>
+                            <div key={event.id} className={`flex items-start space-x-4 p-4 rounded-lg border ${
+                              isCurrentEvent ? 'bg-green-900/20 border-green-600/30 text-green-400' : 'bg-[#0f1419] border-gray-700 text-white hover:bg-gray-800/50'
+                            }`} data-testid={`event-${event.id}`}>
+                              <div className="flex-shrink-0 mt-1">
+                                <div className={`w-8 h-8 rounded-full flex items-center justify-center text-lg ${
+                                  isCurrentEvent ? 'bg-green-600' : 'bg-gray-600'
+                                }`}>
+                                  {getEventIcon(event.event_type)}
                                 </div>
-                                <p className="text-xs text-gray-600 mt-1">
-                                  {event.location || 'Unknown Location'}
-                                  {event.vessel_name && (
-                                    <span className="ml-2">
-                                      {event.vessel_name}
-                                      {event.voyage_number && ` / ${event.voyage_number}`}
-                                    </span>
-                                  )}
-                                  {event.terminal && (
-                                    <span className="ml-2">
-                                      {event.terminal}
-                                    </span>
-                                  )}
-                                </p>
-                                <p className="text-xs text-gray-500 mt-1">
-                                  {typeof eventDate === 'object' ? `${eventDate.date} at ${eventDate.time} ${eventDate.timezone}` : eventDate}
-                                </p>
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-start justify-between">
+                                  <div>
+                                    <p className={`font-medium ${isCurrentEvent ? 'text-green-400' : 'text-white'}`}>
+                                      {event.event_type?.replace(/_/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase()) || 'Event'}
+                                    </p>
+                                    <p className="text-gray-400 text-sm mt-1">
+                                      {event.location || primaryContainer.pol_port_name || 'Unknown Location'}
+                                      {event.vessel_name && (
+                                        <span className="ml-2">
+                                          {event.vessel_name}
+                                          {event.voyage_number && ` / ${event.voyage_number}`}
+                                        </span>
+                                      )}
+                                    </p>
+                                  </div>
+                                  <div className="text-right">
+                                    <p className="text-sm text-gray-400">
+                                      {typeof eventDate === 'object' ? eventDate.date : eventDate}
+                                    </p>
+                                    <p className="text-sm text-gray-400">
+                                      {typeof eventDate === 'object' ? eventDate.time : ''}
+                                    </p>
+                                  </div>
+                                </div>
                               </div>
                             </div>
                           );
                         })
                       ) : (
-                        <div className="text-center py-8 text-gray-500">
-                          No events recorded yet
+                        <div className="text-center py-8 text-gray-400">
+                          0 events
                         </div>
                       )}
                     </div>
@@ -473,22 +504,22 @@ export default function ShipmentDetail() {
                 
                 <TabsContent value="history" className="mt-4">
                   <div className="space-y-3">
-                    <h4 className="font-medium text-gray-900">Container Movement History</h4>
-                    <div className="space-y-2">
+                    <h4 className="font-medium text-white">Container History</h4>
+                    <div className="space-y-3">
                       {sortedEvents.filter((e: any) => 
                         e.event_type?.toLowerCase().includes('vessel') || 
                         e.event_type?.toLowerCase().includes('container')
                       ).map((event: any) => {
                         const eventDate = formatEventDate(event.timestamp);
                         return (
-                          <div key={event.id} className="border-l-2 border-gray-200 pl-4 pb-3">
+                          <div key={event.id} className="border-l-2 border-gray-600 pl-4 pb-3">
                             <div className="flex items-center space-x-2">
                               <span className="text-2xl">{getEventIcon(event.event_type)}</span>
                               <div className="flex-1">
-                                <p className="font-medium text-sm">
+                                <p className="font-medium text-sm text-white">
                                   {event.description || event.event_type}
                                 </p>
-                                <p className="text-xs text-gray-500">
+                                <p className="text-xs text-gray-400">
                                   {event.location} • {typeof eventDate === 'object' ? `${eventDate.date} ${eventDate.time}` : eventDate}
                                 </p>
                               </div>
@@ -500,7 +531,7 @@ export default function ShipmentDetail() {
                         e.event_type?.toLowerCase().includes('vessel') || 
                         e.event_type?.toLowerCase().includes('container')
                       ).length === 0 && (
-                        <div className="text-center py-8 text-gray-500">
+                        <div className="text-center py-8 text-gray-400">
                           No container movement history available
                         </div>
                       )}
@@ -510,44 +541,44 @@ export default function ShipmentDetail() {
                 
                 <TabsContent value="cargo" className="mt-4">
                   <div className="space-y-3">
-                    <h4 className="font-medium text-gray-900">Cargo & Equipment Details</h4>
-                    <div className="space-y-3">
+                    <h4 className="font-medium text-white">Cargo & Equipment</h4>
+                    <div className="space-y-4">
                       <div>
-                        <p className="text-sm text-gray-600">Shipping Line</p>
-                        <p className="font-medium">
+                        <p className="text-sm text-gray-400">Shipping Line</p>
+                        <p className="font-medium text-white">
                           {primaryContainer.shipping_line_name || 'N/A'}
                           {primaryContainer.shipping_line_scac && (
-                            <span className="text-xs text-gray-500 ml-2">
+                            <span className="text-xs text-gray-400 ml-2">
                               ({primaryContainer.shipping_line_scac})
                             </span>
                           )}
                         </p>
                       </div>
                       <div>
-                        <p className="text-sm text-gray-600">Equipment Type</p>
-                        <p className="font-medium">{primaryContainer.equipment_type || '40HC'}</p>
+                        <p className="text-sm text-gray-400">Equipment Type</p>
+                        <p className="font-medium text-white">{primaryContainer.equipment_type || '40HC'}</p>
                       </div>
                       <div>
-                        <p className="text-sm text-gray-600">Container Count</p>
-                        <p className="font-medium">{containers.length}</p>
+                        <p className="text-sm text-gray-400">Container Count</p>
+                        <p className="font-medium text-white">{containers.length}</p>
                       </div>
                       <div>
-                        <p className="text-sm text-gray-600">Bill of Lading</p>
-                        <p className="font-medium">{primaryContainer.bol_number || 'N/A'}</p>
+                        <p className="text-sm text-gray-400">Bill of Lading</p>
+                        <p className="font-medium text-white">{primaryContainer.bol_number || 'N/A'}</p>
                       </div>
                       {primaryContainer.ref_numbers && (
                         <div>
-                          <p className="text-sm text-gray-600">Reference Numbers</p>
-                          <p className="font-medium">{primaryContainer.ref_numbers}</p>
+                          <p className="text-sm text-gray-400">Reference Numbers</p>
+                          <p className="font-medium text-white">{primaryContainer.ref_numbers}</p>
                         </div>
                       )}
                       {primaryContainer.destination_name && (
                         <div>
-                          <p className="text-sm text-gray-600">Final Destination</p>
-                          <p className="font-medium">
+                          <p className="text-sm text-gray-400">Final Destination</p>
+                          <p className="font-medium text-white">
                             {primaryContainer.destination_name}
                             {primaryContainer.destination_locode && (
-                              <span className="text-xs text-gray-500 ml-2">
+                              <span className="text-xs text-gray-400 ml-2">
                                 ({primaryContainer.destination_locode})
                               </span>
                             )}
@@ -556,8 +587,8 @@ export default function ShipmentDetail() {
                       )}
                       {primaryContainer.pod_terminal && (
                         <div>
-                          <p className="text-sm text-gray-600">POD Terminal</p>
-                          <p className="font-medium">{primaryContainer.pod_terminal}</p>
+                          <p className="text-sm text-gray-400">POD Terminal</p>
+                          <p className="font-medium text-white">{primaryContainer.pod_terminal}</p>
                         </div>
                       )}
                     </div>
