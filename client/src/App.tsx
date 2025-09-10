@@ -6,12 +6,14 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import LandingPage from "@/pages/landing";
 import ContainerTracking from "@/pages/container-tracking";
 import ShipmentDetail from "@/pages/shipment-detail";
+import AdminPanel from "@/pages/admin";
 import NotFound from "@/pages/not-found";
 
 function Router() {
   return (
     <Switch>
       <Route path="/" component={LandingPage} />
+      <Route path="/admin" component={AdminPanel} />
       <Route path="/container-tracking" component={ContainerTracking} />
       <Route path="/shipment/:id" component={ShipmentDetail} />
       <Route component={NotFound} />
