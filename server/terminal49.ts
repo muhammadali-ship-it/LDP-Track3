@@ -300,6 +300,7 @@ export class Terminal49Client {
                 ${attributes.bill_of_lading_number || ''},
                 ${containerAttrs.available_for_pickup !== undefined}
               ) ON CONFLICT (id) DO UPDATE SET
+                container_number = EXCLUDED.container_number,
                 status = EXCLUDED.status,
                 pod_eta_at = EXCLUDED.pod_eta_at,
                 pod_ata_at = EXCLUDED.pod_ata_at,
@@ -376,6 +377,7 @@ export class Terminal49Client {
       if (resourceType === 'container') {
         // Update container in database
         const updates: any = {};
+        if (attributes.number !== undefined) updates.container_number = attributes.number;
         if (attributes.status !== undefined) updates.status = attributes.status;
         if (attributes.pod_eta_at !== undefined) updates.pod_eta_at = attributes.pod_eta_at;
         if (attributes.pod_ata_at !== undefined) updates.pod_ata_at = attributes.pod_ata_at;
