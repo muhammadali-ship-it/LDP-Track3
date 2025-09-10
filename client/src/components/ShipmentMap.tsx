@@ -1,8 +1,6 @@
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import '@maplibre/maplibre-gl-leaflet';
-import 'maplibre-gl/dist/maplibre-gl.css';
 
 // Port coordinates database for real locations
 const PORT_COORDINATES: { [key: string]: [number, number] } = {
@@ -192,36 +190,11 @@ export default function ShipmentMap({ shipment }: ShipmentMapProps) {
 
     mapInstanceRef.current = map;
 
-    // Add MapLibre GL layer with better tiles
-    const gl = (L as any).maplibreGL({
-      style: {
-        version: 8,
-        sources: {
-          'carto-light': {
-            type: 'raster',
-            tiles: [
-              'https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png',
-              'https://b.basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png',
-              'https://c.basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png'
-            ],
-            tileSize: 256,
-            attribution: '© OpenStreetMap contributors © CARTO'
-          }
-        },
-        layers: [
-          {
-            id: 'carto-light-layer',
-            type: 'raster',
-            source: 'carto-light',
-            minzoom: 0,
-            maxzoom: 20
-          }
-        ]
-      },
-      attribution: '© OpenStreetMap contributors © CARTO'
-    });
-    
-    gl.addTo(map);
+    // Add OpenStreetMap tile layer
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap contributors',
+      maxZoom: 19
+    }).addTo(map);
 
     // Custom icons for markers
     const originIcon = L.divIcon({

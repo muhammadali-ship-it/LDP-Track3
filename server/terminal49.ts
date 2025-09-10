@@ -94,7 +94,7 @@ export class Terminal49Client {
 
   async fetchAllShipments(): Promise<Terminal49Shipment[]> {
     const shipments: Terminal49Shipment[] = [];
-    let pageUrl: string | null = `${API_BASE_URL}/shipments?page[size]=50`;
+    let pageUrl: string | null = `${API_BASE_URL}/shipments?include=containers&page[size]=50`;
     let pageCount = 0;
 
     while (pageUrl) {
@@ -113,12 +113,21 @@ export class Terminal49Client {
         const pageShipments = data.data || [];
         shipments.push(...pageShipments);
         
+        // Also capture included containers if present
+        if (data.included) {
+          console.log(`Page ${pageCount} includes ${data.included.length} container records`);
+        }
+        
         console.log(`Page ${pageCount}: fetched ${pageShipments.length} shipments (total: ${shipments.length})`);
         
         // Get next page URL
         const nextUrl = data.links?.next;
         if (nextUrl && pageShipments.length > 0) {
           pageUrl = nextUrl.startsWith('http') ? nextUrl : `https://api.terminal49.com${nextUrl}`;
+          // Ensure include parameter is preserved
+          if (!pageUrl.includes('include=containers')) {
+            pageUrl += '&include=containers';
+          }
         } else {
           pageUrl = null;
         }
@@ -175,6 +184,24 @@ export class Terminal49Client {
     }
   }
 
+  async fetchShipmentContainers(shipmentId: string): Promise<any[]> {
+    try {
+      const url = `${API_BASE_URL}/shipments/${shipmentId}/containers`;
+      const response = await fetch(url, { headers: this.headers });
+      
+      if (!response.ok) {
+        console.error(`Failed to fetch containers for shipment ${shipmentId}: ${response.status}`);
+        return [];
+      }
+      
+      const data = await response.json() as any;
+      return data.data || [];
+    } catch (error) {
+      console.error(`Error fetching containers for shipment ${shipmentId}:`, error);
+      return [];
+    }
+  }
+
   async importShipmentsToDatabase(shipments: Terminal49Shipment[]): Promise<{ 
     shipmentsImported: number; 
     containersImported: number; 
@@ -208,11 +235,15 @@ export class Terminal49Client {
       }
 
       // Get container IDs from relationships
-      const containerIds = shipment.relationships?.containers?.data || [];
+      let containerIds = shipment.relationships?.containers?.data || [];
       
-      // If no containers in relationships, create one based on shipment
-      if (containerIds.length === 0 && attributes.container_count && attributes.container_count > 0) {
-        containerIds.push({ id: `${shipment.id}_container`, type: 'container' });
+      // If no containers in relationships, fetch them directly
+      if (containerIds.length === 0) {
+        const containers = await this.fetchShipmentContainers(shipment.id);
+        containerIds = containers.map(c => ({ id: c.id, type: 'container' }));
+        if (containers.length > 0) {
+          console.log(`Fetched ${containers.length} containers for shipment ${shipment.id}`);
+        }
       }
       
       for (const containerRef of containerIds) {
