@@ -150,12 +150,12 @@ export function registerRoutes(app: Express): Server {
         message: 'Importing data into database...'
       });
       
-      const importedCount = await terminal49Client.importShipmentsToDatabase(shipments);
+      const { shipmentsImported, containersImported, eventsImported } = await terminal49Client.importShipmentsToDatabase(shipments);
       
       addLog({
         timestamp: new Date(),
         type: 'import',
-        message: `Successfully imported ${importedCount} container records`
+        message: `Successfully imported ${shipmentsImported} shipments, ${containersImported} containers, ${eventsImported} events`
       });
       
       addLog({
@@ -166,7 +166,7 @@ export function registerRoutes(app: Express): Server {
       
       res.json({ 
         success: true, 
-        message: `Successfully imported ${importedCount} containers from ${shipments.length} shipments` 
+        message: `Successfully imported ${shipmentsImported} shipments, ${containersImported} containers, ${eventsImported} events` 
       });
     } catch (error) {
       addLog({
@@ -282,6 +282,39 @@ export function registerRoutes(app: Express): Server {
     } catch (error) {
       console.error('Error fetching containers:', error);
       res.status(500).json({ error: 'Failed to fetch containers' });
+    }
+  });
+  
+  // Get shipment details with containers and events
+  app.get('/api/shipments/:id', async (req, res) => {
+    try {
+      const { id } = req.params;
+      
+      // Get all containers for this shipment
+      const containersResult = await db.execute(sql`
+        SELECT * FROM containers 
+        WHERE shipment_id = ${id} OR bol_number = ${id}
+      `);
+      
+      if (containersResult.rows.length === 0) {
+        return res.status(404).json({ error: 'Shipment not found' });
+      }
+      
+      // Get all events for these containers
+      const containerIds = containersResult.rows.map(c => (c as any).id);
+      const eventsResult = await db.execute(sql`
+        SELECT * FROM container_events 
+        WHERE container_id = ANY(${containerIds})
+        ORDER BY timestamp DESC
+      `);
+      
+      res.json({
+        containers: containersResult.rows,
+        events: eventsResult.rows
+      });
+    } catch (error) {
+      console.error('Error fetching shipment details:', error);
+      res.status(500).json({ error: 'Failed to fetch shipment details' });
     }
   });
   
