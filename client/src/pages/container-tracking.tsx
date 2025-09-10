@@ -481,17 +481,11 @@ export default function ContainerTracking() {
                 </CardContent>
               </Card>
 
-              {/* All Events Timeline */}
-              <Card className="bg-[#1a1f2e] border-gray-800 mb-6">
-                <CardHeader className="border-b border-gray-800">
-                  <CardTitle className="text-white text-lg flex items-center">
-                    <Activity className="w-5 h-5 mr-2 text-blue-400" />
-                    All Events
-                  </CardTitle>
-                </CardHeader>
+              {/* All Events Timeline - Terminal49 Style */}
+              <Card className="bg-white border-gray-200 mb-6 shadow-sm">
                 <CardContent className="p-0">
                   <AllEvents 
-                    shipmentId={selectedShipment.id} 
+                    shipmentId={selectedShipment.shipment_id} 
                     containerNumber={selectedShipment.containers[0]?.container_number}
                   />
                 </CardContent>

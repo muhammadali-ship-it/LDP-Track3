@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { 
   Package, 
@@ -10,18 +11,23 @@ import {
   Navigation,
   AlertCircle,
   CheckCircle,
+  Check,
   Activity,
   Container,
   Loader2,
   ArrowDownUp,
   Home,
   Building,
-  ShipWheel
+  ShipWheel,
+  Train,
+  Box,
+  CircleCheck
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 interface AllEventsProps {
   shipmentId: string;
@@ -67,6 +73,8 @@ interface ShipmentDetailsResponse {
 }
 
 export default function AllEvents({ shipmentId, containerNumber }: AllEventsProps) {
+  const [activeTab, setActiveTab] = useState("all-events");
+  
   // Fetch events data
   const { data: eventsData, isLoading, error } = useQuery<ShipmentDetailsResponse>({
     queryKey: ['/api/shipments', shipmentId],
@@ -84,42 +92,26 @@ export default function AllEvents({ shipmentId, containerNumber }: AllEventsProp
     new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
   );
 
-  // Format timestamp to human-readable format
+  // Format timestamp to Terminal49 format: "Sep 05 12:00 PM EST"
   const formatTimestamp = (timestamp: string) => {
     const date = new Date(timestamp);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-
-    // Format date
-    const dateStr = date.toLocaleDateString('en-US', {
-      month: 'short',
-      day: '2-digit',
-      year: 'numeric'
-    });
-
-    // Format time
-    const timeStr = date.toLocaleTimeString('en-US', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true
-    });
-
-    // Add timezone
-    const timezone = date.toLocaleTimeString('en-US', {
-      timeZoneName: 'short'
-    }).split(' ').pop() || '';
-
-    // Add relative time for recent events
-    if (diffDays === 0) {
-      return `Today at ${timeStr} ${timezone}`;
-    } else if (diffDays === 1) {
-      return `Yesterday at ${timeStr} ${timezone}`;
-    } else if (diffDays < 7) {
-      return `${diffDays} days ago • ${dateStr} ${timeStr} ${timezone}`;
-    }
-
-    return `${dateStr} ${timeStr} ${timezone}`;
+    
+    // Format: Sep 05 12:00 PM EST
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const month = monthNames[date.getMonth()];
+    const day = date.getDate().toString().padStart(2, '0');
+    
+    let hours = date.getHours();
+    const minutes = date.getMinutes().toString().padStart(2, '0');
+    const ampm = hours >= 12 ? 'PM' : 'AM';
+    hours = hours % 12;
+    hours = hours ? hours : 12; // 0 should be 12
+    const hoursStr = hours.toString().padStart(2, '0');
+    
+    // Get timezone abbreviation
+    const tzAbbr = date.toLocaleTimeString('en-US', { timeZoneName: 'short' }).split(' ').pop() || 'EST';
+    
+    return `${month} ${day} ${hoursStr}:${minutes} ${ampm} ${tzAbbr}`;
   };
 
   // Get icon for event type
@@ -207,39 +199,45 @@ export default function AllEvents({ shipmentId, containerNumber }: AllEventsProp
     return 'bg-gray-400';
   };
 
-  // Get badge variant for event type
+  // Get badge variant for event type (Terminal49 style)
   const getEventBadge = (eventType: string, description: string) => {
     const type = eventType?.toLowerCase() || '';
     const desc = description?.toLowerCase() || '';
     
-    // SSL (Shipping Line) events
+    // SSL (Shipping Line) events - Blue background
     if (type.includes('vessel') || desc.includes('vessel') || 
-        type.includes('ocean') || desc.includes('ocean')) {
-      return { text: 'SSL', className: 'bg-blue-600/20 text-blue-400 border-blue-600/30' };
+        type.includes('ocean') || desc.includes('ocean') ||
+        desc.includes('load') || desc.includes('discharge')) {
+      return { text: 'SSL', className: 'bg-blue-500 text-white font-semibold px-2 py-0.5 text-[10px]' };
     }
     
-    // Terminal events
+    // AIS events - Teal background
+    if (type.includes('ais') || desc.includes('position')) {
+      return { text: 'AIS', className: 'bg-teal-500 text-white font-semibold px-2 py-0.5 text-[10px]' };
+    }
+    
+    // Terminal events - Green background
     if (type.includes('terminal') || desc.includes('terminal') ||
         type.includes('gate') || desc.includes('gate')) {
-      return { text: 'TERMINAL', className: 'bg-green-600/20 text-green-400 border-green-600/30' };
+      return { text: 'TERMINAL', className: 'bg-green-500 text-white font-semibold px-2 py-0.5 text-[10px]' };
     }
     
-    // Rail events
+    // Rail events - Orange background
     if (type.includes('rail') || desc.includes('rail')) {
-      return { text: 'RAIL', className: 'bg-orange-600/20 text-orange-400 border-orange-600/30' };
+      return { text: 'RAIL', className: 'bg-orange-500 text-white font-semibold px-2 py-0.5 text-[10px]' };
     }
     
     // Hold/release events
     if (type.includes('hold') || desc.includes('hold')) {
-      return { text: 'HOLD', className: 'bg-yellow-600/20 text-yellow-400 border-yellow-600/30' };
+      return { text: 'HOLD', className: 'bg-yellow-500 text-white font-semibold px-2 py-0.5 text-[10px]' };
     }
     if (type.includes('release') || desc.includes('release')) {
-      return { text: 'RELEASED', className: 'bg-purple-600/20 text-purple-400 border-purple-600/30' };
+      return { text: 'RELEASED', className: 'bg-purple-500 text-white font-semibold px-2 py-0.5 text-[10px]' };
     }
     
     // Status events
     if (type.includes('status')) {
-      return { text: 'STATUS', className: 'bg-gray-600/20 text-gray-400 border-gray-600/30' };
+      return { text: 'STATUS', className: 'bg-gray-500 text-white font-semibold px-2 py-0.5 text-[10px]' };
     }
     
     return null;
@@ -247,11 +245,11 @@ export default function AllEvents({ shipmentId, containerNumber }: AllEventsProp
 
   if (isLoading) {
     return (
-      <div className="p-6">
+      <div className="h-full bg-white p-6">
         <div className="space-y-4">
           {[1, 2, 3, 4].map((i) => (
             <div key={i} className="flex space-x-4">
-              <Skeleton className="w-12 h-12 rounded-full" />
+              <Skeleton className="w-8 h-8 rounded-full" />
               <div className="flex-1 space-y-2">
                 <Skeleton className="h-4 w-3/4" />
                 <Skeleton className="h-3 w-1/2" />
@@ -265,12 +263,12 @@ export default function AllEvents({ shipmentId, containerNumber }: AllEventsProp
 
   if (error) {
     return (
-      <div className="p-6">
-        <Card className="bg-red-950/50 border-red-900/50">
+      <div className="h-full bg-white p-6">
+        <Card className="bg-red-50 border-red-200">
           <CardContent className="p-4">
             <div className="flex items-center space-x-2">
-              <AlertCircle className="w-5 h-5 text-red-400" />
-              <p className="text-red-400">Failed to load events</p>
+              <AlertCircle className="w-5 h-5 text-red-500" />
+              <p className="text-red-600">Failed to load events</p>
             </div>
           </CardContent>
         </Card>
@@ -280,120 +278,191 @@ export default function AllEvents({ shipmentId, containerNumber }: AllEventsProp
 
   if (sortedEvents.length === 0) {
     return (
-      <div className="p-6">
-        <Card className="bg-[#1a1f2e] border-gray-800">
-          <CardContent className="p-8 text-center">
-            <Clock className="w-12 h-12 text-gray-600 mx-auto mb-3" />
-            <p className="text-gray-400">No events recorded yet</p>
-            <p className="text-sm text-gray-500 mt-2">Events will appear here as the shipment progresses</p>
-          </CardContent>
-        </Card>
+      <div className="h-full bg-white">
+        <Tabs value="all-events" className="h-full">
+          <TabsList className="w-full justify-start rounded-none border-b border-gray-200 bg-white h-12 px-0">
+            <TabsTrigger 
+              value="all-events" 
+              className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-green-500 rounded-none px-6 font-medium text-gray-600 data-[state=active]:text-gray-900"
+            >
+              All Events
+            </TabsTrigger>
+            <TabsTrigger 
+              value="container-history" 
+              className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-green-500 rounded-none px-6 font-medium text-gray-600 data-[state=active]:text-gray-900"
+            >
+              Container History at Terminal
+            </TabsTrigger>
+            <TabsTrigger 
+              value="rail-history" 
+              className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-green-500 rounded-none px-6 font-medium text-gray-600 data-[state=active]:text-gray-900"
+            >
+              Rail Carrier History
+            </TabsTrigger>
+            <TabsTrigger 
+              value="cargo-equipment" 
+              className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-green-500 rounded-none px-6 font-medium text-gray-600 data-[state=active]:text-gray-900"
+            >
+              Cargo & Equipment
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="all-events" className="p-6 bg-gray-50">
+            <Card className="bg-white border-gray-200">
+              <CardContent className="p-8 text-center">
+                <Clock className="w-12 h-12 text-gray-400 mx-auto mb-3" />
+                <p className="text-gray-600">No events recorded yet</p>
+                <p className="text-sm text-gray-500 mt-2">Events will appear here as the shipment progresses</p>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
       </div>
     );
   }
 
   return (
-    <ScrollArea className="h-[calc(100vh-200px)]">
-      <div className="p-6">
-        {/* Header */}
-        <div className="mb-6">
-          <h3 className="text-lg font-semibold text-white mb-2">All Events</h3>
-          <p className="text-sm text-gray-400">
-            Complete timeline of {sortedEvents.length} transport events
-            {containerNumber && ` for container ${containerNumber}`}
-          </p>
-        </div>
+    <div className="h-full bg-white">
+      {/* Terminal49 Style Tabs */}
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="h-full">
+        <TabsList className="w-full justify-start rounded-none border-b border-gray-200 bg-white h-12 px-0">
+          <TabsTrigger 
+            value="all-events" 
+            className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-green-500 rounded-none px-6 font-medium text-gray-600 data-[state=active]:text-gray-900"
+          >
+            All Events
+          </TabsTrigger>
+          <TabsTrigger 
+            value="container-history" 
+            className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-green-500 rounded-none px-6 font-medium text-gray-600 data-[state=active]:text-gray-900"
+          >
+            Container History at Terminal
+          </TabsTrigger>
+          <TabsTrigger 
+            value="rail-history" 
+            className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-green-500 rounded-none px-6 font-medium text-gray-600 data-[state=active]:text-gray-900"
+          >
+            Rail Carrier History
+          </TabsTrigger>
+          <TabsTrigger 
+            value="cargo-equipment" 
+            className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-green-500 rounded-none px-6 font-medium text-gray-600 data-[state=active]:text-gray-900"
+          >
+            Cargo & Equipment
+          </TabsTrigger>
+        </TabsList>
 
-        {/* Timeline */}
-        <div className="relative">
-          {/* Vertical line */}
-          <div className="absolute left-6 top-8 bottom-8 w-0.5 bg-gray-700"></div>
+        {/* All Events Tab Content */}
+        <TabsContent value="all-events" className="p-0 m-0 h-[calc(100%-48px)] overflow-y-auto">
+          <div className="p-6 bg-gray-50 min-h-full">
+            {/* Timeline */}
+            <div className="relative">
+              {/* Green vertical line */}
+              <div className="absolute left-4 top-6 bottom-0 w-0.5 bg-green-500"></div>
           
-          {/* Events */}
-          <div className="space-y-6">
-            {sortedEvents.map((event: ContainerEvent, index: number) => {
-              const badge = getEventBadge(event.event_type, event.description);
-              const isFirst = index === 0;
-              const isLast = index === sortedEvents.length - 1;
-              
-              return (
-                <div key={event.id} className="relative flex">
-                  {/* Timeline dot */}
-                  <div className="absolute left-6 w-3 h-3 -translate-x-1/2 mt-2">
-                    <div className={`w-full h-full rounded-full ${getEventColor(event.event_type, event.description)} 
-                      ${isFirst ? 'ring-4 ring-opacity-30' : ''} 
-                      ${isFirst ? 'ring-blue-500' : ''}`}>
-                    </div>
-                  </div>
+              {/* Events */}
+              <div className="space-y-4">
+                {sortedEvents.map((event: ContainerEvent, index: number) => {
+                  const badge = getEventBadge(event.event_type, event.description);
+                  const isFirst = index === 0;
+                  const isLast = index === sortedEvents.length - 1;
                   
-                  {/* Event content */}
-                  <div className="ml-14 flex-1">
-                    <Card className={`bg-[#1a1f2e] border-gray-800 hover:border-gray-700 transition-colors
-                      ${isFirst ? 'ring-1 ring-blue-500/20' : ''}`}>
-                      <CardContent className="p-4">
-                        {/* Event header */}
-                        <div className="flex items-start justify-between mb-3">
-                          <div className="flex items-center space-x-3">
-                            <div className={`p-2 rounded-lg ${getEventColor(event.event_type, event.description)} bg-opacity-20`}>
-                              {getEventIcon(event.event_type, event.description)}
-                            </div>
-                            <div>
-                              <h4 className="text-white font-medium">
-                                {event.description || event.event_type || 'Event'}
-                              </h4>
+                  return (
+                    <div key={event.id} className="relative flex">
+                      {/* Timeline dot - Terminal49 style */}
+                      <div className="absolute left-4 -translate-x-1/2">
+                        {isFirst ? (
+                          // Latest event - larger green circle with checkmark
+                          <div className="w-8 h-8 rounded-full bg-green-500 flex items-center justify-center shadow-lg">
+                            <Check className="w-5 h-5 text-white" />
+                          </div>
+                        ) : (
+                          // Regular event - smaller green dot
+                          <div className="w-3 h-3 rounded-full bg-green-500 mt-2.5" />
+                        )}
+                      </div>
+                  
+                      {/* Event content - Terminal49 style card */}
+                      <div className="ml-12 flex-1">
+                        <Card className="bg-white border-gray-200 shadow-sm hover:shadow-md transition-shadow">
+                          <CardContent className="p-4">
+                            {/* Event header with badge */}
+                            <div className="flex items-start gap-3 mb-2">
                               {badge && (
-                                <Badge variant="outline" className={`mt-1 text-xs ${badge.className}`}>
+                                <Badge className={`${badge.className} rounded-sm`}>
                                   {badge.text}
                                 </Badge>
                               )}
+                              <div className="flex-1">
+                                <h4 className="text-gray-900 font-medium text-sm">
+                                  {event.description || event.event_type || 'Event'}
+                                </h4>
+                              </div>
                             </div>
-                          </div>
-                          {isFirst && (
-                            <Badge className="bg-blue-600/20 text-blue-400 border-blue-600/30">
-                              Latest
-                            </Badge>
-                          )}
-                        </div>
                         
-                        {/* Event details */}
-                        <div className="space-y-2 text-sm">
-                          {/* Location */}
-                          {event.location && (
-                            <div className="flex items-center space-x-2 text-gray-400">
-                              <MapPin className="w-3 h-3" />
-                              <span>{event.location}</span>
-                              {event.terminal && (
-                                <span className="text-gray-500">• {event.terminal}</span>
+                            {/* Event details */}
+                            <div className="space-y-1 text-sm">
+                              {/* Location */}
+                              {event.location && (
+                                <div className="flex items-center space-x-2 text-gray-600">
+                                  <MapPin className="w-3 h-3 text-gray-400" />
+                                  <span className="text-xs">{event.location}</span>
+                                  {event.terminal && (
+                                    <span className="text-gray-500 text-xs">• {event.terminal}</span>
+                                  )}
+                                </div>
                               )}
+                              
+                              {/* Vessel info */}
+                              {(event.vessel_name || event.voyage_number) && (
+                                <div className="flex items-center space-x-2 text-gray-600">
+                                  <Ship className="w-3 h-3 text-gray-400" />
+                                  <span className="text-xs">
+                                    {event.vessel_name}
+                                    {event.voyage_number && ` • Voyage ${event.voyage_number}`}
+                                  </span>
+                                </div>
+                              )}
+                              
+                              {/* Timestamp */}
+                              <div className="text-gray-500 text-xs mt-2">
+                                {formatTimestamp(event.timestamp)}
+                              </div>
                             </div>
-                          )}
-                          
-                          {/* Vessel info */}
-                          {(event.vessel_name || event.voyage_number) && (
-                            <div className="flex items-center space-x-2 text-gray-400">
-                              <Ship className="w-3 h-3" />
-                              <span>
-                                {event.vessel_name}
-                                {event.voyage_number && ` • Voyage ${event.voyage_number}`}
-                              </span>
-                            </div>
-                          )}
-                          
-                          {/* Timestamp */}
-                          <div className="flex items-center space-x-2 text-gray-500">
-                            <Calendar className="w-3 h-3" />
-                            <span>{formatTimestamp(event.timestamp)}</span>
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  </div>
-                </div>
-              );
-            })}
+                          </CardContent>
+                        </Card>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
-    </ScrollArea>
+        </TabsContent>
+
+        {/* Container History Tab - Placeholder */}
+        <TabsContent value="container-history" className="p-6 bg-gray-50 h-full">
+          <div className="text-center py-12">
+            <Container className="w-12 h-12 text-gray-400 mx-auto mb-3" />
+            <p className="text-gray-500">Container history at terminal will be displayed here</p>
+          </div>
+        </TabsContent>
+
+        {/* Rail History Tab - Placeholder */}
+        <TabsContent value="rail-history" className="p-6 bg-gray-50 h-full">
+          <div className="text-center py-12">
+            <Train className="w-12 h-12 text-gray-400 mx-auto mb-3" />
+            <p className="text-gray-500">Rail carrier history will be displayed here</p>
+          </div>
+        </TabsContent>
+
+        {/* Cargo & Equipment Tab - Placeholder */}
+        <TabsContent value="cargo-equipment" className="p-6 bg-gray-50 h-full">
+          <div className="text-center py-12">
+            <Box className="w-12 h-12 text-gray-400 mx-auto mb-3" />
+            <p className="text-gray-500">Cargo & equipment information will be displayed here</p>
+          </div>
+        </TabsContent>
+      </Tabs>
+    </div>
   );
 }

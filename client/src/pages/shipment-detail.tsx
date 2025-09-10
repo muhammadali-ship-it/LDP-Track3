@@ -436,18 +436,24 @@ export default function ShipmentDetail() {
               </div>
             </Card>
 
-            {/* Tabs for Events/History */}
-            <Card className="bg-[#1a1f2e] border-gray-800 p-6">
+            {/* Events Display - Terminal49 Style */}
+            <Card className="bg-white border-gray-200 shadow-sm">
+              <CardContent className="p-0">
+                {/* AllEvents component now includes its own tabs */}
+                <AllEvents shipmentId={id || ''} />
+              </CardContent>
+            </Card>
+            
+            {/* Keep the existing tabs for backwards compatibility but hidden */}
+            <div className="hidden">
               <Tabs value={activeTab} onValueChange={setActiveTab}>
-                <TabsList className="grid w-full grid-cols-3 bg-[#0f1419] border-gray-700">
-                  <TabsTrigger value="events" className="text-gray-400 data-[state=active]:text-white data-[state=active]:bg-gray-700">All Events</TabsTrigger>
-                  <TabsTrigger value="history" className="text-gray-400 data-[state=active]:text-white data-[state=active]:bg-gray-700">Container History</TabsTrigger>
-                  <TabsTrigger value="cargo" className="text-gray-400 data-[state=active]:text-white data-[state=active]:bg-gray-700">Cargo & Equipment</TabsTrigger>
+                <TabsList className="grid w-full grid-cols-3">
+                  <TabsTrigger value="events">Events</TabsTrigger>
+                  <TabsTrigger value="history">History</TabsTrigger>
+                  <TabsTrigger value="cargo">Cargo</TabsTrigger>
                 </TabsList>
-                
                 <TabsContent value="events" className="mt-4">
-                  {/* Use the new AllEvents component for timeline display */}
-                  <AllEvents shipmentId={id || ''} />
+                  {/* Placeholder */}
                 </TabsContent>
                 
                 <TabsContent value="history" className="mt-4">
@@ -543,7 +549,7 @@ export default function ShipmentDetail() {
                   </div>
                 </TabsContent>
               </Tabs>
-            </Card>
+            </div>
           </div>
         </div>
       </div>
