@@ -723,11 +723,6 @@ export default function AdminPanel() {
                                   Status: {log.status}
                                 </Badge>
                               )}
-                              {log.data && (
-                                <div className="mt-2 p-2 bg-gray-900 rounded text-xs text-gray-400 font-mono overflow-x-auto">
-                                  <pre>{JSON.stringify(log.data, null, 2)}</pre>
-                                </div>
-                              )}
                             </div>
                           </div>
                           <div className="text-xs text-gray-500">

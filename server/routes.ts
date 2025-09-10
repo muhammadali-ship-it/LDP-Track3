@@ -114,8 +114,8 @@ export function registerRoutes(app: Express): Server {
       addLog({
         timestamp: new Date(),
         type: 'error',
-        message: `Failed to clear data: ${error}`,
-        data: error
+        message: `Failed to clear data: ${error}`
+        // Removed error details for cleaner logs
       });
       console.error('Error clearing data:', error);
       res.status(500).json({ error: 'Failed to clear data' });
@@ -151,8 +151,8 @@ export function registerRoutes(app: Express): Server {
         addLog({
           timestamp: new Date(),
           type: 'import',
-          message: 'Shipments fetched successfully',
-          data: shipmentOutput
+          message: 'Shipments fetched successfully'
+          // Removed output data for cleaner logs
         });
       }
       
@@ -175,8 +175,8 @@ export function registerRoutes(app: Express): Server {
         addLog({
           timestamp: new Date(),
           type: 'import',
-          message: 'Containers fetched successfully',
-          data: containerOutput
+          message: 'Containers fetched successfully'
+          // Removed output data for cleaner logs
         });
       }
       
@@ -201,8 +201,8 @@ export function registerRoutes(app: Express): Server {
       addLog({
         timestamp: new Date(),
         type: 'error',
-        message: `Import failed: ${error}`,
-        data: error
+        message: `Import failed: ${error}`
+        // Removed error details for cleaner logs
       });
       console.error('Error importing Terminal 49 data:', error);
       res.status(500).json({ error: 'Failed to import Terminal 49 data' });
@@ -212,23 +212,70 @@ export function registerRoutes(app: Express): Server {
   // Terminal 49 webhook endpoint
   app.post('/api/webhook/terminal49', async (req, res) => {
     try {
+      // Parse webhook to determine what's being updated
+      let updateSummary = 'Terminal 49 webhook received';
+      const webhookData = req.body;
+      
+      // Determine the type of update based on webhook structure
+      if (webhookData) {
+        const eventType = webhookData.type || webhookData.event_type || 'unknown';
+        const resourceType = webhookData.resource_type || '';
+        
+        // Build a meaningful summary without exposing actual data
+        if (webhookData.data) {
+          const data = webhookData.data;
+          if (data.type === 'container' || resourceType === 'container') {
+            const containerId = data.id || 'unknown';
+            const attributes = data.attributes || {};
+            
+            // Determine what changed
+            if (attributes.status) {
+              updateSummary = `Container status updated to: ${attributes.status}`;
+            } else if (attributes.pod_eta_at) {
+              updateSummary = `Container ETA updated`;
+            } else if (attributes.available_for_pickup !== undefined) {
+              updateSummary = `Container pickup availability changed to: ${attributes.available_for_pickup}`;
+            } else if (attributes.last_free_day_on) {
+              updateSummary = `Container last free day updated`;
+            } else {
+              updateSummary = `Container information updated`;
+            }
+          } else if (data.type === 'shipment' || resourceType === 'shipment') {
+            const shipmentId = data.id || 'unknown';
+            const attributes = data.attributes || {};
+            
+            if (attributes.pod_eta_at) {
+              updateSummary = `Shipment ETA updated`;
+            } else if (attributes.status) {
+              updateSummary = `Shipment status updated to: ${attributes.status}`;
+            } else {
+              updateSummary = `Shipment information updated`;
+            }
+          } else if (eventType.includes('transport_event')) {
+            updateSummary = `New transport event recorded`;
+          } else {
+            updateSummary = `${eventType} event received`;
+          }
+        }
+      }
+      
       addLog({
         timestamp: new Date(),
         type: 'webhook',
-        message: 'Received Terminal 49 webhook',
-        data: req.body
+        message: updateSummary
+        // Removed data field to avoid showing payload
       });
       
       // Process webhook data here
-      // This would typically update specific shipments/containers
+      // This would typically update specific shipments/containers in the database
       
       res.json({ success: true });
     } catch (error) {
       addLog({
         timestamp: new Date(),
         type: 'error',
-        message: `Webhook processing failed: ${error}`,
-        data: error
+        message: `Webhook processing failed: ${error}`
+        // Removed error data to avoid showing sensitive information
       });
       console.error('Error processing webhook:', error);
       res.status(500).json({ error: 'Failed to process webhook' });
