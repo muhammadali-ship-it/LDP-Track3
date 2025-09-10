@@ -3,10 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { db } from "./db";
 import { eq, sql } from "drizzle-orm";
-import { exec } from "child_process";
-import { promisify } from "util";
-
-const execAsync = promisify(exec);
+import { terminal49Client } from "./terminal49";
 
 // Store for API logs
 interface LogEntry {
@@ -131,64 +128,35 @@ export function registerRoutes(app: Express): Server {
         message: 'Starting Terminal 49 data import'
       });
       
-      // Run the Python scripts to fetch data
-      // First, fetch shipments
+      // Fetch shipments from Terminal 49 API
       addLog({
         timestamp: new Date(),
         type: 'import',
         message: 'Fetching shipments from Terminal 49 API...'
       });
       
-      const { stdout: shipmentOutput, stderr: shipmentError } = await execAsync('python3 main.py');
+      const shipments = await terminal49Client.fetchAllShipments();
       
-      if (shipmentError) {
-        addLog({
-          timestamp: new Date(),
-          type: 'error',
-          message: `Shipment fetch error: ${shipmentError}`
-        });
-      } else {
-        addLog({
-          timestamp: new Date(),
-          type: 'import',
-          message: 'Shipments fetched successfully'
-          // Removed output data for cleaner logs
-        });
-      }
-      
-      // Then fetch containers
       addLog({
         timestamp: new Date(),
         type: 'import',
-        message: 'Fetching container details...'
+        message: `Fetched ${shipments.length} shipments from Terminal 49`
       });
       
-      const { stdout: containerOutput, stderr: containerError } = await execAsync('python3 fetch_containers.py');
-      
-      if (containerError) {
-        addLog({
-          timestamp: new Date(),
-          type: 'error',
-          message: `Container fetch error: ${containerError}`
-        });
-      } else {
-        addLog({
-          timestamp: new Date(),
-          type: 'import',
-          message: 'Containers fetched successfully'
-          // Removed output data for cleaner logs
-        });
-      }
-      
-      // Import the CSV data into database
+      // Import shipments and containers into database
       addLog({
         timestamp: new Date(),
         type: 'import',
         message: 'Importing data into database...'
       });
       
-      // This would typically involve reading the CSV files and inserting into database
-      // For now, we'll simulate this
+      const importedCount = await terminal49Client.importShipmentsToDatabase(shipments);
+      
+      addLog({
+        timestamp: new Date(),
+        type: 'import',
+        message: `Successfully imported ${importedCount} container records`
+      });
       
       addLog({
         timestamp: new Date(),
@@ -196,7 +164,10 @@ export function registerRoutes(app: Express): Server {
         message: 'Terminal 49 import completed successfully'
       });
       
-      res.json({ success: true, message: 'Terminal 49 data imported successfully' });
+      res.json({ 
+        success: true, 
+        message: `Successfully imported ${importedCount} containers from ${shipments.length} shipments` 
+      });
     } catch (error) {
       addLog({
         timestamp: new Date(),
@@ -266,8 +237,8 @@ export function registerRoutes(app: Express): Server {
         // Removed data field to avoid showing payload
       });
       
-      // Process webhook data here
-      // This would typically update specific shipments/containers in the database
+      // Process webhook data and update database
+      await terminal49Client.processWebhook(webhookData);
       
       res.json({ success: true });
     } catch (error) {
@@ -326,7 +297,7 @@ export function registerRoutes(app: Express): Server {
       
       // Extract unique tag prefixes and values
       const tags = result.rows.map(row => (row as any).tag);
-      const uniqueTags = [...new Set(tags)];
+      const uniqueTags = Array.from(new Set(tags));
       
       res.json(uniqueTags);
     } catch (error) {

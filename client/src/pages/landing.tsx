@@ -52,37 +52,13 @@ export default function LandingPage() {
     return () => clearTimeout(timer);
   }, []);
 
-  // Function to create fresh CSV data
+  // Function removed - CSV no longer used
   const handleDownloadFreshData = async () => {
-    setIsDownloading(true);
-    try {
-      const response = await fetch('/api/create-fresh-csv');
-      
-      if (!response.ok) {
-        throw new Error('Failed to create fresh CSV file');
-      }
-
-      const result = await response.json();
-      
-      // Show success message
-      console.log('Fresh CSV file created successfully');
-      toast({
-        title: "CSV Created Successfully",
-        description: `${result.filename} has been created with fresh Terminal49 data`,
-        duration: 5000,
-      });
-      
-    } catch (error) {
-      console.error('CSV creation failed:', error);
-      toast({
-        variant: "destructive",
-        title: "CSV Creation Failed",
-        description: "Failed to create fresh CSV file. Please try again.",
-        duration: 5000,
-      });
-    } finally {
-      setIsDownloading(false);
-    }
+    toast({
+      title: "Feature Updated",
+      description: "Data is now managed via Terminal 49 API. Use the admin panel to import data.",
+      duration: 5000,
+    });
   };
 
   return (
@@ -166,24 +142,7 @@ export default function LandingPage() {
             <div className="bg-gray-900/30 backdrop-blur-xl border border-white/10 rounded-2xl p-6 mb-6 space-y-4">
               <h3 className="text-lg font-semibold text-white mb-3">Quick Access</h3>
               
-              {/* Get Fresh CSV Button */}
-              <Button
-                onClick={handleDownloadFreshData}
-                disabled={isDownloading}
-                className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold py-3 px-6 rounded-xl shadow-lg hover:shadow-emerald-500/25 transition-all duration-300 space-x-2 group"
-                data-testid="button-get-fresh-csv"
-              >
-                {isDownloading ? (
-                  <RefreshCw className="w-5 h-5 mr-2 animate-spin" />
-                ) : (
-                  <Download className="w-5 h-5 mr-2" />
-                )}
-                <span>{isDownloading ? 'Creating CSV...' : 'Get Fresh CSV Data'}</span>
-                {!isDownloading && <i className="fas fa-download ml-auto group-hover:translate-x-1 transition-transform"></i>}
-              </Button>
-              <p className="text-gray-400 text-xs">
-                Fetch latest shipment data from Terminal49 API
-              </p>
+              {/* CSV feature removed - data now managed via API */}
               
               {/* Container Tracking Link */}
               <a
