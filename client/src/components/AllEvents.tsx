@@ -42,16 +42,40 @@ interface ContainerEvent {
   raw_data?: any;
 }
 
+interface Container {
+  id: string;
+  container_number: string;
+  shipment_id: string;
+  bol_number?: string;
+  customer_name?: string;
+  tags?: string;
+  shipping_line_name?: string;
+  pol_port_name?: string;
+  pod_port_name?: string;
+  destination_name?: string;
+  pod_eta_at?: string;
+  status?: string;
+  equipment_type?: string;
+  last_free_day_on?: string;
+  pickup_appointment_at?: string;
+  available_for_pickup?: boolean;
+}
+
+interface ShipmentDetailsResponse {
+  containers: Container[];
+  events: ContainerEvent[];
+}
+
 export default function AllEvents({ shipmentId, containerNumber }: AllEventsProps) {
   // Fetch events data
-  const { data: eventsData, isLoading, error } = useQuery({
+  const { data: eventsData, isLoading, error } = useQuery<ShipmentDetailsResponse>({
     queryKey: ['/api/shipments', shipmentId],
   });
 
   // Filter events by container if containerNumber is provided
   const events = eventsData?.events?.filter((event: ContainerEvent) => 
     !containerNumber || eventsData?.containers?.find(
-      (c: any) => c.id === event.container_id && c.container_number === containerNumber
+      (c: Container) => c.id === event.container_id && c.container_number === containerNumber
     )
   ) || [];
 

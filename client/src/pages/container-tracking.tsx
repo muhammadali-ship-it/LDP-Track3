@@ -24,6 +24,7 @@ import {
   Navigation
 } from "lucide-react";
 import ShipmentMap from "@/components/ShipmentMap";
+import AllEvents from "@/components/AllEvents";
 
 export default function ContainerTracking() {
   const [selectedShipment, setSelectedShipment] = useState<any>(null);
@@ -477,6 +478,22 @@ export default function ContainerTracking() {
                       </div>
                     </div>
                   </div>
+                </CardContent>
+              </Card>
+
+              {/* All Events Timeline */}
+              <Card className="bg-[#1a1f2e] border-gray-800 mb-6">
+                <CardHeader className="border-b border-gray-800">
+                  <CardTitle className="text-white text-lg flex items-center">
+                    <Activity className="w-5 h-5 mr-2 text-blue-400" />
+                    All Events
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <AllEvents 
+                    shipmentId={selectedShipment.id} 
+                    containerNumber={selectedShipment.containers[0]?.container_number}
+                  />
                 </CardContent>
               </Card>
 
