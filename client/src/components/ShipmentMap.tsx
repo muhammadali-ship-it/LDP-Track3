@@ -1,3 +1,4 @@
+
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -190,12 +191,18 @@ export default function ShipmentMap({ shipment }: ShipmentMapProps) {
 
     mapInstanceRef.current = map;
 
-    // Add clean ocean-focused tile layer for shipping
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '© OpenStreetMap contributors',
+    // Use CartoDB Positron tiles - clean, English labels, great for shipping
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+      attribution: '© OpenStreetMap contributors © CARTO',
       maxZoom: 19,
       className: 'shipping-map-tiles'
     }).addTo(map);
+
+    // Alternative: Use ESRI World Street Map (also has consistent English labels)
+    // L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+    //   attribution: 'Tiles © Esri',
+    //   maxZoom: 19
+    // }).addTo(map);
 
     // Custom icons for ports - Terminal49 style
     const originIcon = L.divIcon({
