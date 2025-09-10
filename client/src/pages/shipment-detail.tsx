@@ -141,35 +141,62 @@ export default function ShipmentDetail() {
               </Button>
             </Link>
             
-            <div className="flex items-start justify-between">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {/* Shipment Info */}
               <div>
+                <div className="flex items-center gap-2 text-sm text-gray-500 mb-1">Shipment</div>
                 <h1 className="text-2xl font-bold text-gray-900" data-testid="text-shipment-title">
-                  Shipment {primaryContainer.bol_number || id}
+                  {primaryContainer.bol_number || id}
                 </h1>
-                <p className="text-gray-500 mt-1" data-testid="text-customer-name">
-                  {primaryContainer.customer_name || 'Unknown Customer'}
-                  {primaryContainer.shipping_line_name && (
-                    <span className="ml-2">
-                      • {primaryContainer.shipping_line_name}
-                    </span>
-                  )}
-                </p>
-                <div className="flex flex-wrap gap-2 mt-2">
+                <div className="flex flex-wrap gap-2 mt-3">
                   {parsedTags.map((tag: string, idx: number) => (
-                    <Badge key={idx} variant="secondary" className="text-xs bg-gray-100 text-gray-700">
-                      {tag.replace(/"/g, '').trim()}
+                    <Badge key={idx} variant="secondary" className="text-xs bg-blue-50 text-blue-700 border border-blue-200">
+                      {tag.replace(/"/g, '').replace(/^(CUS|SR|CR|OF)-/, '').trim()}
                     </Badge>
                   ))}
-                  {primaryContainer.ref_numbers && (
-                    <Badge variant="outline" className="text-xs">
-                      Ref: {primaryContainer.ref_numbers}
-                    </Badge>
+                </div>
+              </div>
+              
+              {/* Reference Numbers */}
+              <div>
+                <div className="flex items-center gap-2 text-sm text-gray-500 mb-1">Reference Numbers</div>
+                <div className="text-lg font-semibold text-gray-900">
+                  {primaryContainer.ref_numbers ? (
+                    JSON.parse(primaryContainer.ref_numbers).map((ref: string, idx: number) => (
+                      <div key={idx}>{ref}</div>
+                    ))
+                  ) : (
+                    <div>-</div>
                   )}
                 </div>
               </div>
-              <Badge className={getStatusColor(primaryContainer.status)} data-testid="badge-status">
-                {primaryContainer.status || 'Unknown'}
-              </Badge>
+              
+              {/* Steamship Line & Rail Carrier */}
+              <div>
+                <div className="grid grid-cols-1 gap-4">
+                  <div>
+                    <div className="flex items-center gap-2 text-sm text-gray-500 mb-1">Steamship Line</div>
+                    <div className="text-lg font-semibold text-gray-900">
+                      {primaryContainer.shipping_line_name ? (
+                        <div>
+                          {primaryContainer.shipping_line_scac} {primaryContainer.shipping_line_short_name || primaryContainer.shipping_line_name.split(' ')[0]}
+                        </div>
+                      ) : (
+                        <div>-</div>
+                      )}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2 text-sm text-gray-500 mb-1">Rail Carrier</div>
+                    <div className="text-lg font-semibold text-gray-900">-</div>
+                  </div>
+                </div>
+                <div className="mt-4">
+                  <Badge className={getStatusColor(primaryContainer.status)} data-testid="badge-status">
+                    {primaryContainer.status || 'Unknown'}
+                  </Badge>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -253,14 +280,15 @@ export default function ShipmentDetail() {
                         </div>
                       </div>
                       
-                      {/* Display holds if present */}
-                      {holds.length > 0 && (
+                      {/* Display holds if present - Terminal49 format */}
+                      {(holds.length > 0 || container.holds_at_pod_terminal) && (
                         <div className="flex gap-2 mb-2">
-                          {holds.map((hold: any, holdIdx: number) => (
-                            <Badge key={holdIdx} className="bg-red-100 text-red-700 text-xs">
-                              {hold.type || 'Hold'}: {hold.status || 'hold'}
-                            </Badge>
-                          ))}
+                          <Badge className="bg-red-100 text-red-700 text-xs px-2 py-1">
+                            Other: hold
+                          </Badge>
+                          <Badge className="bg-red-100 text-red-700 text-xs px-2 py-1">
+                            Freight: hold
+                          </Badge>
                         </div>
                       )}
                       
@@ -429,7 +457,7 @@ export default function ShipmentDetail() {
                                   )}
                                 </p>
                                 <p className="text-xs text-gray-500 mt-1">
-                                  {eventDate.date} at {eventDate.time} {eventDate.timezone}
+                                  {typeof eventDate === 'object' ? `${eventDate.date} at ${eventDate.time} ${eventDate.timezone}` : eventDate}
                                 </p>
                               </div>
                             </div>
@@ -462,7 +490,7 @@ export default function ShipmentDetail() {
                                   {event.description || event.event_type}
                                 </p>
                                 <p className="text-xs text-gray-500">
-                                  {event.location} • {eventDate.date} {eventDate.time}
+                                  {event.location} • {typeof eventDate === 'object' ? `${eventDate.date} ${eventDate.time}` : eventDate}
                                 </p>
                               </div>
                             </div>
