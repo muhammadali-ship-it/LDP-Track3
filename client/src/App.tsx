@@ -15,7 +15,7 @@ function Router() {
       <Route path="/" component={LandingPage} />
       <Route path="/admin" component={AdminPanel} />
       <Route path="/container-tracking" component={ContainerTracking} />
-      <Route path="/shipment/:id" component={ShipmentDetail} />
+      <Route path="/shipments/:id" component={ShipmentDetail} />
       <Route component={NotFound} />
     </Switch>
   );
