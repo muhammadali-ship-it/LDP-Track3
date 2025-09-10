@@ -38,7 +38,7 @@ export default function ContainerTracking() {
   // Remove shipment events API call since we simplified the view
 
   // Group containers by BOL number for nested view
-  const groupedContainers = containers.reduce((acc: any, container: any) => {
+  const groupedContainers = (containers as any[]).reduce((acc: any, container: any) => {
     const bol = container.bol_number || 'Unknown';
     if (!acc[bol]) {
       // Parse tags safely
