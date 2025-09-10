@@ -91,8 +91,8 @@ export default function ContainerTracking() {
 
   // Calculate stats
   const activeShipments = shipments.filter((s: any) => s.status === 'active').length;
-  const totalContainers = containers.length;
-  const availablePickups = containers.filter((c: any) => c.available_for_pickup).length;
+  const totalContainers = (containers as any[]).length;
+  const availablePickups = (containers as any[]).filter((c: any) => c.available_for_pickup).length;
 
   const formatDate = (dateString: string | null) => {
     if (!dateString) return 'N/A';
