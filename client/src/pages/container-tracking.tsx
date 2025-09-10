@@ -130,20 +130,34 @@ export default function ContainerTracking() {
   };
 
   const getStatusColor = (status: string | null) => {
-    switch(status) {
-      case 'active': return 'text-green-400 bg-green-400/10';
-      case 'completed': return 'text-blue-400 bg-blue-400/10';
-      case 'hold': return 'text-yellow-400 bg-yellow-400/10';
+    switch(status?.toLowerCase()) {
+      case 'active': 
+      case 'in transit':
+      case 'on ship': return 'text-green-400 bg-green-400/10';
+      case 'completed': 
+      case 'delivered':
+      case 'discharged': return 'text-blue-400 bg-blue-400/10';
+      case 'hold': 
+      case 'on hold': return 'text-yellow-400 bg-yellow-400/10';
       case 'cancelled': return 'text-red-400 bg-red-400/10';
+      case 'available':
+      case 'ready for pickup': return 'text-purple-400 bg-purple-400/10';
       default: return 'text-gray-400 bg-gray-400/10';
     }
   };
 
   const getStatusIcon = (status: string | null) => {
-    switch(status) {
-      case 'active': return <Activity className="w-3 h-3" />;
-      case 'completed': return <Package className="w-3 h-3" />;
-      case 'hold': return <Clock className="w-3 h-3" />;
+    switch(status?.toLowerCase()) {
+      case 'active': 
+      case 'in transit':
+      case 'on ship': return <Activity className="w-3 h-3" />;
+      case 'completed': 
+      case 'delivered':
+      case 'discharged': return <Package className="w-3 h-3" />;
+      case 'hold': 
+      case 'on hold': return <Clock className="w-3 h-3" />;
+      case 'available':
+      case 'ready for pickup': return <Truck className="w-3 h-3" />;
       default: return <Ship className="w-3 h-3" />;
     }
   };
