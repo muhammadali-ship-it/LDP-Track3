@@ -418,12 +418,41 @@ export function registerRoutes(app: Express): Server {
   // Get containers filtered by user's tags (only truly active shipments)
   app.get('/api/containers', async (req, res) => {
     try {
-      // Filter for truly active containers only:
+      // Filter for truly active containers only based on multiple criteria:
       // 1. Not delivered (pod_full_out_at IS NULL)
-      // 2. Either not arrived yet OR arrived recently (within 30 days)
-      // 3. Exclude containers with invalid/future dates
+      // 2. Has recent activity OR future ETA
+      // 3. Exclude old arrivals (more than 14 days ago)
       const result = await db.execute(sql`
-        SELECT DISTINCT 
+        WITH active_containers AS (
+          SELECT DISTINCT 
+            c.id,
+            c.shipment_id,
+            c.bol_number,
+            c.container_number,
+            c.customer_name,
+            c.tags,
+            c.shipping_line_name,
+            c.pol_port_name,
+            c.pod_port_name,
+            c.destination_name,
+            c.pod_eta_at,
+            c.status,
+            c.equipment_type,
+            c.last_free_day_on,
+            c.pickup_appointment_at,
+            c.available_for_pickup,
+            c.pod_ata_at,
+            MAX(ce.timestamp) as last_event
+          FROM containers c
+          LEFT JOIN container_events ce ON ce.container_id = c.id
+          WHERE c.tags IS NOT NULL
+            AND c.pod_full_out_at IS NULL
+          GROUP BY c.id, c.shipment_id, c.bol_number, c.container_number, c.customer_name,
+                   c.tags, c.shipping_line_name, c.pol_port_name, c.pod_port_name,
+                   c.destination_name, c.pod_eta_at, c.status, c.equipment_type,
+                   c.last_free_day_on, c.pickup_appointment_at, c.available_for_pickup, c.pod_ata_at
+        )
+        SELECT 
           id,
           shipment_id,
           bol_number,
@@ -440,17 +469,20 @@ export function registerRoutes(app: Express): Server {
           last_free_day_on,
           pickup_appointment_at,
           available_for_pickup
-        FROM containers 
-        WHERE tags IS NOT NULL
-          AND pod_full_out_at IS NULL
-          AND bol_number != 'COSU6415077860'
-          AND (
-            pod_ata_at IS NULL 
-            OR (
-              pod_ata_at < NOW()::text 
-              AND pod_ata_at > (NOW() - INTERVAL '30 days')::text
-            )
-          )
+        FROM active_containers
+        WHERE (
+          -- Not yet arrived at destination
+          pod_ata_at IS NULL
+          OR
+          -- Arrived within last 14 days
+          (pod_ata_at IS NOT NULL AND pod_ata_at::timestamp > NOW() - INTERVAL '14 days')
+          OR
+          -- Has future ETA (still expected)
+          (pod_eta_at IS NOT NULL AND pod_eta_at::timestamp > NOW())
+          OR
+          -- Has recent events (within 30 days)
+          (last_event IS NOT NULL AND last_event::timestamp > NOW() - INTERVAL '30 days')
+        )
         ORDER BY pod_eta_at DESC
         LIMIT 200
       `);
