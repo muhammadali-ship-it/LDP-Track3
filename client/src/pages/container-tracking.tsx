@@ -23,6 +23,7 @@ import {
   Anchor,
   Navigation
 } from "lucide-react";
+import ShipmentMap from "@/components/ShipmentMap";
 
 export default function ContainerTracking() {
   const [selectedShipment, setSelectedShipment] = useState<any>(null);
@@ -325,16 +326,77 @@ export default function ContainerTracking() {
         <div className="flex-1 bg-[#0f1419] overflow-y-auto">
           {selectedShipment ? (
             <div className="p-6">
-              {/* Simple Shipment Header */}
+              {/* Terminal49 Style Shipment Header */}
               <div className="mb-6">
-                <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center justify-between mb-4">
                   <h2 className="text-2xl font-bold text-white">Shipment Details</h2>
                   <Badge className={`${getStatusColor(selectedShipment.status)} border-0`}>
                     {selectedShipment.status || 'pending'}
                   </Badge>
                 </div>
-                <p className="text-gray-400">BOL: {selectedShipment.bol_number}</p>
-                <p className="text-gray-400 text-sm mt-1">{selectedShipment.customer_name}</p>
+                <p className="text-gray-400 text-sm mb-2">BOL: {selectedShipment.bol_number}</p>
+                <p className="text-gray-400 text-sm">{selectedShipment.customer_name}</p>
+                
+                {/* Reference Numbers */}
+                {selectedShipment.containers.length > 0 && selectedShipment.containers[0]?.ref_numbers && (
+                  <div className="mt-4">
+                    <p className="text-gray-400 text-xs mb-2">Reference Numbers</p>
+                    <div className="flex flex-wrap gap-1">
+                      {(() => {
+                        try {
+                          const refs = JSON.parse(selectedShipment.containers[0].ref_numbers);
+                          return Array.isArray(refs) ? refs.map((ref: string, idx: number) => (
+                            <Badge key={idx} variant="outline" className="text-blue-400 border-blue-400/30 text-xs">
+                              {ref}
+                            </Badge>
+                          )) : [
+                            <Badge key={0} variant="outline" className="text-blue-400 border-blue-400/30 text-xs">
+                              {selectedShipment.containers[0].ref_numbers}
+                            </Badge>
+                          ];
+                        } catch {
+                          return [
+                            <Badge key={0} variant="outline" className="text-blue-400 border-blue-400/30 text-xs">
+                              {selectedShipment.containers[0].ref_numbers}
+                            </Badge>
+                          ];
+                        }
+                      })()} 
+                    </div>
+                  </div>
+                )}
+                
+                {/* Tags */}
+                {selectedShipment.tags && selectedShipment.tags.length > 0 && (
+                  <div className="mt-3">
+                    <p className="text-gray-400 text-xs mb-2">Tags</p>
+                    <div className="flex flex-wrap gap-1">
+                      {selectedShipment.tags.map((tag: string, idx: number) => (
+                        <Badge key={idx} className="bg-blue-600/20 text-blue-400 border-blue-600/30 text-xs">
+                          {tag.replace(/^(CUS|SR|CR|OF)-/, '').replace(/"/g, '').trim()}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                
+                {/* Steamship Line and Rail Carrier */}
+                <div className="grid grid-cols-2 gap-4 mt-4">
+                  <div>
+                    <p className="text-gray-400 text-xs mb-1">Steamship Line</p>
+                    <p className="text-white text-sm font-medium">
+                      {selectedShipment.shipping_line_name ? (
+                        `${selectedShipment.containers.length > 0 && selectedShipment.containers[0]?.shipping_line_scac || 'OOCL'} ${selectedShipment.shipping_line_name}`
+                      ) : 'N/A'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-gray-400 text-xs mb-1">Rail Carrier</p>
+                    <p className="text-white text-sm font-medium">
+                      {selectedShipment.containers.length > 0 && selectedShipment.containers[0]?.rail_carrier_name || '-'}
+                    </p>
+                  </div>
+                </div>
               </div>
 
               {/* Route Info */}
@@ -380,6 +442,30 @@ export default function ContainerTracking() {
                 </Card>
               </div>
 
+              {/* Shipment Route Map */}
+              <Card className="bg-[#1a1f2e] border-gray-800 mb-6">
+                <CardContent className="p-0">
+                  <div className="relative">
+                    <div className="h-64 bg-gray-800 rounded-lg overflow-hidden">
+                      <ShipmentMap shipment={selectedShipment.containers[0] || selectedShipment} />
+                    </div>
+                    {/* Map Legend */}
+                    <div className="absolute bottom-3 left-3 right-3 flex justify-between items-end">
+                      <div className="flex space-x-3">
+                        <div className="bg-black/50 backdrop-blur-sm rounded px-2 py-1 flex items-center space-x-1">
+                          <div className="w-2 h-2 rounded-full bg-green-500"></div>
+                          <span className="text-xs text-gray-300">{selectedShipment.pol_port_name || 'Origin'}</span>
+                        </div>
+                        <div className="bg-black/50 backdrop-blur-sm rounded px-2 py-1 flex items-center space-x-1">
+                          <div className="w-2 h-2 rounded-full bg-red-500"></div>
+                          <span className="text-xs text-gray-300">{selectedShipment.pod_port_name || 'Destination'}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
               {/* Recent Activity */}
               <Card className="bg-[#1a1f2e] border-gray-800 mb-6">
                 <CardHeader className="border-b border-gray-800">
@@ -412,20 +498,10 @@ export default function ContainerTracking() {
               {/* Containers List */}
               <Card className="bg-[#1a1f2e] border-gray-800">
                 <CardHeader className="border-b border-gray-800">
-                  <div className="flex items-center justify-between">
                     <CardTitle className="text-white text-lg flex items-center">
                       <ContainerIcon className="w-5 h-5 mr-2 text-blue-400" />
                       Containers ({selectedShipment.containers.length})
                     </CardTitle>
-                    <Button 
-                      size="sm" 
-                      className="bg-blue-600 hover:bg-blue-700 text-xs"
-                      onClick={() => window.open(`/shipments/${selectedShipment.shipment_id}`, '_blank')}
-                    >
-                      <Eye className="w-3 h-3 mr-1" />
-                      View Details
-                    </Button>
-                  </div>
                 </CardHeader>
                 <CardContent className="p-0">
                   <div className="overflow-x-auto">
