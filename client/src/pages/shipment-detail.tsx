@@ -281,14 +281,13 @@ export default function ShipmentDetail() {
                       </div>
                       
                       {/* Display holds if present - Terminal49 format */}
-                      {(holds.length > 0 || container.holds_at_pod_terminal) && (
+                      {holds.length > 0 && (
                         <div className="flex gap-2 mb-2">
-                          <Badge className="bg-red-100 text-red-700 text-xs px-2 py-1">
-                            Other: hold
-                          </Badge>
-                          <Badge className="bg-red-100 text-red-700 text-xs px-2 py-1">
-                            Freight: hold
-                          </Badge>
+                          {holds.map((hold: any, holdIdx: number) => (
+                            <Badge key={holdIdx} className="bg-red-100 text-red-700 text-xs px-2 py-1">
+                              {hold.type || 'Other'}: {hold.status || 'hold'}
+                            </Badge>
+                          ))}
                         </div>
                       )}
                       

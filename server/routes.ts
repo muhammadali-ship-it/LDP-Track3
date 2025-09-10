@@ -302,11 +302,14 @@ export function registerRoutes(app: Express): Server {
       
       // Get all events for these containers
       const containerIds = containersResult.rows.map(c => (c as any).id);
-      const eventsResult = await db.execute(sql`
-        SELECT * FROM container_events 
-        WHERE container_id = ANY(${containerIds})
-        ORDER BY timestamp DESC
-      `);
+      let eventsResult = { rows: [] };
+      if (containerIds.length > 0) {
+        eventsResult = await db.execute(sql`
+          SELECT * FROM container_events 
+          WHERE container_id IN (${sql.join(containerIds.map(id => sql`${id}`), sql`, `)})
+          ORDER BY timestamp DESC
+        `);
+      }
       
       res.json({
         containers: containersResult.rows,
