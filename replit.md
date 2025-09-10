@@ -1,6 +1,6 @@
 # Overview
 
-SecureGateway is a modern, enterprise-grade web application that serves as a secure portal management system with role-based access control. The application provides a centralized gateway for accessing multiple web applications through a single, authenticated interface. It features Google OAuth authentication, admin controls for user and portal management, and a futuristic UI with particle effects and neumorphic design elements.
+LDP Track is a modern container tracking and logistics dashboard application. The application provides real-time monitoring of shipments, container tracking, and cargo transportation management. It features a clean, modern UI with container/logistics theme and orange/red color scheme for optimal user experience.
 
 **Current Domains:**
 - Production: voyagerldp.replit.app (primary domain for all OAuth operations)
