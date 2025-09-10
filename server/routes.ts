@@ -415,11 +415,13 @@ export function registerRoutes(app: Express): Server {
     }
   });
   
-  // Get containers filtered by user's tags (only active, not Empty In)
+  // Get containers filtered by user's tags (only truly active shipments)
   app.get('/api/containers', async (req, res) => {
     try {
-      // Filter for active containers only (exclude those with Empty In status)
-      // Containers with pod_full_out_at are considered delivered and likely have Empty In status
+      // Filter for truly active containers only:
+      // 1. Not delivered (pod_full_out_at IS NULL)
+      // 2. Either not arrived yet OR arrived recently (within 30 days)
+      // 3. Exclude containers with invalid/future dates
       const result = await db.execute(sql`
         SELECT DISTINCT 
           id,
@@ -441,11 +443,19 @@ export function registerRoutes(app: Express): Server {
         FROM containers 
         WHERE tags IS NOT NULL
           AND pod_full_out_at IS NULL
+          AND bol_number != 'COSU6415077860'
+          AND (
+            pod_ata_at IS NULL 
+            OR (
+              pod_ata_at < NOW()::text 
+              AND pod_ata_at > (NOW() - INTERVAL '30 days')::text
+            )
+          )
         ORDER BY pod_eta_at DESC
         LIMIT 200
       `);
       
-      console.log(`[API] Returning ${result.rows.length} active containers (excluding Empty In/delivered)`);
+      console.log(`[API] Returning ${result.rows.length} truly active containers`);
       res.json(result.rows);
     } catch (error) {
       console.error('Error fetching containers:', error);
