@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,7 +37,12 @@ import {
   LogOut,
   Container as ContainerIcon,
   FileText,
-  Bell
+  Bell,
+  Terminal,
+  RefreshCw,
+  Trash,
+  Download,
+  Loader2
 } from "lucide-react";
 
 export default function AdminPanel() {
@@ -46,17 +51,75 @@ export default function AdminPanel() {
   const [selectedShipment, setSelectedShipment] = useState<any>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
-  const [activeSection, setActiveSection] = useState<"dashboard" | "tracking" | "shipments" | "users" | "settings">("tracking");
+  const [activeSection, setActiveSection] = useState<"dashboard" | "tracking" | "shipments" | "users" | "logs" | "settings">("tracking");
+  const [isImporting, setIsImporting] = useState(false);
+  const [isClearing, setIsClearing] = useState(false);
   const itemsPerPage = 10;
 
   // Fetch all containers/shipments
-  const { data: containers = [], isLoading: loadingContainers } = useQuery({
+  const { data: containers = [], isLoading: loadingContainers, refetch: refetchContainers } = useQuery({
     queryKey: ['/api/admin/containers'],
   });
 
   // Fetch all users
   const { data: users = [], isLoading: loadingUsers } = useQuery({
     queryKey: ['/api/admin/users'],
+  });
+
+  // Fetch API logs
+  const { data: logs = [], isLoading: loadingLogs, refetch: refetchLogs } = useQuery({
+    queryKey: ['/api/admin/logs'],
+    refetchInterval: activeSection === 'logs' ? 2000 : false, // Auto-refresh logs every 2 seconds when viewing
+  });
+
+  // Clear data mutation
+  const clearDataMutation = useMutation({
+    mutationFn: async () => {
+      setIsClearing(true);
+      return await apiRequest('POST', '/api/admin/clear-data');
+    },
+    onSuccess: () => {
+      toast({ 
+        title: "Data Cleared", 
+        description: "All container data has been cleared successfully" 
+      });
+      refetchContainers();
+      refetchLogs();
+      setIsClearing(false);
+    },
+    onError: (error) => {
+      toast({ 
+        title: "Failed to clear data", 
+        description: error.message,
+        variant: "destructive" 
+      });
+      setIsClearing(false);
+    }
+  });
+
+  // Import Terminal 49 data mutation
+  const importDataMutation = useMutation({
+    mutationFn: async () => {
+      setIsImporting(true);
+      return await apiRequest('POST', '/api/admin/import-terminal49');
+    },
+    onSuccess: () => {
+      toast({ 
+        title: "Import Started", 
+        description: "Terminal 49 data import has been initiated. Check logs for progress." 
+      });
+      refetchContainers();
+      refetchLogs();
+      setIsImporting(false);
+    },
+    onError: (error) => {
+      toast({ 
+        title: "Import failed", 
+        description: error.message,
+        variant: "destructive" 
+      });
+      setIsImporting(false);
+    }
   });
 
   // Group containers by BOL number
@@ -129,12 +192,43 @@ export default function AdminPanel() {
     });
   };
 
+  const formatDateTime = (date: Date | string) => {
+    const d = typeof date === 'string' ? new Date(date) : date;
+    return d.toLocaleString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit'
+    });
+  };
+
   const getStatusColor = (status: string | null) => {
     switch(status) {
       case 'active': return 'text-green-400 bg-green-400/10';
       case 'completed': return 'text-blue-400 bg-blue-400/10';
       case 'hold': return 'text-yellow-400 bg-yellow-400/10';
       default: return 'text-gray-400 bg-gray-400/10';
+    }
+  };
+
+  const getLogTypeColor = (type: string) => {
+    switch(type) {
+      case 'api': return 'text-blue-400 bg-blue-400/10';
+      case 'webhook': return 'text-purple-400 bg-purple-400/10';
+      case 'import': return 'text-green-400 bg-green-400/10';
+      case 'error': return 'text-red-400 bg-red-400/10';
+      default: return 'text-gray-400 bg-gray-400/10';
+    }
+  };
+
+  const getLogIcon = (type: string) => {
+    switch(type) {
+      case 'api': return <Terminal className="w-3 h-3" />;
+      case 'webhook': return <Bell className="w-3 h-3" />;
+      case 'import': return <Download className="w-3 h-3" />;
+      case 'error': return <AlertCircle className="w-3 h-3" />;
+      default: return <FileText className="w-3 h-3" />;
     }
   };
 
@@ -227,6 +321,23 @@ export default function AdminPanel() {
             </button>
             
             <button
+              onClick={() => setActiveSection("logs")}
+              className={`w-full flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors ${
+                activeSection === "logs" 
+                  ? "bg-orange-600/20 text-orange-400" 
+                  : "text-gray-400 hover:bg-gray-800 hover:text-white"
+              }`}
+            >
+              <Terminal className="w-5 h-5" />
+              <span>API & Logs</span>
+              {logs.length > 0 && (
+                <Badge className="ml-auto bg-orange-600/20 text-orange-400 border-0 text-xs">
+                  {logs.length}
+                </Badge>
+              )}
+            </button>
+            
+            <button
               onClick={() => setActiveSection("users")}
               className={`w-full flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors ${
                 activeSection === "users" 
@@ -266,7 +377,7 @@ export default function AdminPanel() {
 
       {/* Main Content */}
       <div className="flex-1 flex">
-        {/* Shipments List (for tracking section) */}
+        {/* Tracking Section */}
         {activeSection === "tracking" && (
           <>
             <div className="w-96 bg-[#1a1f2e] border-r border-gray-800 flex flex-col">
@@ -494,6 +605,144 @@ export default function AdminPanel() {
           </>
         )}
 
+        {/* API & Logs Section */}
+        {activeSection === "logs" && (
+          <div className="flex-1 p-6 overflow-y-auto">
+            <div className="mb-6">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-2xl font-bold text-white">API & Webhook Logs</h2>
+                <div className="flex gap-2">
+                  <Button
+                    onClick={() => clearDataMutation.mutate()}
+                    disabled={isClearing}
+                    className="bg-red-600 hover:bg-red-700"
+                  >
+                    {isClearing ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Clearing...
+                      </>
+                    ) : (
+                      <>
+                        <Trash className="w-4 h-4 mr-2" />
+                        Clear Data
+                      </>
+                    )}
+                  </Button>
+                  <Button
+                    onClick={() => importDataMutation.mutate()}
+                    disabled={isImporting}
+                    className="bg-green-600 hover:bg-green-700"
+                  >
+                    {isImporting ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Importing...
+                      </>
+                    ) : (
+                      <>
+                        <Download className="w-4 h-4 mr-2" />
+                        Import Terminal 49
+                      </>
+                    )}
+                  </Button>
+                  <Button
+                    onClick={() => refetchLogs()}
+                    className="bg-blue-600 hover:bg-blue-700"
+                  >
+                    <RefreshCw className="w-4 h-4 mr-2" />
+                    Refresh Logs
+                  </Button>
+                </div>
+              </div>
+              
+              <Card className="bg-[#1a1f2e] border-gray-800">
+                <CardContent className="p-4">
+                  <div className="grid grid-cols-4 gap-4">
+                    <div>
+                      <div className="text-xs text-gray-400">Total Logs</div>
+                      <div className="text-2xl font-bold text-white">{logs.length}</div>
+                    </div>
+                    <div>
+                      <div className="text-xs text-gray-400">API Calls</div>
+                      <div className="text-2xl font-bold text-blue-400">
+                        {logs.filter((l: any) => l.type === 'api').length}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-xs text-gray-400">Webhooks</div>
+                      <div className="text-2xl font-bold text-purple-400">
+                        {logs.filter((l: any) => l.type === 'webhook').length}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-xs text-gray-400">Errors</div>
+                      <div className="text-2xl font-bold text-red-400">
+                        {logs.filter((l: any) => l.type === 'error').length}
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Logs List */}
+            <Card className="bg-[#1a1f2e] border-gray-800">
+              <CardHeader>
+                <CardTitle className="text-white">Recent Activity</CardTitle>
+                <CardDescription className="text-gray-400">
+                  Real-time API calls, webhooks, and system events
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-2 max-h-[600px] overflow-y-auto">
+                  {loadingLogs ? (
+                    <div className="text-gray-400 text-center py-8">Loading logs...</div>
+                  ) : logs.length === 0 ? (
+                    <div className="text-gray-400 text-center py-8">No logs available</div>
+                  ) : (
+                    logs.map((log: any, idx: number) => (
+                      <div key={idx} className="p-3 bg-[#0f1419] rounded-lg">
+                        <div className="flex items-start justify-between">
+                          <div className="flex items-start space-x-2">
+                            <Badge className={`${getLogTypeColor(log.type)} border-0 text-xs flex items-center gap-1`}>
+                              {getLogIcon(log.type)}
+                              {log.type}
+                            </Badge>
+                            <div>
+                              <div className="text-sm text-white font-medium">
+                                {log.method && `${log.method} `}
+                                {log.path || log.message}
+                              </div>
+                              {log.status && (
+                                <Badge className={`${
+                                  log.status >= 200 && log.status < 300 ? 'bg-green-400/10 text-green-400' :
+                                  log.status >= 400 ? 'bg-red-400/10 text-red-400' :
+                                  'bg-yellow-400/10 text-yellow-400'
+                                } border-0 text-xs mt-1`}>
+                                  Status: {log.status}
+                                </Badge>
+                              )}
+                              {log.data && (
+                                <div className="mt-2 p-2 bg-gray-900 rounded text-xs text-gray-400 font-mono overflow-x-auto">
+                                  <pre>{JSON.stringify(log.data, null, 2)}</pre>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                          <div className="text-xs text-gray-500">
+                            {formatDateTime(log.timestamp)}
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
         {/* Dashboard Section */}
         {activeSection === "dashboard" && (
           <div className="flex-1 p-6 overflow-y-auto">
@@ -590,7 +839,7 @@ export default function AdminPanel() {
           </div>
         )}
 
-        {/* Other sections can be added here */}
+        {/* Other sections */}
         {activeSection === "shipments" && (
           <div className="flex-1 p-6 overflow-y-auto">
             <h2 className="text-2xl font-bold text-white mb-6">All Shipments</h2>

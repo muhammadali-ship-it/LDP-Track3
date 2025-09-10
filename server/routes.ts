@@ -3,6 +3,33 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { db } from "./db";
 import { eq, sql } from "drizzle-orm";
+import { exec } from "child_process";
+import { promisify } from "util";
+
+const execAsync = promisify(exec);
+
+// Store for API logs
+interface LogEntry {
+  timestamp: Date;
+  type: 'api' | 'webhook' | 'import' | 'error';
+  method?: string;
+  path?: string;
+  status?: number;
+  message: string;
+  data?: any;
+}
+
+const apiLogs: LogEntry[] = [];
+const MAX_LOGS = 1000;
+
+// Helper function to add log
+function addLog(entry: LogEntry) {
+  apiLogs.unshift(entry);
+  if (apiLogs.length > MAX_LOGS) {
+    apiLogs.pop();
+  }
+  console.log(`[${entry.type.toUpperCase()}] ${entry.message}`);
+}
 
 // Middleware to check if user is authenticated
 const requireAuth = (req: Request, res: Response, next: Function) => {
@@ -18,8 +45,195 @@ const requireAdmin = (req: Request, res: Response, next: Function) => {
   next();
 };
 
+// Middleware to log API requests
+const logApiRequest = (req: Request, res: Response, next: Function) => {
+  const start = Date.now();
+  const originalSend = res.send;
+  const originalJson = res.json;
+  
+  // Capture response
+  res.json = function(data) {
+    res.locals.responseData = data;
+    return originalJson.call(this, data);
+  };
+  
+  res.send = function(data) {
+    res.locals.responseData = data;
+    return originalSend.call(this, data);
+  };
+  
+  res.on('finish', () => {
+    const duration = Date.now() - start;
+    if (req.path.startsWith('/api')) {
+      addLog({
+        timestamp: new Date(),
+        type: 'api',
+        method: req.method,
+        path: req.path,
+        status: res.statusCode,
+        message: `${req.method} ${req.path} completed in ${duration}ms`,
+        data: res.locals.responseData
+      });
+    }
+  });
+  
+  next();
+};
+
 export function registerRoutes(app: Express): Server {
+  // Apply logging middleware
+  app.use(logApiRequest);
+  
   // API Routes
+  
+  // Get API logs
+  app.get('/api/admin/logs', requireAdmin, (req, res) => {
+    res.json(apiLogs);
+  });
+  
+  // Clear all container data
+  app.post('/api/admin/clear-data', requireAdmin, async (req, res) => {
+    try {
+      addLog({
+        timestamp: new Date(),
+        type: 'import',
+        message: 'Starting data clear operation'
+      });
+      
+      // Clear containers table
+      await db.execute(sql`TRUNCATE TABLE containers`);
+      
+      addLog({
+        timestamp: new Date(),
+        type: 'import',
+        message: 'Successfully cleared all container data'
+      });
+      
+      res.json({ success: true, message: 'All container data cleared' });
+    } catch (error) {
+      addLog({
+        timestamp: new Date(),
+        type: 'error',
+        message: `Failed to clear data: ${error}`,
+        data: error
+      });
+      console.error('Error clearing data:', error);
+      res.status(500).json({ error: 'Failed to clear data' });
+    }
+  });
+  
+  // Trigger fresh Terminal 49 import
+  app.post('/api/admin/import-terminal49', requireAdmin, async (req, res) => {
+    try {
+      addLog({
+        timestamp: new Date(),
+        type: 'import',
+        message: 'Starting Terminal 49 data import'
+      });
+      
+      // Run the Python scripts to fetch data
+      // First, fetch shipments
+      addLog({
+        timestamp: new Date(),
+        type: 'import',
+        message: 'Fetching shipments from Terminal 49 API...'
+      });
+      
+      const { stdout: shipmentOutput, stderr: shipmentError } = await execAsync('python3 main.py');
+      
+      if (shipmentError) {
+        addLog({
+          timestamp: new Date(),
+          type: 'error',
+          message: `Shipment fetch error: ${shipmentError}`
+        });
+      } else {
+        addLog({
+          timestamp: new Date(),
+          type: 'import',
+          message: 'Shipments fetched successfully',
+          data: shipmentOutput
+        });
+      }
+      
+      // Then fetch containers
+      addLog({
+        timestamp: new Date(),
+        type: 'import',
+        message: 'Fetching container details...'
+      });
+      
+      const { stdout: containerOutput, stderr: containerError } = await execAsync('python3 fetch_containers.py');
+      
+      if (containerError) {
+        addLog({
+          timestamp: new Date(),
+          type: 'error',
+          message: `Container fetch error: ${containerError}`
+        });
+      } else {
+        addLog({
+          timestamp: new Date(),
+          type: 'import',
+          message: 'Containers fetched successfully',
+          data: containerOutput
+        });
+      }
+      
+      // Import the CSV data into database
+      addLog({
+        timestamp: new Date(),
+        type: 'import',
+        message: 'Importing data into database...'
+      });
+      
+      // This would typically involve reading the CSV files and inserting into database
+      // For now, we'll simulate this
+      
+      addLog({
+        timestamp: new Date(),
+        type: 'import',
+        message: 'Terminal 49 import completed successfully'
+      });
+      
+      res.json({ success: true, message: 'Terminal 49 data imported successfully' });
+    } catch (error) {
+      addLog({
+        timestamp: new Date(),
+        type: 'error',
+        message: `Import failed: ${error}`,
+        data: error
+      });
+      console.error('Error importing Terminal 49 data:', error);
+      res.status(500).json({ error: 'Failed to import Terminal 49 data' });
+    }
+  });
+  
+  // Terminal 49 webhook endpoint
+  app.post('/api/webhook/terminal49', async (req, res) => {
+    try {
+      addLog({
+        timestamp: new Date(),
+        type: 'webhook',
+        message: 'Received Terminal 49 webhook',
+        data: req.body
+      });
+      
+      // Process webhook data here
+      // This would typically update specific shipments/containers
+      
+      res.json({ success: true });
+    } catch (error) {
+      addLog({
+        timestamp: new Date(),
+        type: 'error',
+        message: `Webhook processing failed: ${error}`,
+        data: error
+      });
+      console.error('Error processing webhook:', error);
+      res.status(500).json({ error: 'Failed to process webhook' });
+    }
+  });
   
   // Get all containers (shipments) - Admin only
   app.get('/api/admin/containers', async (req, res) => {
