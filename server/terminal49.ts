@@ -125,7 +125,7 @@ export class Terminal49Client {
         if (nextUrl && pageShipments.length > 0) {
           pageUrl = nextUrl.startsWith('http') ? nextUrl : `https://api.terminal49.com${nextUrl}`;
           // Ensure include parameter is preserved
-          if (!pageUrl.includes('include=containers')) {
+          if (pageUrl && !pageUrl.includes('include=containers')) {
             pageUrl += '&include=containers';
           }
         } else {
@@ -275,7 +275,7 @@ export class Terminal49Client {
             await db.execute(sql`
               INSERT INTO containers (
                 id, shipment_id, bol_number, container_number, 
-                customer_name, tags, shipping_line_name, shipping_line_scac,
+                customer_name, tags, ref_numbers, shipping_line_name, shipping_line_scac,
                 pol_port_name, pol_port_locode, pol_etd_at, pol_atd_at,
                 pod_port_name, pod_port_locode, pod_eta_at, pod_ata_at,
                 destination_name, destination_locode, destination_eta_at, destination_ata_at,
@@ -290,20 +290,21 @@ export class Terminal49Client {
                 ${containerAttrs.number || `CONT_${containerId.substring(0, 10)}`},
                 ${attributes.customer_name || 'Unknown'},
                 ${JSON.stringify(attributes.tags || [])},
-                ${attributes.shipping_line_name || ''},
-                ${attributes.shipping_line_scac || ''},
-                ${attributes.pol_port_name || ''},
-                ${attributes.pol_port_locode || ''},
-                ${attributes.pol_etd_at || null},
-                ${attributes.pol_atd_at || null},
-                ${attributes.pod_port_name || ''},
-                ${attributes.pod_port_locode || ''},
+                ${JSON.stringify(attributes.ref_numbers || [])},
+                ${attributes.shipping_line_name || containerAttrs.shipping_line_name || ''},
+                ${attributes.shipping_line_scac || containerAttrs.shipping_line_scac || ''},
+                ${attributes.port_of_lading_name || containerAttrs.pol_port_name || ''},
+                ${attributes.port_of_lading_locode || containerAttrs.pol_port_locode || ''},
+                ${containerAttrs.pol_etd_at || attributes.pol_etd_at || null},
+                ${containerAttrs.pol_atd_at || attributes.pol_atd_at || null},
+                ${attributes.port_of_discharge_name || containerAttrs.pod_port_name || ''},
+                ${attributes.port_of_discharge_locode || containerAttrs.pod_port_locode || ''},
                 ${attributes.pod_eta_at || containerAttrs.pod_eta_at || null},
                 ${attributes.pod_ata_at || containerAttrs.pod_ata_at || null},
-                ${attributes.destination_name || ''},
-                ${attributes.destination_locode || ''},
-                ${attributes.destination_eta_at || null},
-                ${attributes.destination_ata_at || null},
+                ${containerAttrs.destination_name || attributes.destination_name || ''},
+                ${containerAttrs.destination_locode || attributes.destination_locode || ''},
+                ${containerAttrs.destination_eta_at || attributes.destination_eta_at || null},
+                ${containerAttrs.destination_ata_at || attributes.destination_ata_at || null},
                 ${containerAttrs.status || attributes.status || 'active'},
                 ${containerAttrs.equipment_type || containerAttrs.size_type || '40HC'},
                 ${containerAttrs.available_for_pickup || false},
@@ -316,6 +317,9 @@ export class Terminal49Client {
                 ${containerAttrs.available_for_pickup !== undefined}
               ) ON CONFLICT (id) DO UPDATE SET
                 container_number = EXCLUDED.container_number,
+                ref_numbers = EXCLUDED.ref_numbers,
+                pol_port_name = EXCLUDED.pol_port_name,
+                pod_port_name = EXCLUDED.pod_port_name,
                 status = EXCLUDED.status,
                 pod_eta_at = EXCLUDED.pod_eta_at,
                 pod_ata_at = EXCLUDED.pod_ata_at,
@@ -340,6 +344,10 @@ export class Terminal49Client {
             const eventAttrs = event.attributes || {};
             
             try {
+              // Extract event type correctly from Terminal49 data structure
+              const eventType = eventAttrs.event || eventAttrs.event_type || 'unknown';
+              const eventDescription = this.getEventDescription(eventType) || '';
+              
               await db.execute(sql`
                 INSERT INTO container_events (
                   id, container_id, shipment_id, event_type, description,
@@ -349,13 +357,13 @@ export class Terminal49Client {
                   ${event.id},
                   ${containerId},
                   ${shipment.id},
-                  ${eventAttrs.event_type || 'unknown'},
-                  ${eventAttrs.event_description || ''},
-                  ${eventAttrs.location || ''},
+                  ${eventType},
+                  ${eventDescription},
+                  ${eventAttrs.location || eventAttrs.port?.name || ''},
                   ${eventAttrs.timestamp || null},
                   ${eventAttrs.vessel?.name || ''},
                   ${eventAttrs.vessel?.voyage_number || ''},
-                  ${eventAttrs.terminal?.name || ''},
+                  ${eventAttrs.terminal?.name || eventAttrs.port?.name || ''},
                   ${JSON.stringify(eventAttrs)}
                 ) ON CONFLICT (id) DO UPDATE SET
                   event_type = EXCLUDED.event_type,
