@@ -714,29 +714,19 @@ export default function ContainerTracking() {
                                     FMS FIRMS: Y357
                                   </div>
 
-                                  {/* Hold badges - Terminal49 style */}
-                                  <div className="flex flex-wrap gap-1">
-                                    {holds.length > 0 ? holds.map((hold: any, holdIdx: number) => (
-                                      <Badge key={holdIdx} className="bg-red-500 text-white text-xs px-2 py-0.5">
-                                        {hold.name === 'freight' ? 'Freight hold' : 
-                                         hold.name === 'customs' ? 'Other hold' :
-                                         hold.name === 'other' ? 'Other hold' :
-                                         `${hold.name} hold`}
-                                      </Badge>
-                                    )) : (
-                                      <>
-                                        <Badge className="bg-red-500 text-white text-xs px-2 py-0.5">
-                                          Freight hold
+                                  {/* Hold badges - Terminal49 style - Only show if holds exist */}
+                                  {holds.length > 0 && (
+                                    <div className="flex flex-wrap gap-1">
+                                      {holds.map((hold: any, holdIdx: number) => (
+                                        <Badge key={holdIdx} className="bg-red-500 text-white text-xs px-2 py-0.5">
+                                          {hold.name === 'freight' ? 'Freight hold' : 
+                                           hold.name === 'customs' ? 'Other hold' :
+                                           hold.name === 'other' ? 'Other hold' :
+                                           `${hold.name} hold`}
                                         </Badge>
-                                        <Badge className="bg-red-500 text-white text-xs px-2 py-0.5">
-                                          Other hold
-                                        </Badge>
-                                        <Badge className="bg-red-500 text-white text-xs px-2 py-0.5">
-                                          Other hold
-                                        </Badge>
-                                      </>
-                                    )}
-                                  </div>
+                                      ))}
+                                    </div>
+                                  )}
 
                                   {/* LFD - Last Free Day */}
                                   {container.last_free_day_on && (
