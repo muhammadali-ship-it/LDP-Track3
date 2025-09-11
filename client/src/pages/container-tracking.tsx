@@ -577,7 +577,14 @@ export default function ContainerTracking() {
                       <span className="text-gray-400 text-xs uppercase">ETA</span>
                       <Calendar className="w-4 h-4 text-orange-400" />
                     </div>
-                    <div className="text-white font-semibold text-sm">{formatDate(selectedShipment.pod_eta_at)}</div>
+                    <div className="text-white font-semibold text-sm">
+                      {formatDate(
+                        selectedShipment.pod_eta_at || 
+                        (selectedShipment.containers[0]?.pod_eta_at) ||
+                        (selectedShipment.containers[0]?.destination_eta_at) ||
+                        null
+                      )}
+                    </div>
                   </CardContent>
                 </Card>
 
@@ -764,9 +771,6 @@ export default function ContainerTracking() {
                                         <span className="text-gray-400">not delivered</span>
                                       </div>
                                     </div>
-                                    <button className="bg-blue-500 text-white text-xs px-3 py-1 rounded hover:bg-blue-600">
-                                      Mark as Delivered
-                                    </button>
                                   </div>
                                 </div>
                               </td>
@@ -785,7 +789,7 @@ export default function ContainerTracking() {
                                 </Badge>
                               </td>
                               <td className="py-3 px-4 text-sm text-gray-300">
-                                {formatDate(container.last_free_day_on) || 'N/A'}
+                                {container.last_free_day_on ? formatDate(container.last_free_day_on) : 'N/A'}
                               </td>
                               <td className="py-3 px-4 text-sm text-gray-300">
                                 {formatDate(container.pickup_appointment_at) || 'N/A'}

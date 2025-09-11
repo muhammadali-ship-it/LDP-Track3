@@ -315,9 +315,14 @@ export default function ShipmentDetail() {
             <CardContent className="p-6">
               <div className="text-gray-400 text-sm mb-2">ETA</div>
               <div className="text-white font-bold text-2xl">
-                {primaryContainer.pod_eta_at ? (
-                  (() => {
-                    const date = new Date(primaryContainer.pod_eta_at);
+                {(() => {
+                  const etaDate = primaryContainer.pod_eta_at || 
+                                  primaryContainer.destination_eta_at || 
+                                  (containers[0]?.pod_eta_at) ||
+                                  (containers[0]?.destination_eta_at);
+                  
+                  if (etaDate) {
+                    const date = new Date(etaDate);
                     const month = date.toLocaleDateString('en-US', { month: 'short' });
                     const day = date.getDate();
                     const year = date.getFullYear();
@@ -327,13 +332,10 @@ export default function ShipmentDetail() {
                         <div>{day}, {year}</div>
                       </div>
                     );
-                  })()
-                ) : (
-                  <div>
-                    <div>Nov</div>
-                    <div>10, 2025</div>
-                  </div>
-                )}
+                  } else {
+                    return <div>N/A</div>;
+                  }
+                })()}
               </div>
             </CardContent>
           </Card>
