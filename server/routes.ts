@@ -135,7 +135,7 @@ export function registerRoutes(app: Express): Server {
         message: 'Fetching shipments from Terminal 49 API...'
       });
       
-      const shipments = await terminal49Client.fetchAllShipments();
+      const { shipments, containers } = await terminal49Client.fetchAllShipments();
       
       addLog({
         timestamp: new Date(),
@@ -150,7 +150,7 @@ export function registerRoutes(app: Express): Server {
         message: 'Importing data into database...'
       });
       
-      const { shipmentsImported, containersImported, eventsImported } = await terminal49Client.importShipmentsToDatabase(shipments);
+      const { shipmentsImported, containersImported, eventsImported } = await terminal49Client.importShipmentsToDatabase({ shipments, containers });
       
       addLog({
         timestamp: new Date(),
@@ -318,6 +318,45 @@ export function registerRoutes(app: Express): Server {
     } catch (error) {
       console.error('Error fetching shipment details:', error);
       res.status(500).json({ error: 'Failed to fetch shipment details' });
+    }
+  });
+  
+  // Refresh shipment containers from Terminal49 API
+  app.post('/api/shipments/:mbl/refresh', requireAdmin, async (req, res) => {
+    try {
+      const { mbl } = req.params;
+      
+      addLog({
+        timestamp: new Date(),
+        type: 'api',
+        message: `Starting refresh for MBL: ${mbl}`
+      });
+      
+      // Call Terminal49 client to refresh container data
+      const result = await terminal49Client.refreshShipmentContainers(mbl);
+      
+      addLog({
+        timestamp: new Date(),
+        type: 'api',
+        message: `Refresh completed for MBL ${mbl}: ${result.message}`
+      });
+      
+      res.json({
+        success: true,
+        containersUpdated: result.containersUpdated,
+        message: result.message
+      });
+    } catch (error) {
+      addLog({
+        timestamp: new Date(),
+        type: 'error',
+        message: `Failed to refresh MBL ${req.params.mbl}: ${error}`
+      });
+      console.error('Error refreshing shipment containers:', error);
+      res.status(500).json({ 
+        error: 'Failed to refresh shipment containers',
+        details: error instanceof Error ? error.message : String(error)
+      });
     }
   });
   
@@ -658,9 +697,9 @@ export function registerRoutes(app: Express): Server {
       let csvContent = headers.join(',') + '\n';
       
       containers.forEach(container => {
-        const holds = parseHolds(container.holds_at_pod_terminal);
-        const fees = parseFees(container.fees_at_pod_terminal);
-        const daysSinceFullOut = calculateDaysSinceFullOut(container.pod_full_out_at);
+        const holds = parseHolds((container as any).holds_at_pod_terminal);
+        const fees = parseFees((container as any).fees_at_pod_terminal);
+        const daysSinceFullOut = calculateDaysSinceFullOut((container as any).pod_full_out_at);
         
         const row = [
           container.container_number || '',                    // Container
@@ -730,11 +769,11 @@ export function registerRoutes(app: Express): Server {
       console.log('[IMPORT] Starting manual Terminal49 import...');
       
       // Fetch all shipments from Terminal49
-      const shipments = await terminal49Client.fetchAllShipments();
+      const { shipments, containers } = await terminal49Client.fetchAllShipments();
       console.log(`[IMPORT] Fetched ${shipments.length} shipments from Terminal49`);
       
       // Import them to database
-      const result = await terminal49Client.importShipmentsToDatabase(shipments);
+      const result = await terminal49Client.importShipmentsToDatabase({ shipments, containers });
       console.log(`[IMPORT] Import completed:`, result);
       
       res.json({
@@ -747,7 +786,7 @@ export function registerRoutes(app: Express): Server {
       res.status(500).json({ 
         success: false, 
         error: 'Import failed', 
-        details: error.message 
+        details: error instanceof Error ? error.message : String(error) 
       });
     }
   });

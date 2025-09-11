@@ -739,6 +739,14 @@ export class Terminal49Client {
             if (attributes.pod_discharged_at !== undefined) updates.pod_discharged_at = attributes.pod_discharged_at;
             if (attributes.pod_full_out_at !== undefined) updates.pod_full_out_at = attributes.pod_full_out_at;
             if (attributes.empty_terminated_at !== undefined) updates.empty_terminated_at = attributes.empty_terminated_at;
+            // Handle holds_at_pod_terminal - store as JSON text
+            if (attributes.holds_at_pod_terminal !== undefined) {
+              updates.holds_at_pod_terminal = JSON.stringify(attributes.holds_at_pod_terminal || []);
+            }
+            // Handle fees_at_pod_terminal - store as JSON text
+            if (attributes.fees_at_pod_terminal !== undefined) {
+              updates.fees_at_pod_terminal = JSON.stringify(attributes.fees_at_pod_terminal || []);
+            }
             
             if (Object.keys(updates).length > 0) {
               // Build dynamic update query
@@ -823,6 +831,81 @@ export class Terminal49Client {
           console.error(`Error updating shipment ${shipmentId}:`, error);
         }
       }
+    }
+  }
+
+  /**
+   * Refresh container data for a specific shipment/MBL from Terminal49 API
+   * @param mbl - The Bill of Lading number
+   * @returns Number of containers updated
+   */
+  async refreshShipmentContainers(mbl: string): Promise<{ containersUpdated: number; message: string }> {
+    console.log(`Refreshing containers for MBL: ${mbl}`);
+    
+    try {
+      // First, find all containers with this BOL number
+      const existingContainers = await db.execute(sql`
+        SELECT id, shipment_id FROM containers WHERE bol_number = ${mbl}
+      `);
+      
+      if (existingContainers.rows.length === 0) {
+        return { containersUpdated: 0, message: `No containers found for MBL ${mbl}` };
+      }
+      
+      let updatedCount = 0;
+      const errors: string[] = [];
+      
+      // Fetch latest data for each container from Terminal49 API
+      for (const container of existingContainers.rows) {
+        const containerId = (container as any).id;
+        
+        try {
+          // Fetch full container details including holds
+          const containerData = await this.fetchContainer(containerId);
+          
+          if (containerData) {
+            const attributes = containerData.attributes || {};
+            
+            // Update the container with latest data, especially holds
+            const updateResult = await db.execute(sql`
+              UPDATE containers SET
+                status = ${attributes.status || 'active'},
+                pod_eta_at = ${attributes.pod_eta_at || null},
+                pod_ata_at = ${attributes.pod_ata_at || null},
+                pod_discharged_at = ${attributes.pod_discharged_at || null},
+                pod_full_out_at = ${attributes.pod_full_out_at || null},
+                available_for_pickup = ${attributes.available_for_pickup || false},
+                last_free_day_on = ${attributes.last_free_day_on || null},
+                pickup_appointment_at = ${attributes.pickup_appointment_at || null},
+                empty_terminated_at = ${attributes.empty_terminated_at || null},
+                holds_at_pod_terminal = ${JSON.stringify(attributes.holds_at_pod_terminal || [])},
+                fees_at_pod_terminal = ${JSON.stringify(attributes.fees_at_pod_terminal || [])},
+                equipment_type = ${attributes.equipment_type || attributes.size_type || 'unknown'}
+              WHERE id = ${containerId}
+            `);
+            
+            updatedCount++;
+            console.log(`Updated container ${containerId} with latest data including holds`);
+          } else {
+            errors.push(`Failed to fetch data for container ${containerId}`);
+          }
+          
+          // Small delay to avoid rate limiting
+          await new Promise(resolve => setTimeout(resolve, 100));
+        } catch (error) {
+          console.error(`Error updating container ${containerId}:`, error);
+          errors.push(`Error updating container ${containerId}: ${error}`);
+        }
+      }
+      
+      const message = errors.length > 0 
+        ? `Updated ${updatedCount}/${existingContainers.rows.length} containers. Errors: ${errors.join('; ')}`
+        : `Successfully updated ${updatedCount} containers for MBL ${mbl}`;
+      
+      return { containersUpdated: updatedCount, message };
+    } catch (error) {
+      console.error(`Error refreshing containers for MBL ${mbl}:`, error);
+      throw new Error(`Failed to refresh containers: ${error}`);
     }
   }
 }
