@@ -693,54 +693,42 @@ export default function ContainerTracking() {
                           return (
                             <tr key={container.id} className="border-b border-gray-800/50 hover:bg-[#0f1419]">
                               <td className="py-3 px-4">
-                                <div className="flex flex-col space-y-2">
-                                  <div className="flex items-center space-x-2">
-                                    <ContainerIcon className="w-3 h-3 text-gray-400" />
-                                    <span className="font-mono text-blue-400 text-sm">{container.container_number}</span>
-                                    <Badge variant="outline" className="text-xs text-gray-300 border-gray-600">
-                                      {formatEquipmentType(container.equipment_type) || '40\' DH'}
-                                    </Badge>
-                                    <Badge className={`text-xs ${
-                                      container.status === 'delivered' ? 'bg-blue-100 text-blue-700' :
-                                      container.status === 'active' || container.status === 'in_transit' ? 'bg-green-100 text-green-700' :
-                                      container.status === 'at_pod' ? 'bg-orange-100 text-orange-700' :
-                                      'bg-gray-100 text-gray-700'
-                                    }`}>
-                                      {container.status === 'delivered' ? 'Delivered' :
-                                       container.status === 'active' ? 'On Ship' :
-                                       container.status === 'in_transit' ? 'In Transit' :
-                                       container.status === 'at_pod' ? 'At Port' :
-                                       container.status || 'Active'}
-                                    </Badge>
-                                  </div>
-                                  
-                                  {/* Display holds if present */}
-                                  {holds.length > 0 && (
-                                    <div className="flex flex-wrap gap-1">
-                                      {holds.map((hold: any, holdIdx: number) => (
-                                        <Badge key={holdIdx} className="bg-red-100 text-red-700 text-xs px-2 py-1">
-                                          {hold.name === 'freight' ? 'Freight hold' : 
-                                           hold.name === 'customs' ? 'Customs hold' : 
-                                           `${hold.name} hold`}
-                                        </Badge>
-                                      ))}
-                                    </div>
-                                  )}
+                                <div className="flex items-center space-x-2">
+                                  <ContainerIcon className="w-3 h-3 text-gray-400" />
+                                  <span className="font-mono text-blue-400 text-sm">{container.container_number}</span>
                                 </div>
-                              </td>
-                              <td className="py-3 px-4 text-sm text-gray-300">
-                                {formatEquipmentType(container.equipment_type) || 'N/A'}
+                                {/* Display holds if present */}
+                                {holds.length > 0 && (
+                                  <div className="flex flex-wrap gap-1 mt-1">
+                                    {holds.map((hold: any, holdIdx: number) => (
+                                      <Badge key={holdIdx} className="bg-red-500 text-white text-xs px-2 py-1">
+                                        {hold.description || (hold.name === 'freight' ? 'Bill of Landing Hold-line' : 
+                                         hold.name === 'customs' ? 'Custom default hold' : 
+                                         `${hold.name} hold`)}
+                                      </Badge>
+                                    ))}
+                                  </div>
+                                )}
                               </td>
                               <td className="py-3 px-4">
-                                <Badge className={`${getStatusColor(container.status)} border-0 text-xs`}>
-                                  {container.status === 'active' ? 'On Ship' : container.status || 'pending'}
+                                <Badge variant="outline" className="text-xs text-gray-300 border-gray-600">
+                                  {formatEquipmentType(container.equipment_type) || '40\' Dry Van'}
+                                </Badge>
+                              </td>
+                              <td className="py-3 px-4">
+                                <Badge className="bg-green-500/20 text-green-400 border-0 text-xs">
+                                  {container.status === 'active' ? 'On Ship' : 
+                                   container.status === 'delivered' ? 'Delivered' :
+                                   container.status === 'in_transit' ? 'In Transit' :
+                                   container.status === 'at_pod' ? 'At Port' :
+                                   container.status || 'On Ship'}
                                 </Badge>
                               </td>
                               <td className="py-3 px-4 text-sm text-gray-300">
-                                {formatDate(container.last_free_day_on)}
+                                {formatDate(container.last_free_day_on) || 'N/A'}
                               </td>
                               <td className="py-3 px-4 text-sm text-gray-300">
-                                {formatDate(container.pickup_appointment_at)}
+                                {formatDate(container.pickup_appointment_at) || 'N/A'}
                               </td>
                               <td className="py-3 px-4">
                                 {container.available_for_pickup ? (
