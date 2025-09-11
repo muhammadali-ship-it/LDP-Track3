@@ -546,112 +546,165 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-  // Export all container data to CSV
+  // Export all container data to CSV in Terminal49 format
   app.get('/api/export/containers', async (req, res) => {
     try {
       // Get ALL container data (not just active ones)
       const result = await db.execute(sql`
         SELECT 
-          bol_number,
           container_number,
-          customer_name,
-          tags,
+          bol_number,
+          equipment_type,
           shipping_line_name,
           pol_port_name,
           pod_port_name,
-          destination_name,
           pod_eta_at,
           pod_ata_at,
           pod_full_out_at,
-          status,
-          equipment_type,
-          last_free_day_on,
-          pickup_appointment_at,
-          available_for_pickup,
+          empty_terminated_at,
           holds_at_pod_terminal,
           fees_at_pod_terminal,
+          pod_terminal,
+          ref_numbers,
+          available_for_pickup,
+          last_free_day_on,
+          pickup_appointment_at,
           pod_discharged_at,
-          final_destination_full_out_at,
-          pol_etd_at,
-          pol_atd_at,
-          destination_eta_at,
-          destination_ata_at,
-          pod_vessel_name,
-          pod_voyage_number,
-          created_at_original,
-          updated_at_original
+          status
         FROM containers
+        WHERE tags IS NOT NULL
         ORDER BY pod_eta_at DESC, bol_number, container_number
       `);
 
-      // Convert to CSV format
+      // Convert to CSV format matching Terminal49 structure
       const containers = result.rows;
       
-      // Define CSV headers
+      // Helper function to parse holds data
+      const parseHolds = (holdsStr: string) => {
+        const holds = {
+          freight: 'No',
+          customs: 'No', 
+          usda: 'No',
+          vacis: 'No',
+          other: 'No',
+          tmf: 'No'
+        };
+        
+        if (!holdsStr) return holds;
+        
+        const lowerHolds = holdsStr.toLowerCase();
+        if (lowerHolds.includes('freight')) holds.freight = 'Yes';
+        if (lowerHolds.includes('customs')) holds.customs = 'Yes';
+        if (lowerHolds.includes('usda')) holds.usda = 'Yes';
+        if (lowerHolds.includes('vacis')) holds.vacis = 'Yes';
+        if (lowerHolds.includes('tmf')) holds.tmf = 'Yes';
+        if (lowerHolds.includes('other') || (holdsStr && !Object.values(holds).includes('Yes'))) holds.other = 'Yes';
+        
+        return holds;
+      };
+
+      // Helper function to parse fees data
+      const parseFees = (feesStr: string) => {
+        return {
+          demurrage: '',
+          extendedDwellTime: '',
+          exam: '',
+          other: '',
+          total: ''
+        };
+      };
+
+      // Helper function to calculate days since full out
+      const calculateDaysSinceFullOut = (fullOutDate: string) => {
+        if (!fullOutDate) return '';
+        const fullOut = new Date(fullOutDate);
+        const now = new Date();
+        const diffTime = Math.abs(now.getTime() - fullOut.getTime());
+        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        return diffDays.toString();
+      };
+
+      // Terminal49 format headers
       const headers = [
-        'BOL Number',
-        'Container Number',
-        'Customer',
-        'Tags',
-        'Shipping Line',
-        'Port of Loading',
-        'Port of Discharge',
-        'Destination',
+        'Container',
+        'Shipment', 
+        'Equipment',
+        'Shipping line',
+        'POL',
+        'POD',
+        'POD Arrival',
+        'POD Holds: freight',
+        'POD Holds: customs',
+        'POD Holds: USDA',
+        'POD Holds: VACIS',
+        'POD Holds: other',
+        'POD Holds: TMF',
+        'POD Fees (type): Demurrage',
+        'POD Fees (type): Extended dwell time',
+        'POD Fees (type): Exam',
+        'POD Fees (type): Other',
+        'POD Fees (type): Total',
+        'POD Terminal',
+        'Ref numbers',
+        'POD Yard Location',
+        'Empty Returned',
         'POD ETA',
+        'POD LFD',
+        'POD Availability',
+        'POD Days since Full Out',
+        'Terminal LFD',
         'POD ATA',
-        'POD Full Out Date',
-        'Status',
-        'Equipment Type',
-        'Last Free Day',
-        'Pickup Appointment',
-        'Available for Pickup',
-        'Holds at POD Terminal',
-        'Fees at POD Terminal',
-        'POD Discharged At',
-        'Final Destination Full Out',
-        'POL ETD',
-        'POL ATD',
-        'Destination ETA',
-        'Destination ATA',
-        'Vessel Name',
-        'Voyage Number',
-        'Created At',
-        'Updated At'
+        'Rail LFD',
+        'IND',
+        'POD Rail Departed',
+        'IND Full Out',
+        'IND Unloaded',
+        'Status'
       ];
 
       // Create CSV content
       let csvContent = headers.join(',') + '\n';
       
       containers.forEach(container => {
+        const holds = parseHolds(container.holds_at_pod_terminal);
+        const fees = parseFees(container.fees_at_pod_terminal);
+        const daysSinceFullOut = calculateDaysSinceFullOut(container.pod_full_out_at);
+        
         const row = [
-          container.bol_number || '',
-          container.container_number || '',
-          container.customer_name || '',
-          container.tags || '',
-          container.shipping_line_name || '',
-          container.pol_port_name || '',
-          container.pod_port_name || '',
-          container.destination_name || '',
-          container.pod_eta_at || '',
-          container.pod_ata_at || '',
-          container.pod_full_out_at || '',
-          container.status || '',
-          container.equipment_type || '',
-          container.last_free_day_on || '',
-          container.pickup_appointment_at || '',
-          container.available_for_pickup ? 'Yes' : 'No',
-          container.holds_at_pod_terminal || '',
-          container.fees_at_pod_terminal || '',
-          container.pod_discharged_at || '',
-          container.final_destination_full_out_at || '',
-          container.pol_etd_at || '',
-          container.pol_atd_at || '',
-          container.destination_eta_at || '',
-          container.destination_ata_at || '',
-          container.pod_vessel_name || '',
-          container.pod_voyage_number || '',
-          container.created_at_original || '',
-          container.updated_at_original || ''
+          container.container_number || '',                    // Container
+          container.bol_number || '',                          // Shipment
+          container.equipment_type || '',                      // Equipment
+          container.shipping_line_name || '',                  // Shipping line
+          container.pol_port_name || '',                       // POL
+          container.pod_port_name || '',                       // POD
+          container.pod_ata_at || container.pod_eta_at || '',  // POD Arrival
+          holds.freight,                                       // POD Holds: freight
+          holds.customs,                                       // POD Holds: customs
+          holds.usda,                                          // POD Holds: USDA
+          holds.vacis,                                         // POD Holds: VACIS
+          holds.other,                                         // POD Holds: other
+          holds.tmf,                                           // POD Holds: TMF
+          fees.demurrage,                                      // POD Fees (type): Demurrage
+          fees.extendedDwellTime,                             // POD Fees (type): Extended dwell time
+          fees.exam,                                           // POD Fees (type): Exam
+          fees.other,                                          // POD Fees (type): Other
+          fees.total,                                          // POD Fees (type): Total
+          container.pod_terminal || '',                        // POD Terminal
+          container.ref_numbers || '',                         // Ref numbers
+          '',                                                  // POD Yard Location
+          container.empty_terminated_at || '',                 // Empty Returned
+          container.pod_eta_at || '',                          // POD ETA
+          container.last_free_day_on || '',                    // POD LFD
+          container.available_for_pickup ? 'Avail' : 'N/A',   // POD Availability
+          daysSinceFullOut,                                    // POD Days since Full Out
+          '',                                                  // Terminal LFD
+          container.pod_ata_at || '',                          // POD ATA
+          '',                                                  // Rail LFD
+          '',                                                  // IND
+          '',                                                  // POD Rail Departed
+          container.pod_full_out_at || '',                     // IND Full Out
+          container.pod_discharged_at || '',                   // IND Unloaded
+          container.status || ''                               // Status
         ];
         
         // Escape values that contain commas or quotes
@@ -667,11 +720,11 @@ export function registerRoutes(app: Express): Server {
       });
 
       // Set headers for CSV download
-      const timestamp = new Date().toISOString().split('T')[0];
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5) + 'Z';
       res.setHeader('Content-Type', 'text/csv');
-      res.setHeader('Content-Disposition', `attachment; filename="container_export_${timestamp}.csv"`);
+      res.setHeader('Content-Disposition', `attachment; filename="containers-${timestamp}.csv"`);
       
-      console.log(`[API] Exporting ${containers.length} containers to CSV`);
+      console.log(`[API] Exporting ${containers.length} containers to CSV in Terminal49 format`);
       res.send(csvContent);
     } catch (error) {
       console.error('Error exporting containers:', error);
