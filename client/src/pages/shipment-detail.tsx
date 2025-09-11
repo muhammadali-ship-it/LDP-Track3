@@ -9,6 +9,46 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import ShipmentMap from '@/components/ShipmentMap';
 import AllEvents from '@/components/AllEvents';
 
+// Port mapping utility
+const getPortNameFromLocode = (locode: string) => {
+  const portMapping: { [key: string]: string } = {
+    'PKKHI': 'Karachi, Pakistan',
+    'USLAX': 'Los Angeles, USA',
+    'USLGB': 'Long Beach, USA',
+    'USNYC': 'New York, USA',
+    'USCHS': 'Charleston, USA',
+    'USOAK': 'Oakland, USA',
+    'USHLC': 'Houston, USA',
+    'SGSIN': 'Singapore',
+    'CNSHA': 'Shanghai, China',
+    'CNNGB': 'Ningbo, China',
+    'CNQIN': 'Qingdao, China',
+    'CNTAO': 'Qingdao, China',
+    'HKHKG': 'Hong Kong',
+    'JPNGO': 'Nagoya, Japan',
+    'JPYOK': 'Yokohama, Japan',
+    'KRINC': 'Incheon, South Korea',
+    'KRPUS': 'Busan, South Korea',
+    'TWKHH': 'Kaohsiung, Taiwan',
+    'TWKEL': 'Keelung, Taiwan',
+    'TWTPE': 'Taipei, Taiwan'
+  };
+  return portMapping[locode] || locode;
+};
+
+// Equipment type formatter
+const formatEquipmentType = (equipmentType: string) => {
+  const typeMapping: { [key: string]: string } = {
+    'dry': '40\' Dry Van',
+    'reefer': '40\' Reefer',
+    'open_top': '40\' Open Top',
+    'flat_rack': '40\' Flat Rack',
+    'tank': '40\' Tank',
+    'high_cube': '40\' High Cube'
+  };
+  return typeMapping[equipmentType] || equipmentType;
+};
+
 export default function ShipmentDetail() {
   const { id } = useParams();
   const [activeTab, setActiveTab] = useState('events');
@@ -29,6 +69,41 @@ export default function ShipmentDetail() {
   const containers = data?.containers || [];
   const events = data?.events || [];
   const primaryContainer = containers[0] || {};
+
+  // Infer ports from events if not available in container data
+  const inferPortsFromEvents = () => {
+    if (!events.length) return { origin: null, destination: null };
+    
+    // Sort events chronologically
+    const sortedEvents = [...events].sort((a, b) => 
+      new Date(a.timestamp || 0).getTime() - new Date(b.timestamp || 0).getTime()
+    );
+    
+    let origin = null;
+    let destination = null;
+    
+    // Find origin from earliest departure
+    for (const event of sortedEvents) {
+      const locode = event.raw_data?.location_locode;
+      if (locode && (event.event_type?.includes('departed') || event.event_type?.includes('loaded'))) {
+        origin = getPortNameFromLocode(locode);
+        break;
+      }
+    }
+    
+    // Find destination from latest discharge/arrival
+    for (const event of sortedEvents.reverse()) {
+      const locode = event.raw_data?.location_locode;
+      if (locode && (event.event_type?.includes('discharged') || event.event_type?.includes('arrived'))) {
+        destination = getPortNameFromLocode(locode);
+        break;
+      }
+    }
+    
+    return { origin, destination };
+  };
+  
+  const { origin: inferredOrigin, destination: inferredDestination } = inferPortsFromEvents();
 
   const formatDate = (dateString: string | null) => {
     if (!dateString) return 'N/A';
@@ -225,14 +300,14 @@ export default function ShipmentDetail() {
           <Card className="bg-[#1a1f2e] border-gray-800">
             <CardContent className="p-6">
               <div className="text-gray-400 text-sm mb-2">Origin Port</div>
-              <div className="text-white font-bold text-2xl">{primaryContainer.pol_port_name || 'Karachi'}</div>
+              <div className="text-white font-bold text-2xl">{primaryContainer.pol_port_name || inferredOrigin || 'N/A'}</div>
             </CardContent>
           </Card>
 
           <Card className="bg-[#1a1f2e] border-gray-800">
             <CardContent className="p-6">
               <div className="text-gray-400 text-sm mb-2">Destination Port</div>
-              <div className="text-white font-bold text-2xl">{primaryContainer.pod_port_name || 'Charleston'}</div>
+              <div className="text-white font-bold text-2xl">{primaryContainer.pod_port_name || inferredDestination || 'N/A'}</div>
             </CardContent>
           </Card>
 
@@ -333,7 +408,7 @@ export default function ShipmentDetail() {
                             {container.container_number || `Container ${idx + 1}`}
                           </span>
                           <Badge variant="outline" className="text-xs text-gray-300 border-gray-600">
-                            {container.equipment_type || '40\' DH'}
+                            {formatEquipmentType(container.equipment_type) || '40\' DH'}
                           </Badge>
                           <Badge className={`text-xs ${
                             container.status === 'delivered' ? 'bg-blue-100 text-blue-700' :
