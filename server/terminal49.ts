@@ -92,6 +92,196 @@ export class Terminal49Client {
     'Authorization': `Token ${API_KEY}`
   };
 
+  // BOL prefix to canonical carrier mapping
+  private readonly carrierMapping: { [prefix: string]: string } = {
+    // COSCO Group
+    'COSU': 'COSCO',
+    'COSU6': 'COSCO',
+    'CSCL': 'COSCO',
+    'COSCL': 'COSCO',
+    
+    // OOCL Group
+    'OOLU': 'OOCL',
+    'OOCL': 'OOCL',
+    
+    // Evergreen Group
+    'EMCU': 'Evergreen',
+    'EVGR': 'Evergreen',
+    'EGLV': 'Evergreen',
+    
+    // Maersk Group
+    'MAEU': 'Maersk',
+    'MAERSK': 'Maersk',
+    'SEALAND': 'Maersk',
+    'SAFM': 'Maersk',
+    
+    // MSC Group
+    'MSCU': 'MSC',
+    'MEDU': 'MSC',
+    
+    // CMA CGM Group
+    'CMAU': 'CMA CGM',
+    'CLDN': 'CMA CGM',
+    'APLU': 'CMA CGM',
+    
+    // ONE Group (Ocean Network Express)
+    'ONEY': 'ONE',
+    'ONEU': 'ONE',
+    
+    // Yang Ming
+    'YMLU': 'Yang Ming',
+    'YMLM': 'Yang Ming',
+    
+    // Hapag-Lloyd
+    'HLCU': 'Hapag-Lloyd',
+    'HLBU': 'Hapag-Lloyd',
+    
+    // Hyundai Merchant Marine
+    'HDMU': 'HMM',
+    'HMMU': 'HMM',
+    
+    // ZIM
+    'ZIMU': 'ZIM',
+    'ZIMB': 'ZIM',
+    
+    // PIL
+    'PILU': 'PIL',
+    'PILB': 'PIL',
+    
+    // Wan Hai
+    'WHLU': 'Wan Hai',
+    'WHLC': 'Wan Hai',
+    
+    // IRISL
+    'IRSL': 'IRISL',
+    'IRISU': 'IRISL',
+  };
+
+  // SCAC to canonical carrier mapping (fallback)
+  private readonly scacMapping: { [scac: string]: string } = {
+    'COSU': 'COSCO',
+    'OOIL': 'OOCL',
+    'EGLV': 'Evergreen',
+    'MAEU': 'Maersk',
+    'MSCU': 'MSC',
+    'CMDU': 'CMA CGM',
+    'ONEY': 'ONE',
+    'YMLU': 'Yang Ming',
+    'HLCU': 'Hapag-Lloyd',
+    'HDMU': 'HMM',
+    'ZIMU': 'ZIM',
+    'PILU': 'PIL',
+    'WHLU': 'Wan Hai',
+    'IRSL': 'IRISL',
+  };
+
+  /**
+   * Normalize carrier name based on BOL number and SCAC code
+   */
+  private normalizeCarrier(shippingLineName: string | undefined, scacCode: string | undefined, bolNumber: string | undefined): string {
+    // If we have a BOL number, try to extract the prefix
+    if (bolNumber) {
+      const bolUpper = bolNumber.toUpperCase();
+      
+      // Try exact prefix match (4-6 characters)
+      for (const [prefix, carrier] of Object.entries(this.carrierMapping)) {
+        if (bolUpper.startsWith(prefix)) {
+          return carrier;
+        }
+      }
+    }
+    
+    // Fallback to SCAC code mapping
+    if (scacCode) {
+      const scacUpper = scacCode.toUpperCase();
+      if (this.scacMapping[scacUpper]) {
+        return this.scacMapping[scacUpper];
+      }
+    }
+    
+    // Last resort: try to clean up the shipping line name
+    if (shippingLineName) {
+      const cleanName = shippingLineName.trim();
+      
+      // Handle common patterns
+      if (cleanName.includes('COSCO')) return 'COSCO';
+      if (cleanName.includes('OOCL')) return 'OOCL';
+      if (cleanName.includes('Evergreen')) return 'Evergreen';
+      if (cleanName.includes('Maersk')) return 'Maersk';
+      if (cleanName.includes('MSC')) return 'MSC';
+      if (cleanName.includes('CMA CGM')) return 'CMA CGM';
+      if (cleanName.includes('Yang Ming')) return 'Yang Ming';
+      if (cleanName.includes('Hapag')) return 'Hapag-Lloyd';
+      if (cleanName.includes('HMM')) return 'HMM';
+      if (cleanName.includes('ZIM')) return 'ZIM';
+      if (cleanName.includes('ONE')) return 'ONE';
+      
+      return cleanName;
+    }
+    
+    // Return empty string if nothing found
+    return '';
+  }
+
+  /**
+   * Infer port names from transport events when pol_port_name/pod_port_name are missing
+   */
+  private async inferPorts(containerId: string, shipmentAttrs: any): Promise<{ origin?: string; destination?: string }> {
+    try {
+      // Fetch transport events for this container
+      const events = await this.fetchContainerEvents(containerId);
+      
+      let inferredOrigin = '';
+      let inferredDestination = '';
+      
+      // Sort events by timestamp
+      const sortedEvents = events.sort((a, b) => {
+        const timeA = new Date(a.attributes?.timestamp || 0).getTime();
+        const timeB = new Date(b.attributes?.timestamp || 0).getTime();
+        return timeA - timeB;
+      });
+      
+      // Find origin from earliest vessel departure or loading events
+      for (const event of sortedEvents) {
+        const eventType = event.attributes?.event_type || '';
+        const location = event.attributes?.location || '';
+        
+        if ((eventType.includes('vessel') && eventType.includes('depart')) ||
+            (eventType.includes('load') && eventType.includes('vessel')) ||
+            eventType.includes('vessel_loaded')) {
+          if (location && !inferredOrigin) {
+            inferredOrigin = location;
+            break;
+          }
+        }
+      }
+      
+      // Find destination from discharge, arrival, or ATA events
+      for (const event of sortedEvents.reverse()) {
+        const eventType = event.attributes?.event_type || '';
+        const location = event.attributes?.location || '';
+        
+        if (eventType.includes('discharge') ||
+            eventType.includes('arrival') ||
+            eventType.includes('arrived') ||
+            (eventType.includes('vessel') && eventType.includes('berth'))) {
+          if (location && !inferredDestination) {
+            inferredDestination = location;
+            break;
+          }
+        }
+      }
+      
+      return {
+        origin: inferredOrigin || undefined,
+        destination: inferredDestination || undefined
+      };
+    } catch (error) {
+      console.log(`Could not infer ports for container ${containerId}:`, error);
+      return {};
+    }
+  }
+
   async fetchAllShipments(): Promise<{ shipments: Terminal49Shipment[], containers: Map<string, Terminal49Container> }> {
     const shipments: Terminal49Shipment[] = [];
     const containersMap = new Map<string, Terminal49Container>();
@@ -244,7 +434,7 @@ export class Terminal49Client {
           ) VALUES (
             ${shipment.id},
             ${attributes.bill_of_lading_number || shipment.id},
-            ${attributes.tags || null},
+            ${sql.array(attributes.tags || [])},
             ${attributes.port_of_lading_name || attributes.pol_port_name || ''},
             ${attributes.port_of_discharge_name || attributes.pod_port_name || ''},
             ${attributes.status || 'active'},
@@ -295,6 +485,32 @@ export class Terminal49Client {
               containerStatus = 'available';
             }
 
+            // Normalize carrier name using BOL and SCAC
+            const normalizedCarrier = this.normalizeCarrier(
+              attributes.shipping_line_name,
+              attributes.shipping_line_scac,
+              attributes.bill_of_lading_number
+            );
+
+            // Get base origin/destination from shipment attributes
+            let polPortName = attributes.port_of_lading_name || attributes.pol_port_name || '';
+            let podPortName = attributes.port_of_discharge_name || attributes.pod_port_name || '';
+
+            // If origin or destination is missing, try to infer from events (only for delivered containers to avoid API rate limits)
+            if ((!polPortName || !podPortName) && containerStatus === 'delivered') {
+              try {
+                const inferredPorts = await this.inferPorts(containerId, attributes);
+                if (inferredPorts.origin && !polPortName) {
+                  polPortName = inferredPorts.origin;
+                }
+                if (inferredPorts.destination && !podPortName) {
+                  podPortName = inferredPorts.destination;
+                }
+              } catch (error) {
+                console.log(`Failed to infer ports for container ${containerId}:`, error);
+              }
+            }
+
             // Insert or update container with all Terminal 49 fields using included data
             await db.execute(sql`
               INSERT INTO containers (
@@ -316,13 +532,13 @@ export class Terminal49Client {
                 ${attributes.customer_name || 'Unknown'},
                 ${JSON.stringify(attributes.tags || [])},
                 ${JSON.stringify(attributes.reference_numbers || [])},
-                ${attributes.shipping_line_name || ''},
+                ${normalizedCarrier},
                 ${attributes.shipping_line_scac || ''},
-                ${attributes.port_of_lading_name || attributes.pol_port_name || ''},
+                ${polPortName},
                 ${attributes.port_of_lading_locode || attributes.pol_port_locode || ''},
                 ${attributes.pol_etd_at || null},
                 ${attributes.pol_atd_at || null},
-                ${attributes.port_of_discharge_name || attributes.pod_port_name || ''},
+                ${podPortName},
                 ${attributes.port_of_discharge_locode || attributes.pod_port_locode || ''},
                 ${attributes.pod_eta_at || containerAttrs.pod_eta_at || null},
                 ${attributes.pod_ata_at || containerAttrs.pod_ata_at || null},
@@ -346,6 +562,7 @@ export class Terminal49Client {
               ) ON CONFLICT (id) DO UPDATE SET
                 container_number = EXCLUDED.container_number,
                 ref_numbers = EXCLUDED.ref_numbers,
+                shipping_line_name = EXCLUDED.shipping_line_name,
                 pol_port_name = EXCLUDED.pol_port_name,
                 pod_port_name = EXCLUDED.pod_port_name,
                 status = EXCLUDED.status,
