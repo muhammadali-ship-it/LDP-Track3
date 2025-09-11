@@ -391,34 +391,95 @@ export class Terminal49Client {
       const attributes = data.attributes || {};
       
       if (resourceType === 'container') {
-        // Update container in database
-        const updates: any = {};
-        if (attributes.number !== undefined) updates.container_number = attributes.number;
-        if (attributes.status !== undefined) updates.status = attributes.status;
-        if (attributes.pod_eta_at !== undefined) updates.pod_eta_at = attributes.pod_eta_at;
-        if (attributes.pod_ata_at !== undefined) updates.pod_ata_at = attributes.pod_ata_at;
-        if (attributes.available_for_pickup !== undefined) updates.available_for_pickup = attributes.available_for_pickup;
-        if (attributes.last_free_day_on !== undefined) updates.last_free_day_on = attributes.last_free_day_on;
-        if (attributes.pod_discharged_at !== undefined) updates.pod_discharged_at = attributes.pod_discharged_at;
-        if (attributes.pod_full_out_at !== undefined) updates.pod_full_out_at = attributes.pod_full_out_at;
-        
-        if (Object.keys(updates).length > 0) {
-          try {
-            // Build dynamic update query
-            const setClauses = Object.entries(updates).map(([key, value]) => 
-              sql`${sql.identifier(key)} = ${value}`
-            );
+        // Insert or update container in database
+        try {
+          // First try to fetch full container details if this is a new container
+          let containerDetails = null;
+          let shipmentId = null;
+          
+          // Check if container exists
+          const existingResult = await db.execute(sql`
+            SELECT id, shipment_id FROM containers WHERE id = ${containerId}
+          `);
+          
+          if (existingResult.rows.length === 0) {
+            // New container - fetch full details from API
+            console.log(`New container detected: ${containerId}, fetching full details`);
+            containerDetails = await this.fetchContainer(containerId);
+            
+            // Try to get shipment ID from relationships
+            if (data.relationships?.shipment?.data?.id) {
+              shipmentId = data.relationships.shipment.data.id;
+            }
+          } else {
+            shipmentId = existingResult.rows[0].shipment_id;
+          }
+          
+          if (existingResult.rows.length === 0 && containerDetails) {
+            // Insert new container with full data
+            const containerAttrs = containerDetails.attributes || {};
             
             await db.execute(sql`
-              UPDATE containers 
-              SET ${sql.join(setClauses, sql`, `)}
-              WHERE id = ${containerId}
+              INSERT INTO containers (
+                id, shipment_id, container_number, 
+                customer_name, tags, shipping_line_name,
+                status, equipment_type, available_for_pickup,
+                last_free_day_on, pickup_appointment_at, pod_discharged_at,
+                pod_full_out_at, empty_terminated_at, pod_eta_at, pod_ata_at,
+                created_at_original, updated_at_original
+              ) VALUES (
+                ${containerId},
+                ${shipmentId},
+                ${containerAttrs.number || attributes.number || `CONT_${containerId.substring(0, 10)}`},
+                ${containerAttrs.customer_name || 'Unknown'},
+                ${JSON.stringify(containerAttrs.tags || [])},
+                ${containerAttrs.shipping_line_name || ''},
+                ${containerAttrs.status || attributes.status || 'active'},
+                ${containerAttrs.equipment_type || containerAttrs.size_type || '40HC'},
+                ${containerAttrs.available_for_pickup || attributes.available_for_pickup || false},
+                ${containerAttrs.last_free_day_on || attributes.last_free_day_on || null},
+                ${containerAttrs.pickup_appointment_at || attributes.pickup_appointment_at || null},
+                ${containerAttrs.pod_discharged_at || attributes.pod_discharged_at || null},
+                ${containerAttrs.pod_full_out_at || attributes.pod_full_out_at || null},
+                ${containerAttrs.empty_terminated_at || attributes.empty_terminated_at || null},
+                ${containerAttrs.pod_eta_at || attributes.pod_eta_at || null},
+                ${containerAttrs.pod_ata_at || attributes.pod_ata_at || null},
+                NOW(),
+                NOW()
+              )
             `);
             
-            console.log(`Updated container ${containerId}`);
-          } catch (error) {
-            console.error(`Error updating container ${containerId}:`, error);
+            console.log(`Inserted new container ${containerId} (${containerAttrs.number})`);
+          } else {
+            // Update existing container
+            const updates: any = {};
+            if (attributes.number !== undefined) updates.container_number = attributes.number;
+            if (attributes.status !== undefined) updates.status = attributes.status;
+            if (attributes.pod_eta_at !== undefined) updates.pod_eta_at = attributes.pod_eta_at;
+            if (attributes.pod_ata_at !== undefined) updates.pod_ata_at = attributes.pod_ata_at;
+            if (attributes.available_for_pickup !== undefined) updates.available_for_pickup = attributes.available_for_pickup;
+            if (attributes.last_free_day_on !== undefined) updates.last_free_day_on = attributes.last_free_day_on;
+            if (attributes.pod_discharged_at !== undefined) updates.pod_discharged_at = attributes.pod_discharged_at;
+            if (attributes.pod_full_out_at !== undefined) updates.pod_full_out_at = attributes.pod_full_out_at;
+            if (attributes.empty_terminated_at !== undefined) updates.empty_terminated_at = attributes.empty_terminated_at;
+            
+            if (Object.keys(updates).length > 0) {
+              // Build dynamic update query
+              const setClauses = Object.entries(updates).map(([key, value]) => 
+                sql`${sql.identifier(key)} = ${value}`
+              );
+              
+              await db.execute(sql`
+                UPDATE containers 
+                SET ${sql.join(setClauses, sql`, `)}, updated_at_original = NOW()
+                WHERE id = ${containerId}
+              `);
+              
+              console.log(`Updated existing container ${containerId}`);
+            }
           }
+        } catch (error) {
+          console.error(`Error processing container ${containerId}:`, error);
         }
       } else if (resourceType === 'transport_event') {
         // Insert or update transport event

@@ -670,6 +670,34 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
+  // Manual import from Terminal49
+  app.post('/api/import/terminal49', async (req, res) => {
+    try {
+      console.log('[IMPORT] Starting manual Terminal49 import...');
+      
+      // Fetch all shipments from Terminal49
+      const shipments = await terminal49Client.fetchAllShipments();
+      console.log(`[IMPORT] Fetched ${shipments.length} shipments from Terminal49`);
+      
+      // Import them to database
+      const result = await terminal49Client.importShipmentsToDatabase(shipments);
+      console.log(`[IMPORT] Import completed:`, result);
+      
+      res.json({
+        success: true,
+        message: 'Import completed successfully',
+        result
+      });
+    } catch (error) {
+      console.error('[IMPORT] Error during manual import:', error);
+      res.status(500).json({ 
+        success: false, 
+        error: 'Import failed', 
+        details: error.message 
+      });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
