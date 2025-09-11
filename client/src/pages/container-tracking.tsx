@@ -79,6 +79,27 @@ export default function ContainerTracking() {
 
   const shipments = Object.values(groupedContainers);
 
+  // Function to determine shipment status
+  const getShipmentStatus = (shipment: any) => {
+    const container = shipment.containers[0] || shipment;
+    
+    if (container.pod_ata_at) {
+      return 'delivered';
+    } else if (container.pod_full_out_at) {
+      return 'full_out';
+    } else if (container.empty_terminated_at) {
+      return 'empty_terminated';
+    } else if (container.available_for_pickup) {
+      return 'available_pickup';
+    } else if (container.pod_eta_at && new Date(container.pod_eta_at) > new Date()) {
+      return 'in_transit';
+    } else if (container.pod_eta_at && new Date(container.pod_eta_at) < new Date()) {
+      return 'overdue';
+    } else {
+      return 'unknown';
+    }
+  };
+
   // Filter shipments based on search and status
   const filteredShipments = shipments.filter((shipment: any) => {
     const matchesSearch = searchTerm === "" || 
@@ -86,13 +107,22 @@ export default function ContainerTracking() {
       shipment.customer_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       shipment.destination_name?.toLowerCase().includes(searchTerm.toLowerCase());
     
-    const matchesStatus = filterStatus === "all" || shipment.status === filterStatus;
+    const shipmentStatus = getShipmentStatus(shipment);
+    const matchesStatus = filterStatus === "all" || shipmentStatus === filterStatus;
     
     return matchesSearch && matchesStatus;
   });
 
-  // Calculate stats
-  const activeShipments = shipments.filter((s: any) => s.status === 'active').length;
+  // Calculate stats with accurate status detection
+  const statusCounts = shipments.reduce((acc: Record<string, number>, shipment: any) => {
+    const status = getShipmentStatus(shipment);
+    acc[status] = (acc[status] || 0) + 1;
+    return acc;
+  }, {} as Record<string, number>);
+
+  const activeShipments = statusCounts.in_transit || 0;
+  const deliveredShipments = statusCounts.delivered || 0;
+  const overdueShipments = statusCounts.overdue || 0;
   const totalContainers = (containers as any[]).length;
   const availablePickups = (containers as any[]).filter((c: any) => c.available_for_pickup).length;
 
@@ -269,7 +299,7 @@ export default function ContainerTracking() {
 
       {/* Stats Bar */}
       <div className="bg-[#1a1f2e] border-b border-gray-800 px-6 py-4">
-        <div className="grid grid-cols-4 gap-4">
+        <div className="grid grid-cols-6 gap-4">
           <div className="flex items-center space-x-3">
             <div className="w-10 h-10 rounded-lg bg-purple-600/20 flex items-center justify-center">
               <Package className="w-5 h-5 text-purple-400" />
@@ -281,8 +311,8 @@ export default function ContainerTracking() {
           </div>
           
           <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-lg bg-blue-600/20 flex items-center justify-center">
-              <Ship className="w-5 h-5 text-blue-400" />
+            <div className="w-10 h-10 rounded-lg bg-gray-600/20 flex items-center justify-center">
+              <Ship className="w-5 h-5 text-gray-400" />
             </div>
             <div>
               <div className="text-lg font-bold text-white">{shipments.length}</div>
@@ -296,7 +326,27 @@ export default function ContainerTracking() {
             </div>
             <div>
               <div className="text-lg font-bold text-white">{activeShipments}</div>
-              <div className="text-xs text-gray-400">Active</div>
+              <div className="text-xs text-gray-400">In Transit</div>
+            </div>
+          </div>
+          
+          <div className="flex items-center space-x-3">
+            <div className="w-10 h-10 rounded-lg bg-blue-600/20 flex items-center justify-center">
+              <Package className="w-5 h-5 text-blue-400" />
+            </div>
+            <div>
+              <div className="text-lg font-bold text-white">{deliveredShipments}</div>
+              <div className="text-xs text-gray-400">Delivered</div>
+            </div>
+          </div>
+          
+          <div className="flex items-center space-x-3">
+            <div className="w-10 h-10 rounded-lg bg-red-600/20 flex items-center justify-center">
+              <Clock className="w-5 h-5 text-red-400" />
+            </div>
+            <div>
+              <div className="text-lg font-bold text-white">{overdueShipments}</div>
+              <div className="text-xs text-gray-400">Overdue</div>
             </div>
           </div>
           
@@ -332,12 +382,16 @@ export default function ContainerTracking() {
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
               className="w-full px-3 py-2 bg-[#0f1419] border border-gray-700 rounded-lg text-white text-sm"
+              data-testid="select-status-filter"
             >
               <option value="all">All Status</option>
-              <option value="active">Active</option>
-              <option value="completed">Completed</option>
-              <option value="hold">On Hold</option>
-              <option value="cancelled">Cancelled</option>
+              <option value="in_transit">In Transit</option>
+              <option value="delivered">Delivered</option>
+              <option value="overdue">Overdue</option>
+              <option value="available_pickup">Available for Pickup</option>
+              <option value="full_out">Full Out</option>
+              <option value="empty_terminated">Empty Terminated</option>
+              <option value="unknown">Unknown</option>
             </select>
           </div>
 
