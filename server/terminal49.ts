@@ -92,14 +92,15 @@ export class Terminal49Client {
     'Authorization': `Token ${API_KEY}`
   };
 
-  async fetchAllShipments(): Promise<Terminal49Shipment[]> {
+  async fetchAllShipments(): Promise<{ shipments: Terminal49Shipment[], containers: Map<string, Terminal49Container> }> {
     const shipments: Terminal49Shipment[] = [];
+    const containersMap = new Map<string, Terminal49Container>();
     let pageUrl: string | null = `${API_BASE_URL}/shipments?include=containers&page[size]=50`;
     let pageCount = 0;
 
     while (pageUrl) {
       pageCount++;
-      console.log(`Fetching shipments page ${pageCount} from: ${pageUrl}`);
+      console.log(`Fetching shipments page ${pageCount}...`);
       
       try {
         const response = await fetch(pageUrl, { headers: this.headers });
@@ -113,12 +114,16 @@ export class Terminal49Client {
         const pageShipments = data.data || [];
         shipments.push(...pageShipments);
         
-        // Also capture included containers if present
+        // Capture included containers data
         if (data.included) {
-          console.log(`Page ${pageCount} includes ${data.included.length} container records`);
+          const containers = data.included.filter((item: any) => item.type === 'container');
+          console.log(`Page ${pageCount}: ${containers.length} containers included`);
+          for (const container of containers) {
+            containersMap.set(container.id, container);
+          }
         }
         
-        console.log(`Page ${pageCount}: fetched ${pageShipments.length} shipments (total: ${shipments.length})`);
+        console.log(`Page ${pageCount}: ${pageShipments.length} shipments (total: ${shipments.length} shipments, ${containersMap.size} containers)`);
         
         // Get next page URL
         const nextUrl = data.links?.next;
@@ -140,8 +145,8 @@ export class Terminal49Client {
       }
     }
 
-    console.log(`Total fetched: ${shipments.length} shipments across ${pageCount} pages`);
-    return shipments;
+    console.log(`\nFetch complete: ${shipments.length} shipments, ${containersMap.size} containers`);
+    return { shipments, containers: containersMap };
   }
 
   async fetchContainer(containerId: string): Promise<Terminal49Container | null> {
@@ -202,7 +207,7 @@ export class Terminal49Client {
     }
   }
 
-  async importShipmentsToDatabase(shipments: Terminal49Shipment[]): Promise<{ 
+  async importShipmentsToDatabase(data: { shipments: Terminal49Shipment[], containers: Map<string, Terminal49Container> }): Promise<{ 
     shipmentsImported: number; 
     containersImported: number; 
     eventsImported: number; 
@@ -211,30 +216,51 @@ export class Terminal49Client {
     let containersImported = 0;
     let eventsImported = 0;
     
-    console.log(`Starting import of ${shipments.length} shipments...`);
+    const { shipments, containers: containersMap } = data;
+    console.log(`\nStarting import of ${shipments.length} shipments with ${containersMap.size} containers...`);
+    console.log('Progress: Processing shipments in batches...\n');
+    
+    let processedCount = 0;
+    const startTime = Date.now();
     
     for (const shipment of shipments) {
+      processedCount++;
       const attributes = shipment.attributes || {};
       const bol = attributes.bill_of_lading_number;
       
-      // Log specific shipments we're tracking
-      if (bol && bol.includes('ZIMUSNH7824504')) {
-        console.log(`Processing tracked shipment: ${bol} (ID: ${shipment.id})`);
+      // Progress logging every 50 shipments
+      if (processedCount % 50 === 0) {
+        const elapsed = Math.round((Date.now() - startTime) / 1000);
+        console.log(`Progress: ${processedCount}/${shipments.length} shipments (${elapsed}s elapsed)`);
       }
       
       try {
-        // Insert or update shipment
+        // Insert or update shipment in the shipments table with correct fields
         await db.execute(sql`
           INSERT INTO shipments (
-            id, shipment_number, container_id, created_at, updated_at
+            id, mbl, tags, origin, destination, status, eta,
+            vessel_name, voyage_number, customer_reference,
+            created_at, updated_at
           ) VALUES (
             ${shipment.id},
             ${attributes.bill_of_lading_number || shipment.id},
-            ${null},
+            ${attributes.tags || null},
+            ${attributes.port_of_lading_name || attributes.pol_port_name || ''},
+            ${attributes.port_of_discharge_name || attributes.pod_port_name || ''},
+            ${attributes.status || 'active'},
+            ${attributes.pod_eta_at || null},
+            ${attributes.vessel?.name || ''},
+            ${attributes.voyage_number || ''},
+            ${attributes.reference_numbers?.[0] || ''},
             NOW(),
             NOW()
           ) ON CONFLICT (id) DO UPDATE SET
-            shipment_number = EXCLUDED.shipment_number,
+            mbl = EXCLUDED.mbl,
+            tags = EXCLUDED.tags,
+            origin = EXCLUDED.origin,
+            destination = EXCLUDED.destination,
+            status = EXCLUDED.status,
+            eta = EXCLUDED.eta,
             updated_at = NOW()
         `);
         shipmentsImported++;
@@ -243,35 +269,33 @@ export class Terminal49Client {
       }
 
       // Get container IDs from relationships
-      let containerIds = shipment.relationships?.containers?.data || [];
-      
-      if (bol && bol.includes('ZIMUSNH7824504')) {
-        console.log(`  - Containers in relationships: ${containerIds.length}`);
-      }
-      
-      // If no containers in relationships, fetch them directly
-      if (containerIds.length === 0) {
-        const containers = await this.fetchShipmentContainers(shipment.id);
-        containerIds = containers.map(c => ({ id: c.id, type: 'container' }));
-        if (bol && bol.includes('ZIMUSNH7824504')) {
-          console.log(`  - Fetched ${containers.length} containers via API for ${bol}`);
-        }
-        if (containers.length > 0) {
-          console.log(`Fetched ${containers.length} containers for shipment ${shipment.id}`);
-        }
-      }
+      const containerIds = shipment.relationships?.containers?.data || [];
       
       for (const containerRef of containerIds) {
         const containerId = containerRef.id;
         
-        // Fetch full container details with events
-        const containerDetails = await this.fetchContainer(containerId);
+        // Use container data from the included map instead of making API call
+        const containerData = containersMap.get(containerId);
         
-        if (containerDetails) {
-          const containerAttrs = containerDetails.attributes || {};
+        if (containerData) {
+          const containerAttrs = containerData.attributes || {};
           
           try {
-            // Insert or update container with all Terminal 49 fields
+            // Determine the correct status based on container attributes
+            let containerStatus = 'active';
+            if (containerAttrs.pod_full_out_at || containerAttrs.final_destination_full_out_at) {
+              containerStatus = 'delivered';
+            } else if (containerAttrs.empty_terminated_at) {
+              containerStatus = 'empty_terminated';
+            } else if (containerAttrs.pol_atd_at && !containerAttrs.pod_ata_at) {
+              containerStatus = 'in_transit';
+            } else if (containerAttrs.pod_ata_at && !containerAttrs.pod_full_out_at) {
+              containerStatus = 'at_pod';
+            } else if (containerAttrs.available_for_pickup) {
+              containerStatus = 'available';
+            }
+
+            // Insert or update container with all Terminal 49 fields using included data
             await db.execute(sql`
               INSERT INTO containers (
                 id, shipment_id, bol_number, container_number, 
@@ -282,7 +306,8 @@ export class Terminal49Client {
                 status, equipment_type, available_for_pickup,
                 last_free_day_on, pickup_appointment_at, pod_discharged_at,
                 pod_full_out_at, empty_terminated_at,
-                normalized_number, availability_known
+                normalized_number, availability_known, holds_at_pod_terminal,
+                fees_at_pod_terminal, is_actively_tracked
               ) VALUES (
                 ${containerId},
                 ${shipment.id},
@@ -290,22 +315,22 @@ export class Terminal49Client {
                 ${containerAttrs.number || `CONT_${containerId.substring(0, 10)}`},
                 ${attributes.customer_name || 'Unknown'},
                 ${JSON.stringify(attributes.tags || [])},
-                ${JSON.stringify(attributes.ref_numbers || [])},
-                ${attributes.shipping_line_name || containerAttrs.shipping_line_name || ''},
-                ${attributes.shipping_line_scac || containerAttrs.shipping_line_scac || ''},
-                ${attributes.port_of_lading_name || containerAttrs.pol_port_name || ''},
-                ${attributes.port_of_lading_locode || containerAttrs.pol_port_locode || ''},
-                ${containerAttrs.pol_etd_at || attributes.pol_etd_at || null},
-                ${containerAttrs.pol_atd_at || attributes.pol_atd_at || null},
-                ${attributes.port_of_discharge_name || containerAttrs.pod_port_name || ''},
-                ${attributes.port_of_discharge_locode || containerAttrs.pod_port_locode || ''},
+                ${JSON.stringify(attributes.reference_numbers || [])},
+                ${attributes.shipping_line_name || ''},
+                ${attributes.shipping_line_scac || ''},
+                ${attributes.port_of_lading_name || attributes.pol_port_name || ''},
+                ${attributes.port_of_lading_locode || attributes.pol_port_locode || ''},
+                ${attributes.pol_etd_at || null},
+                ${attributes.pol_atd_at || null},
+                ${attributes.port_of_discharge_name || attributes.pod_port_name || ''},
+                ${attributes.port_of_discharge_locode || attributes.pod_port_locode || ''},
                 ${attributes.pod_eta_at || containerAttrs.pod_eta_at || null},
                 ${attributes.pod_ata_at || containerAttrs.pod_ata_at || null},
-                ${containerAttrs.destination_name || attributes.destination_name || ''},
-                ${containerAttrs.destination_locode || attributes.destination_locode || ''},
-                ${containerAttrs.destination_eta_at || attributes.destination_eta_at || null},
-                ${containerAttrs.destination_ata_at || attributes.destination_ata_at || null},
-                ${containerAttrs.status || attributes.status || 'active'},
+                ${attributes.destination_name || ''},
+                ${attributes.destination_locode || ''},
+                ${attributes.destination_eta_at || null},
+                ${attributes.destination_ata_at || null},
+                ${containerStatus},
                 ${containerAttrs.equipment_type || containerAttrs.size_type || '40HC'},
                 ${containerAttrs.available_for_pickup || false},
                 ${containerAttrs.last_free_day_on || null},
@@ -314,7 +339,10 @@ export class Terminal49Client {
                 ${containerAttrs.pod_full_out_at || null},
                 ${containerAttrs.empty_terminated_at || null},
                 ${attributes.bill_of_lading_number || ''},
-                ${containerAttrs.available_for_pickup !== undefined}
+                ${containerAttrs.availability_known || false},
+                ${JSON.stringify(containerAttrs.holds_at_pod_terminal || [])},
+                ${JSON.stringify(containerAttrs.fees_at_pod_terminal || [])},
+                ${containerAttrs.is_actively_tracked || false}
               ) ON CONFLICT (id) DO UPDATE SET
                 container_number = EXCLUDED.container_number,
                 ref_numbers = EXCLUDED.ref_numbers,
@@ -331,61 +359,59 @@ export class Terminal49Client {
                 pod_discharged_at = EXCLUDED.pod_discharged_at,
                 pod_full_out_at = EXCLUDED.pod_full_out_at,
                 empty_terminated_at = EXCLUDED.empty_terminated_at,
-                availability_known = EXCLUDED.availability_known
+                availability_known = EXCLUDED.availability_known,
+                holds_at_pod_terminal = EXCLUDED.holds_at_pod_terminal,
+                fees_at_pod_terminal = EXCLUDED.fees_at_pod_terminal,
+                is_actively_tracked = EXCLUDED.is_actively_tracked
             `);
             containersImported++;
           } catch (error) {
             console.error(`Error importing container ${containerId}:`, error);
           }
-          
-          // Fetch and import events for this container
-          const events = await this.fetchContainerEvents(containerId);
-          for (const event of events) {
-            const eventAttrs = event.attributes || {};
-            
-            try {
-              // Extract event type correctly from Terminal49 data structure
-              const eventType = eventAttrs.event || eventAttrs.event_type || 'unknown';
-              const eventDescription = this.getEventDescription(eventType) || '';
-              
-              await db.execute(sql`
-                INSERT INTO container_events (
-                  id, container_id, shipment_id, event_type, description,
-                  location, timestamp, vessel_name, voyage_number, terminal,
-                  raw_data
-                ) VALUES (
-                  ${event.id},
-                  ${containerId},
-                  ${shipment.id},
-                  ${eventType},
-                  ${eventDescription},
-                  ${eventAttrs.location || eventAttrs.port?.name || ''},
-                  ${eventAttrs.timestamp || null},
-                  ${eventAttrs.vessel?.name || ''},
-                  ${eventAttrs.vessel?.voyage_number || ''},
-                  ${eventAttrs.terminal?.name || eventAttrs.port?.name || ''},
-                  ${JSON.stringify(eventAttrs)}
-                ) ON CONFLICT (id) DO UPDATE SET
-                  event_type = EXCLUDED.event_type,
-                  description = EXCLUDED.description,
-                  location = EXCLUDED.location,
-                  timestamp = EXCLUDED.timestamp,
-                  raw_data = EXCLUDED.raw_data
-              `);
-              eventsImported++;
-            } catch (error) {
-              console.error(`Error importing event ${event.id}:`, error);
-            }
-          }
+          // Skip fetching events for now - can be done in a separate batch if needed
+          // This greatly speeds up the initial import
+        } else {
+          // Container not in included data - mark for later fetch if needed
+          console.log(`Container ${containerId} not in included data - skipping`);
         }
-        
-        // Add a small delay to avoid rate limiting
-        await new Promise(resolve => setTimeout(resolve, 50));
       }
     }
     
-    console.log(`Import completed: ${shipmentsImported} shipments, ${containersImported} containers, ${eventsImported} events`);
+    const totalTime = Math.round((Date.now() - startTime) / 1000);
+    console.log(`\n===== Import Summary =====`);
+    console.log(`Shipments imported: ${shipmentsImported}`);
+    console.log(`Containers imported: ${containersImported}`);
+    console.log(`Total time: ${totalTime} seconds`);
+    console.log(`Average: ${Math.round(totalTime / shipments.length * 1000)}ms per shipment`);
+    console.log(`==========================\n`);
+    
+    // Show status breakdown
+    const statusCounts = await this.getStatusCounts();
+    console.log('Container status breakdown:');
+    for (const [status, count] of Object.entries(statusCounts)) {
+      console.log(`  ${status}: ${count}`);
+    }
+    
     return { shipmentsImported, containersImported, eventsImported };
+  }
+
+  private async getStatusCounts(): Promise<{ [status: string]: number }> {
+    try {
+      const result = await db.execute(sql`
+        SELECT status, COUNT(*) as count 
+        FROM containers 
+        GROUP BY status
+      `);
+      
+      const counts: { [status: string]: number } = {};
+      for (const row of result.rows) {
+        counts[row.status as string] = parseInt(row.count as string, 10);
+      }
+      return counts;
+    } catch (error) {
+      console.error('Error getting status counts:', error);
+      return {};
+    }
   }
 
   private getEventDescription(eventType: string): string {
