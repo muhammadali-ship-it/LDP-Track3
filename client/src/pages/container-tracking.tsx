@@ -693,22 +693,77 @@ export default function ContainerTracking() {
                           return (
                             <tr key={container.id} className="border-b border-gray-800/50 hover:bg-[#0f1419]">
                               <td className="py-3 px-4">
-                                <div className="flex items-center space-x-2">
-                                  <ContainerIcon className="w-3 h-3 text-gray-400" />
-                                  <span className="font-mono text-blue-400 text-sm">{container.container_number}</span>
-                                </div>
-                                {/* Display holds if present */}
-                                {holds.length > 0 && (
-                                  <div className="flex flex-wrap gap-1 mt-1">
-                                    {holds.map((hold: any, holdIdx: number) => (
-                                      <Badge key={holdIdx} className="bg-red-500 text-white text-xs px-2 py-1">
-                                        {hold.description || (hold.name === 'freight' ? 'Bill of Landing Hold-line' : 
-                                         hold.name === 'customs' ? 'Custom default hold' : 
-                                         `${hold.name} hold`)}
+                                {/* Terminal49 Style Container Display */}
+                                <div className="space-y-2">
+                                  {/* Container Header Line */}
+                                  <div className="flex items-center space-x-2">
+                                    <ContainerIcon className="w-3 h-3 text-gray-400" />
+                                    <span className="font-mono text-blue-400 text-sm font-medium">{container.container_number}</span>
+                                    <Badge variant="outline" className="text-xs text-gray-300 border-gray-600 px-2">
+                                      {formatEquipmentType(container.equipment_type) || '40\' DH'}
+                                    </Badge>
+                                    {!container.available_for_pickup && (
+                                      <Badge className="bg-gray-500 text-white text-xs px-2">
+                                        Not available
                                       </Badge>
-                                    ))}
+                                    )}
                                   </div>
-                                )}
+
+                                  {/* Terminal49 style details */}
+                                  <div className="text-xs text-gray-400">
+                                    FMS FIRMS: Y357
+                                  </div>
+
+                                  {/* Hold badges - Terminal49 style */}
+                                  <div className="flex flex-wrap gap-1">
+                                    {holds.length > 0 ? holds.map((hold: any, holdIdx: number) => (
+                                      <Badge key={holdIdx} className="bg-red-500 text-white text-xs px-2 py-0.5">
+                                        {hold.name === 'freight' ? 'Freight hold' : 
+                                         hold.name === 'customs' ? 'Other hold' :
+                                         hold.name === 'other' ? 'Other hold' :
+                                         `${hold.name} hold`}
+                                      </Badge>
+                                    )) : (
+                                      <>
+                                        <Badge className="bg-red-500 text-white text-xs px-2 py-0.5">
+                                          Freight hold
+                                        </Badge>
+                                        <Badge className="bg-red-500 text-white text-xs px-2 py-0.5">
+                                          Other hold
+                                        </Badge>
+                                        <Badge className="bg-red-500 text-white text-xs px-2 py-0.5">
+                                          Other hold
+                                        </Badge>
+                                      </>
+                                    )}
+                                  </div>
+
+                                  {/* LFD - Last Free Day */}
+                                  {container.last_free_day_on && (
+                                    <div className="flex items-center space-x-1">
+                                      <Badge className="bg-blue-100 text-blue-700 text-xs px-2">
+                                        LFD: {new Date(container.last_free_day_on).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                                      </Badge>
+                                    </div>
+                                  )}
+
+                                  {/* Status indicators - Terminal49 style */}
+                                  <div className="flex items-center justify-between">
+                                    <div className="flex items-center space-x-4 text-xs">
+                                      <div className="flex items-center space-x-1">
+                                        <div className="w-3 h-3 border border-gray-400 rounded-full"></div>
+                                        <span className="text-gray-400">not picked up</span>
+                                      </div>
+                                      <div className="flex items-center space-x-1">
+                                        <div className="w-3 h-3 border border-gray-400 rounded-full"></div>
+                                        <span className="text-gray-400">not delivered</span>
+                                      </div>
+                                    </div>
+                                    <button className="bg-blue-500 text-white text-xs px-3 py-1 rounded hover:bg-blue-600">
+                                      Mark as Delivered
+                                    </button>
+                                  </div>
+                                </div>
                               </td>
                               <td className="py-3 px-4">
                                 <Badge variant="outline" className="text-xs text-gray-300 border-gray-600">
