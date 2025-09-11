@@ -335,8 +335,16 @@ export default function ShipmentDetail() {
                           <Badge variant="outline" className="text-xs text-gray-300 border-gray-600">
                             {container.equipment_type || '40\' DH'}
                           </Badge>
-                          <Badge className="bg-green-100 text-green-700 text-xs">
-                            On Ship
+                          <Badge className={`text-xs ${
+                            container.status === 'delivered' ? 'bg-blue-100 text-blue-700' :
+                            container.status === 'in_transit' ? 'bg-green-100 text-green-700' :
+                            container.status === 'at_pod' ? 'bg-orange-100 text-orange-700' :
+                            'bg-gray-100 text-gray-700'
+                          }`}>
+                            {container.status === 'delivered' ? 'Delivered' :
+                             container.status === 'in_transit' ? 'In Transit' :
+                             container.status === 'at_pod' ? 'At Port' :
+                             container.status || 'Active'}
                           </Badge>
                         </div>
                       </div>
@@ -365,6 +373,24 @@ export default function ShipmentDetail() {
                             {container.available_for_pickup ? 'Yes' : 'No'}
                           </span>
                         </div>
+                        {container.ref_numbers && (() => {
+                          try {
+                            const refs = typeof container.ref_numbers === 'string' 
+                              ? JSON.parse(container.ref_numbers) 
+                              : container.ref_numbers;
+                            if (Array.isArray(refs) && refs.length > 0) {
+                              return (
+                                <div className="col-span-2">
+                                  <span className="text-gray-400">Reference:</span>
+                                  <span className="ml-1 font-medium text-white">
+                                    {refs.join(', ')}
+                                  </span>
+                                </div>
+                              );
+                            }
+                          } catch {}
+                          return null;
+                        })()}
                         {container.last_free_day_on && (
                           <div className="col-span-2">
                             <span className="text-gray-400">Last Free Day:</span>
