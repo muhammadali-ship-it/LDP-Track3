@@ -472,25 +472,17 @@ export function registerRoutes(app: Express): Server {
           available_for_pickup
         FROM active_containers
         WHERE (
-          -- Not yet arrived at destination AND has future or recent ETA
-          (pod_ata_at IS NULL AND pod_eta_at IS NOT NULL AND pod_eta_at::timestamp > NOW() - INTERVAL '30 days')
+          -- Not yet arrived at destination
+          pod_ata_at IS NULL
           OR
-          -- Arrived within last 7 days (more strict)
-          (pod_ata_at IS NOT NULL AND pod_ata_at::timestamp > NOW() - INTERVAL '7 days')
+          -- Arrived within last 30 days (more lenient to match Terminal49)
+          (pod_ata_at IS NOT NULL AND pod_ata_at::timestamp > NOW() - INTERVAL '30 days')
           OR
           -- Has future ETA (still expected)
           (pod_eta_at IS NOT NULL AND pod_eta_at::timestamp > NOW())
           OR
-          -- Has recent events (within 14 days - more strict)
-          (last_event IS NOT NULL AND last_event::timestamp > NOW() - INTERVAL '14 days')
-        )
-        -- Additional filtering to exclude definitely inactive containers
-        AND NOT (
-          -- Exclude if delivered more than 3 days ago without future activity
-          pod_ata_at IS NOT NULL 
-          AND pod_ata_at::timestamp < NOW() - INTERVAL '3 days'
-          AND (pod_eta_at IS NULL OR pod_eta_at::timestamp < NOW())
-          AND (last_event IS NULL OR last_event::timestamp < NOW() - INTERVAL '7 days')
+          -- Has recent events (within 60 days - more lenient)
+          (last_event IS NOT NULL AND last_event::timestamp > NOW() - INTERVAL '60 days')
         )
         ORDER BY pod_eta_at DESC
         LIMIT 200
