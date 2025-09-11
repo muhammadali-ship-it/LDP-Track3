@@ -194,6 +194,18 @@ export default function ContainerTracking() {
     }
   };
 
+  const formatEquipmentType = (equipmentType: string) => {
+    const typeMapping: { [key: string]: string } = {
+      'dry': '40\' Dry Van',
+      'reefer': '40\' Reefer',
+      'open_top': '40\' Open Top',
+      'flat_rack': '40\' Flat Rack',
+      'tank': '40\' Tank',
+      'high_cube': '40\' High Cube'
+    };
+    return typeMapping[equipmentType] || equipmentType;
+  };
+
   const [isExporting, setIsExporting] = useState(false);
 
   const handleExportCSV = async () => {
@@ -671,7 +683,7 @@ export default function ContainerTracking() {
                               <div className="font-mono text-blue-400 text-sm">{container.container_number}</div>
                             </td>
                             <td className="py-3 px-4 text-sm text-gray-300">
-                              {container.equipment_type || 'N/A'}
+                              {formatEquipmentType(container.equipment_type) || 'N/A'}
                             </td>
                             <td className="py-3 px-4">
                               <Badge className={`${getStatusColor(container.status)} border-0 text-xs`}>
