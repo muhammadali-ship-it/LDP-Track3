@@ -537,6 +537,139 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
+  // Export all container data to CSV
+  app.get('/api/export/containers', async (req, res) => {
+    try {
+      // Get ALL container data (not just active ones)
+      const result = await db.execute(sql`
+        SELECT 
+          bol_number,
+          container_number,
+          customer_name,
+          tags,
+          shipping_line_name,
+          pol_port_name,
+          pod_port_name,
+          destination_name,
+          pod_eta_at,
+          pod_ata_at,
+          pod_full_out_at,
+          status,
+          equipment_type,
+          last_free_day_on,
+          pickup_appointment_at,
+          available_for_pickup,
+          holds_at_pod,
+          freight_hold_at_pod,
+          customs_hold_at_pod,
+          usda_hold_at_pod,
+          tmf_hold_at_pod,
+          carrier_release,
+          customs_release,
+          pga_release,
+          seal_number,
+          weight_kg,
+          created_at,
+          updated_at
+        FROM containers
+        ORDER BY pod_eta_at DESC, bol_number, container_number
+      `);
+
+      // Convert to CSV format
+      const containers = result.rows;
+      
+      // Define CSV headers
+      const headers = [
+        'BOL Number',
+        'Container Number',
+        'Customer',
+        'Tags',
+        'Shipping Line',
+        'Port of Loading',
+        'Port of Discharge',
+        'Destination',
+        'ETA',
+        'ATA',
+        'Full Out Date',
+        'Status',
+        'Equipment Type',
+        'Last Free Day',
+        'Pickup Appointment',
+        'Available for Pickup',
+        'Holds at POD',
+        'Freight Hold',
+        'Customs Hold',
+        'USDA Hold',
+        'TMF Hold',
+        'Carrier Release',
+        'Customs Release',
+        'PGA Release',
+        'Seal Number',
+        'Weight (kg)',
+        'Created At',
+        'Updated At'
+      ];
+
+      // Create CSV content
+      let csvContent = headers.join(',') + '\n';
+      
+      containers.forEach(container => {
+        const row = [
+          container.bol_number || '',
+          container.container_number || '',
+          container.customer_name || '',
+          container.tags || '',
+          container.shipping_line_name || '',
+          container.pol_port_name || '',
+          container.pod_port_name || '',
+          container.destination_name || '',
+          container.pod_eta_at || '',
+          container.pod_ata_at || '',
+          container.pod_full_out_at || '',
+          container.status || '',
+          container.equipment_type || '',
+          container.last_free_day_on || '',
+          container.pickup_appointment_at || '',
+          container.available_for_pickup ? 'Yes' : 'No',
+          container.holds_at_pod ? 'Yes' : 'No',
+          container.freight_hold_at_pod ? 'Yes' : 'No',
+          container.customs_hold_at_pod ? 'Yes' : 'No',
+          container.usda_hold_at_pod ? 'Yes' : 'No',
+          container.tmf_hold_at_pod ? 'Yes' : 'No',
+          container.carrier_release ? 'Yes' : 'No',
+          container.customs_release ? 'Yes' : 'No',
+          container.pga_release ? 'Yes' : 'No',
+          container.seal_number || '',
+          container.weight_kg || '',
+          container.created_at || '',
+          container.updated_at || ''
+        ];
+        
+        // Escape values that contain commas or quotes
+        const escapedRow = row.map(value => {
+          const strValue = String(value);
+          if (strValue.includes(',') || strValue.includes('"') || strValue.includes('\n')) {
+            return `"${strValue.replace(/"/g, '""')}"`;
+          }
+          return strValue;
+        });
+        
+        csvContent += escapedRow.join(',') + '\n';
+      });
+
+      // Set headers for CSV download
+      const timestamp = new Date().toISOString().split('T')[0];
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', `attachment; filename="container_export_${timestamp}.csv"`);
+      
+      console.log(`[API] Exporting ${containers.length} containers to CSV`);
+      res.send(csvContent);
+    } catch (error) {
+      console.error('Error exporting containers:', error);
+      res.status(500).json({ error: 'Failed to export containers' });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

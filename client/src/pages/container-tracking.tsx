@@ -21,7 +21,8 @@ import {
   Container as ContainerIcon,
   BarChart3,
   Anchor,
-  Navigation
+  Navigation,
+  Download
 } from "lucide-react";
 import ShipmentMap from "@/components/ShipmentMap";
 import AllEvents from "@/components/AllEvents";
@@ -163,6 +164,27 @@ export default function ContainerTracking() {
     }
   };
 
+  const handleExportCSV = async () => {
+    try {
+      const response = await fetch('/api/export/containers');
+      if (!response.ok) throw new Error('Failed to export data');
+      
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.style.display = 'none';
+      a.href = url;
+      const timestamp = new Date().toISOString().split('T')[0];
+      a.download = `container_export_${timestamp}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+    } catch (error) {
+      console.error('Error exporting CSV:', error);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#0f1419]">
       {/* Header */}
@@ -179,6 +201,14 @@ export default function ContainerTracking() {
               </div>
             </div>
             <div className="flex items-center space-x-4">
+              <Button 
+                onClick={handleExportCSV} 
+                size="sm"
+                className="bg-[#0f1419] hover:bg-gray-900 text-gray-400 hover:text-white border border-gray-700"
+              >
+                <Download className="w-3 h-3 mr-2" />
+                Export CSV
+              </Button>
               <Button 
                 onClick={() => refetch()} 
                 size="sm"
