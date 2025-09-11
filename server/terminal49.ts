@@ -434,7 +434,7 @@ export class Terminal49Client {
           ) VALUES (
             ${shipment.id},
             ${attributes.bill_of_lading_number || shipment.id},
-            ${sql.array(attributes.tags || [])},
+            ${attributes.tags || []},
             ${attributes.port_of_lading_name || attributes.pol_port_name || ''},
             ${attributes.port_of_discharge_name || attributes.pod_port_name || ''},
             ${attributes.status || 'active'},

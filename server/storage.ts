@@ -248,7 +248,7 @@ export class DatabaseStorage implements IStorage {
   }
   
   async getContainersByShipment(shipmentId: string): Promise<Container[]> {
-    return await db.select().from(containers).where(eq(containers.shipmentId, shipmentId));
+    return await db.select().from(containers).where(eq(containers.shipment_id, shipmentId));
   }
 
   async createContainer(insertContainer: InsertContainer): Promise<Container> {
@@ -262,7 +262,7 @@ export class DatabaseStorage implements IStorage {
   async updateContainer(id: string, data: Partial<InsertContainer>): Promise<Container | undefined> {
     const [container] = await db
       .update(containers)
-      .set({ ...data, updatedAt: new Date() })
+      .set({ ...data })
       .where(eq(containers.id, id))
       .returning();
     return container || undefined;
@@ -279,15 +279,15 @@ export class DatabaseStorage implements IStorage {
       .select()
       .from(containers)
       .where(and(
-        eq(containers.containerNumber, containerNumber),
-        eq(containers.shipmentId, shipmentId)
+        eq(containers.container_number, containerNumber),
+        eq(containers.shipment_id, shipmentId)
       ));
     
     if (existing.length > 0) {
       // Update existing container
       const [updated] = await db
         .update(containers)
-        .set({ ...data, updatedAt: new Date() })
+        .set({ ...data })
         .where(eq(containers.id, existing[0].id))
         .returning();
       return updated;
@@ -295,8 +295,8 @@ export class DatabaseStorage implements IStorage {
       // Create new container
       return await this.createContainer({
         ...data,
-        containerNumber,
-        shipmentId
+        container_number: containerNumber,
+        shipment_id: shipmentId
       });
     }
   }

@@ -79,7 +79,7 @@ export type Shipment = typeof shipments.$inferSelect;
 
 // Containers table - matches Terminal49 structure
 export const containers = pgTable("containers", {
-  id: varchar("id").primaryKey(),
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   shipment_id: text("shipment_id"),
   bol_number: text("bol_number"),
   normalized_number: text("normalized_number"),
@@ -140,7 +140,7 @@ export const containers = pgTable("containers", {
   index("idx_container_number").on(table.container_number),
 ]);
 
-export const insertContainerSchema = createInsertSchema(containers).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertContainerSchema = createInsertSchema(containers).omit({ id: true });
 export type InsertContainer = z.infer<typeof insertContainerSchema>;
 export type Container = typeof containers.$inferSelect;
 
