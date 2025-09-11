@@ -447,6 +447,7 @@ export function registerRoutes(app: Express): Server {
           LEFT JOIN container_events ce ON ce.container_id = c.id
           WHERE c.tags IS NOT NULL
             AND c.pod_full_out_at IS NULL
+            AND c.empty_terminated_at IS NULL
           GROUP BY c.id, c.shipment_id, c.bol_number, c.container_number, c.customer_name,
                    c.tags, c.shipping_line_name, c.pol_port_name, c.pod_port_name,
                    c.destination_name, c.pod_eta_at, c.status, c.equipment_type,
@@ -471,17 +472,25 @@ export function registerRoutes(app: Express): Server {
           available_for_pickup
         FROM active_containers
         WHERE (
-          -- Not yet arrived at destination
-          pod_ata_at IS NULL
+          -- Not yet arrived at destination AND has future or recent ETA
+          (pod_ata_at IS NULL AND pod_eta_at IS NOT NULL AND pod_eta_at::timestamp > NOW() - INTERVAL '30 days')
           OR
-          -- Arrived within last 14 days
-          (pod_ata_at IS NOT NULL AND pod_ata_at::timestamp > NOW() - INTERVAL '14 days')
+          -- Arrived within last 7 days (more strict)
+          (pod_ata_at IS NOT NULL AND pod_ata_at::timestamp > NOW() - INTERVAL '7 days')
           OR
           -- Has future ETA (still expected)
           (pod_eta_at IS NOT NULL AND pod_eta_at::timestamp > NOW())
           OR
-          -- Has recent events (within 30 days)
-          (last_event IS NOT NULL AND last_event::timestamp > NOW() - INTERVAL '30 days')
+          -- Has recent events (within 14 days - more strict)
+          (last_event IS NOT NULL AND last_event::timestamp > NOW() - INTERVAL '14 days')
+        )
+        -- Additional filtering to exclude definitely inactive containers
+        AND NOT (
+          -- Exclude if delivered more than 3 days ago without future activity
+          pod_ata_at IS NOT NULL 
+          AND pod_ata_at::timestamp < NOW() - INTERVAL '3 days'
+          AND (pod_eta_at IS NULL OR pod_eta_at::timestamp < NOW())
+          AND (last_event IS NULL OR last_event::timestamp < NOW() - INTERVAL '7 days')
         )
         ORDER BY pod_eta_at DESC
         LIMIT 200
