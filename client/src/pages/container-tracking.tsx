@@ -164,24 +164,53 @@ export default function ContainerTracking() {
     }
   };
 
+  const [isExporting, setIsExporting] = useState(false);
+
   const handleExportCSV = async () => {
     try {
+      setIsExporting(true);
+      console.log('Starting CSV export...');
+      
       const response = await fetch('/api/export/containers');
-      if (!response.ok) throw new Error('Failed to export data');
+      console.log('Response status:', response.status);
+      console.log('Response headers:', Object.fromEntries(response.headers.entries()));
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Failed to export data: ${response.status} - ${errorText}`);
+      }
       
       const blob = await response.blob();
+      console.log('Blob size:', blob.size, 'bytes');
+      
+      // Create download link
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.style.display = 'none';
       a.href = url;
       const timestamp = new Date().toISOString().split('T')[0];
       a.download = `container_export_${timestamp}.csv`;
+      
+      // Add to DOM and click
       document.body.appendChild(a);
+      console.log('Triggering download...');
       a.click();
-      window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
+      
+      // Cleanup
+      setTimeout(() => {
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+      }, 100);
+      
+      console.log('CSV export completed successfully');
+      alert('CSV export completed! Check your downloads folder.');
+      
     } catch (error) {
       console.error('Error exporting CSV:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      alert(`Error exporting CSV: ${errorMessage}`);
+    } finally {
+      setIsExporting(false);
     }
   };
 
@@ -203,11 +232,21 @@ export default function ContainerTracking() {
             <div className="flex items-center space-x-4">
               <Button 
                 onClick={handleExportCSV} 
+                disabled={isExporting}
                 size="sm"
-                className="bg-[#0f1419] hover:bg-gray-900 text-gray-400 hover:text-white border border-gray-700"
+                className="bg-[#0f1419] hover:bg-gray-900 text-gray-400 hover:text-white border border-gray-700 disabled:opacity-50"
               >
-                <Download className="w-3 h-3 mr-2" />
-                Export CSV
+                {isExporting ? (
+                  <>
+                    <RefreshCw className="w-3 h-3 mr-2 animate-spin" />
+                    Exporting...
+                  </>
+                ) : (
+                  <>
+                    <Download className="w-3 h-3 mr-2" />
+                    Export CSV
+                  </>
+                )}
               </Button>
               <Button 
                 onClick={() => refetch()} 
