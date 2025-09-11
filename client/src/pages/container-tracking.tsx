@@ -717,21 +717,36 @@ export default function ContainerTracking() {
                                   {/* Hold badges - Terminal49 style - Only show if holds exist */}
                                   {holds.length > 0 && (
                                     <div className="flex flex-wrap gap-1">
-                                      {holds.map((hold: any, holdIdx: number) => (
-                                        <Badge key={holdIdx} className="bg-red-500 text-white text-xs px-2 py-0.5">
-                                          {hold.name === 'freight' ? 'Freight hold' : 
-                                           hold.name === 'customs' ? 'Other hold' :
-                                           hold.name === 'other' ? 'Other hold' :
-                                           `${hold.name} hold`}
-                                        </Badge>
-                                      ))}
+                                      {holds.map((hold: any, holdIdx: number) => {
+                                        let holdDisplay = '';
+                                        if (hold.name === 'freight') {
+                                          holdDisplay = 'Freight hold';
+                                        } else if (hold.name === 'customs') {
+                                          holdDisplay = 'Customs hold';
+                                        } else if (hold.name === 'other' && hold.description) {
+                                          // Use the description for "other" type holds
+                                          holdDisplay = hold.description;
+                                        } else if (hold.name) {
+                                          // Fallback for any other hold type
+                                          holdDisplay = `${hold.name} hold`;
+                                        }
+                                        
+                                        if (holdDisplay) {
+                                          return (
+                                            <Badge key={holdIdx} className="bg-red-500 text-white text-xs px-2 py-0.5">
+                                              {holdDisplay}
+                                            </Badge>
+                                          );
+                                        }
+                                        return null;
+                                      })}
                                     </div>
                                   )}
 
                                   {/* LFD - Last Free Day */}
                                   {container.last_free_day_on && (
                                     <div className="flex items-center space-x-1">
-                                      <Badge className="bg-blue-100 text-blue-700 text-xs px-2">
+                                      <Badge className="bg-orange-600/20 text-orange-400 border-0 text-xs px-2">
                                         LFD: {new Date(container.last_free_day_on).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                                       </Badge>
                                     </div>
