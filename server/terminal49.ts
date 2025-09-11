@@ -835,6 +835,208 @@ export class Terminal49Client {
   }
 
   /**
+   * Refresh container data for ALL shipments from Terminal49 API
+   * Fetches latest data including ETA, LFD, holds, etc. for all containers in the database
+   * @returns Summary of the refresh operation
+   */
+  async refreshAllShipmentsData(): Promise<{ 
+    shipmentsProcessed: number; 
+    containersUpdated: number; 
+    errors: string[];
+    message: string;
+  }> {
+    console.log(`Starting full refresh of all shipments data from Terminal49 API...`);
+    const startTime = Date.now();
+    
+    try {
+      // Get all unique shipment IDs from the database
+      const shipmentsResult = await db.execute(sql`
+        SELECT DISTINCT shipment_id FROM containers 
+        WHERE shipment_id IS NOT NULL
+        ORDER BY shipment_id
+      `);
+      
+      const totalShipments = shipmentsResult.rows.length;
+      console.log(`Found ${totalShipments} unique shipments to refresh`);
+      
+      if (totalShipments === 0) {
+        return {
+          shipmentsProcessed: 0,
+          containersUpdated: 0,
+          errors: [],
+          message: 'No shipments found in database to refresh'
+        };
+      }
+      
+      let shipmentsProcessed = 0;
+      let totalContainersUpdated = 0;
+      const errors: string[] = [];
+      
+      // Process shipments in batches to handle rate limits
+      const BATCH_SIZE = 10;
+      const DELAY_BETWEEN_BATCHES = 2000; // 2 seconds between batches
+      const DELAY_BETWEEN_CONTAINERS = 200; // 200ms between container API calls
+      
+      for (let i = 0; i < totalShipments; i += BATCH_SIZE) {
+        const batch = shipmentsResult.rows.slice(i, Math.min(i + BATCH_SIZE, totalShipments));
+        console.log(`Processing batch ${Math.floor(i/BATCH_SIZE) + 1}/${Math.ceil(totalShipments/BATCH_SIZE)} (shipments ${i+1}-${Math.min(i+BATCH_SIZE, totalShipments)})`);
+        
+        for (const shipmentRow of batch) {
+          const shipmentId = (shipmentRow as any).shipment_id;
+          shipmentsProcessed++;
+          
+          try {
+            // Get all containers for this shipment
+            const containersResult = await db.execute(sql`
+              SELECT id, container_number FROM containers 
+              WHERE shipment_id = ${shipmentId}
+            `);
+            
+            const containers = containersResult.rows;
+            console.log(`  Shipment ${shipmentId}: refreshing ${containers.length} containers`);
+            
+            for (const container of containers) {
+              const containerId = (container as any).id;
+              const containerNumber = (container as any).container_number;
+              
+              try {
+                // Fetch full container details from Terminal49 API
+                const containerData = await this.fetchContainer(containerId);
+                
+                if (containerData && containerData.attributes) {
+                  const attributes = containerData.attributes;
+                  
+                  // Determine container status based on attributes
+                  let containerStatus = 'active';
+                  if (attributes.pod_full_out_at || attributes.final_destination_full_out_at) {
+                    containerStatus = 'delivered';
+                  } else if (attributes.empty_terminated_at) {
+                    containerStatus = 'empty_terminated';
+                  } else if (attributes.pol_atd_at && !attributes.pod_ata_at) {
+                    containerStatus = 'in_transit';
+                  } else if (attributes.pod_ata_at && !attributes.pod_full_out_at) {
+                    containerStatus = 'at_pod';
+                  } else if (attributes.available_for_pickup) {
+                    containerStatus = 'available';
+                  }
+                  
+                  // Update container with all available fields
+                  await db.execute(sql`
+                    UPDATE containers SET
+                      status = ${containerStatus},
+                      pod_eta_at = ${attributes.pod_eta_at || null},
+                      pod_ata_at = ${attributes.pod_ata_at || null},
+                      destination_eta_at = ${attributes.destination_eta_at || null},
+                      destination_ata_at = ${attributes.destination_ata_at || null},
+                      pod_discharged_at = ${attributes.pod_discharged_at || null},
+                      pod_full_out_at = ${attributes.pod_full_out_at || null},
+                      final_destination_full_out_at = ${attributes.final_destination_full_out_at || null},
+                      available_for_pickup = ${attributes.available_for_pickup || false},
+                      availability_known = ${attributes.availability_known || false},
+                      last_free_day_on = ${attributes.last_free_day_on || null},
+                      pickup_appointment_at = ${attributes.pickup_appointment_at || null},
+                      empty_terminated_at = ${attributes.empty_terminated_at || null},
+                      holds_at_pod_terminal = ${JSON.stringify(attributes.holds_at_pod_terminal || [])},
+                      fees_at_pod_terminal = ${JSON.stringify(attributes.fees_at_pod_terminal || [])},
+                      equipment_type = ${attributes.equipment_type || attributes.size_type || attributes.equipment_type || 'unknown'},
+                      is_actively_tracked = ${attributes.is_actively_tracked || false}
+                    WHERE id = ${containerId}
+                  `);
+                  
+                  totalContainersUpdated++;
+                  
+                  // Log significant data found
+                  const significantData = [];
+                  if (attributes.pod_eta_at) significantData.push('ETA');
+                  if (attributes.last_free_day_on) significantData.push('LFD');
+                  if (attributes.holds_at_pod_terminal && Array.isArray(attributes.holds_at_pod_terminal) && attributes.holds_at_pod_terminal.length > 0) significantData.push('HOLDS');
+                  if (attributes.available_for_pickup) significantData.push('AVAILABLE');
+                  if (attributes.pickup_appointment_at) significantData.push('APPT');
+                  
+                  if (significantData.length > 0) {
+                    console.log(`    ✓ ${containerNumber}: Updated with ${significantData.join(', ')}`);
+                  }
+                } else {
+                  console.log(`    ✗ ${containerNumber}: No data returned from API`);
+                  errors.push(`Container ${containerId}: No data from API`);
+                }
+                
+                // Delay between container API calls to avoid rate limiting
+                await new Promise(resolve => setTimeout(resolve, DELAY_BETWEEN_CONTAINERS));
+                
+              } catch (containerError) {
+                const errorMsg = `Container ${containerId}: ${containerError}`;
+                console.error(`    ✗ ${containerNumber}: ${containerError}`);
+                errors.push(errorMsg);
+              }
+            }
+            
+            // Progress update
+            if (shipmentsProcessed % 10 === 0) {
+              const elapsed = Math.round((Date.now() - startTime) / 1000);
+              console.log(`Progress: ${shipmentsProcessed}/${totalShipments} shipments processed (${elapsed}s elapsed)`);
+            }
+            
+          } catch (shipmentError) {
+            const errorMsg = `Shipment ${shipmentId}: ${shipmentError}`;
+            console.error(`  Error processing shipment: ${shipmentError}`);
+            errors.push(errorMsg);
+          }
+        }
+        
+        // Delay between batches to avoid rate limiting
+        if (i + BATCH_SIZE < totalShipments) {
+          console.log(`  Waiting ${DELAY_BETWEEN_BATCHES/1000}s before next batch...`);
+          await new Promise(resolve => setTimeout(resolve, DELAY_BETWEEN_BATCHES));
+        }
+      }
+      
+      // Get final statistics
+      const statsResult = await db.execute(sql`
+        SELECT 
+          COUNT(*) as total_containers,
+          COUNT(CASE WHEN pod_eta_at IS NOT NULL THEN 1 END) as with_eta,
+          COUNT(CASE WHEN last_free_day_on IS NOT NULL THEN 1 END) as with_lfd,
+          COUNT(CASE WHEN holds_at_pod_terminal != '[]' AND holds_at_pod_terminal IS NOT NULL THEN 1 END) as with_holds,
+          COUNT(CASE WHEN available_for_pickup = true THEN 1 END) as available_for_pickup,
+          COUNT(CASE WHEN pickup_appointment_at IS NOT NULL THEN 1 END) as with_appointment
+        FROM containers
+      `);
+      
+      const stats = statsResult.rows[0] as any;
+      const totalTime = Math.round((Date.now() - startTime) / 1000);
+      
+      const message = `
+Refresh completed in ${totalTime} seconds:
+- Shipments processed: ${shipmentsProcessed}/${totalShipments}
+- Containers updated: ${totalContainersUpdated}
+- Errors encountered: ${errors.length}
+
+Current database statistics:
+- Total containers: ${stats.total_containers}
+- With ETA: ${stats.with_eta}
+- With LFD: ${stats.with_lfd}
+- With holds: ${stats.with_holds}
+- Available for pickup: ${stats.available_for_pickup}
+- With pickup appointment: ${stats.with_appointment}
+`.trim();
+      
+      console.log('\n' + message);
+      
+      return {
+        shipmentsProcessed,
+        containersUpdated: totalContainersUpdated,
+        errors: errors.slice(0, 10), // Return first 10 errors to avoid huge responses
+        message
+      };
+      
+    } catch (error) {
+      console.error('Error in refreshAllShipmentsData:', error);
+      throw new Error(`Failed to refresh all shipments: ${error}`);
+    }
+  }
+
+  /**
    * Refresh container data for a specific shipment/MBL from Terminal49 API
    * @param mbl - The Bill of Lading number
    * @returns Number of containers updated

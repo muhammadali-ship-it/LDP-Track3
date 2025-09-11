@@ -360,6 +360,45 @@ export function registerRoutes(app: Express): Server {
     }
   });
   
+  // Refresh ALL shipment containers from Terminal49 API
+  app.post('/api/shipments/refresh-all', requireAdmin, async (req, res) => {
+    try {
+      addLog({
+        timestamp: new Date(),
+        type: 'import',
+        message: 'Starting full refresh of all shipments from Terminal49 API'
+      });
+      
+      // Call Terminal49 client to refresh all container data
+      const result = await terminal49Client.refreshAllShipmentsData();
+      
+      addLog({
+        timestamp: new Date(),
+        type: 'import',
+        message: `Full refresh completed: ${result.shipmentsProcessed} shipments, ${result.containersUpdated} containers updated`
+      });
+      
+      res.json({
+        success: true,
+        shipmentsProcessed: result.shipmentsProcessed,
+        containersUpdated: result.containersUpdated,
+        errors: result.errors,
+        message: result.message
+      });
+    } catch (error) {
+      addLog({
+        timestamp: new Date(),
+        type: 'error',
+        message: `Failed to refresh all shipments: ${error}`
+      });
+      console.error('Error refreshing all shipments:', error);
+      res.status(500).json({ 
+        error: 'Failed to refresh all shipments',
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+  
   // Get unique tags from containers
   app.get('/api/admin/tags', async (req, res) => {
     try {
