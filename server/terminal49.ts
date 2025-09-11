@@ -380,6 +380,32 @@ export class Terminal49Client {
     return { shipmentsImported, containersImported, eventsImported };
   }
 
+  private getEventDescription(eventType: string): string {
+    const eventMap: { [key: string]: string } = {
+      'container.transport.vessel_loaded': 'Vessel Loaded',
+      'container.transport.vessel_departed': 'Vessel Departed', 
+      'container.transport.vessel_arrived': 'Vessel Arrived',
+      'container.transport.discharged': 'Discharged',
+      'container.transport.full_in': 'Full In',
+      'container.transport.positioned_in': 'Positioned In',
+      'container.transport.empty_out': 'Empty Out',
+      'container.transport.full_out': 'Full Out',
+      'container.transport.gated_in': 'Gated In',
+      'container.transport.gated_out': 'Gated Out',
+      'container.transport.loaded_on_vessel': 'Loaded on Vessel',
+      'container.transport.cargo_hold': 'Cargo Hold',
+      'container.transport.customs_hold': 'Customs Hold',
+      'container.transport.freight_hold': 'Freight Hold',
+      'container.transport.tmf_hold': 'TMF Hold',
+      'container.transport.usda_hold': 'USDA Hold',
+      'container.transport.available_for_pickup': 'Available for Pickup',
+      'container.transport.out_for_delivery': 'Out for Delivery',
+      'container.transport.delivered': 'Delivered'
+    };
+    
+    return eventMap[eventType] || eventType.replace(/^container\.transport\./, '').replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+  }
+
   async processWebhook(webhookData: any): Promise<void> {
     if (!webhookData?.data) return;
     
@@ -486,6 +512,10 @@ export class Terminal49Client {
         try {
           const shipmentId = data.relationships?.shipment?.data?.id || null;
           
+          // Extract event type and create readable description
+          const eventType = attributes.event || attributes.event_type || 'unknown';
+          const eventDescription = this.getEventDescription(eventType);
+          
           await db.execute(sql`
             INSERT INTO container_events (
               id, container_id, shipment_id, event_type, description,
@@ -495,12 +525,12 @@ export class Terminal49Client {
               ${data.id},
               ${containerId},
               ${shipmentId},
-              ${attributes.event_type || 'unknown'},
-              ${attributes.event_description || ''},
+              ${eventType},
+              ${eventDescription},
               ${attributes.location || ''},
               ${attributes.timestamp || null},
               ${attributes.vessel?.name || ''},
-              ${attributes.vessel?.voyage_number || ''},
+              ${attributes.vessel?.voyage_number || attributes.voyage_number || ''},
               ${attributes.terminal?.name || ''},
               ${JSON.stringify(attributes)}
             ) ON CONFLICT (id) DO UPDATE SET
