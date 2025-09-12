@@ -411,7 +411,7 @@ export default function AllEvents({ shipmentId, containerNumber }: AllEventsProp
         </TabsContent>
 
         {/* Container History Tab - Terminal49 Table */}
-        <TabsContent value="container-history" className="p-6 bg-gray-50 h-full">
+        <TabsContent value="container-history" className="p-6 bg-gray-50 h-[calc(100%-48px)] overflow-y-auto">
           <div className="bg-white rounded-lg shadow-sm">
             <div className="p-4 border-b border-gray-200">
               <p className="text-sm text-gray-600">
@@ -420,15 +420,19 @@ export default function AllEvents({ shipmentId, containerNumber }: AllEventsProp
             </div>
             
             {/* Terminal49-style Table */}
-            <div className="overflow-x-auto">
-              <table className="w-full">
+            <div className="overflow-x-hidden">
+              <table className="w-full table-fixed">
+                <colgroup>
+                  <col className="w-[15%]" />
+                  <col className="w-[40%]" />
+                  <col className="w-[20%]" />
+                  <col className="w-[25%]" />
+                </colgroup>
                 <thead>
                   <tr className="bg-gray-100 border-b border-gray-200">
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Holds</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Fees</th>
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">LFD</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Location</th>
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
                   </tr>
                 </thead>
@@ -462,7 +466,7 @@ export default function AllEvents({ shipmentId, containerNumber }: AllEventsProp
                     return (
                       <tr key={`${event.id}-${index}`} className="hover:bg-gray-50" data-testid={`row-container-history-${index}`}>
                         {/* Status */}
-                        <td className="px-4 py-3 whitespace-nowrap">
+                        <td className="px-4 py-3 whitespace-nowrap" title={isAvailable ? 'Available for pickup' : 'Not available for pickup'}>
                           <Badge className={`text-xs px-2 py-1 ${
                             isAvailable 
                               ? 'bg-green-100 text-green-700 border-green-200' 
@@ -473,45 +477,37 @@ export default function AllEvents({ shipmentId, containerNumber }: AllEventsProp
                         </td>
                         
                         {/* Holds */}
-                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900" data-testid={`text-holds-${index}`}>
+                        <td className="px-4 py-3 text-sm text-gray-900 max-w-[200px]" data-testid={`text-holds-${index}`}>
                           {holds.length > 0 ? (
-                            <div className="flex flex-wrap gap-1">
+                            <div className="flex flex-wrap gap-1 truncate" title={holds.map(h => h.description || h.name || h.type).join(', ')}>
                               {holds.slice(0, 2).map((hold, holdIdx) => (
-                                <Badge key={holdIdx} className="bg-red-100 text-red-600 text-xs">
-                                  {hold.name || hold.type || 'Hold'}
+                                <Badge key={holdIdx} className="bg-red-100 text-red-600 text-xs whitespace-nowrap">
+                                  {(hold.description || hold.name || hold.type || 'Hold').slice(0, 15)}
+                                  {(hold.description || hold.name || hold.type || '').length > 15 ? '...' : ''}
                                 </Badge>
                               ))}
                               {holds.length > 2 && (
-                                <Badge className="bg-gray-100 text-gray-600 text-xs">
-                                  +{holds.length - 2} more
+                                <Badge className="bg-gray-100 text-gray-600 text-xs whitespace-nowrap">
+                                  +{holds.length - 2}
                                 </Badge>
                               )}
                             </div>
                           ) : (
-                            'No Holds'
+                            <span className="text-gray-500">No Holds</span>
                           )}
                         </td>
                         
-                        {/* Fees */}
-                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900" data-testid={`text-fees-${index}`}>
-                          {formattedLFD !== '-' ? formattedLFD : '-'}
-                        </td>
-                        
                         {/* LFD */}
-                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900" data-testid={`text-lfd-${index}`}>
-                          {formattedLFD}
-                        </td>
-                        
-                        {/* Location */}
-                        <td className="px-4 py-3 text-sm text-gray-900 max-w-xs truncate" data-testid={`text-location-${index}`}>
-                          {location}
-                          {event.terminal && location !== event.terminal && (
-                            <span className="text-gray-500"> ({event.terminal})</span>
+                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900" data-testid={`text-lfd-${index}`} title={lfdDate ? `Last Free Day: ${lfdDate}` : 'No LFD set'}>
+                          {formattedLFD !== '-' ? (
+                            <span className="font-medium text-orange-600">LFD: {formattedLFD}</span>
+                          ) : (
+                            <span className="text-gray-500">-</span>
                           )}
                         </td>
                         
                         {/* Date */}
-                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900" data-testid={`text-date-${index}`}>
+                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900" data-testid={`text-date-${index}`} title={event.timestamp}>
                           {formatTimestamp(event.timestamp)}
                         </td>
                       </tr>
@@ -520,7 +516,7 @@ export default function AllEvents({ shipmentId, containerNumber }: AllEventsProp
                   
                   {sortedEvents.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="px-4 py-8 text-center text-gray-500">
+                      <td colSpan={4} className="px-4 py-8 text-center text-gray-500">
                         No container history available
                       </td>
                     </tr>
