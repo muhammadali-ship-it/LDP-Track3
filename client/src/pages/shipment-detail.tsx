@@ -430,24 +430,65 @@ export default function ShipmentDetail() {
                           {container.available_for_pickup ? 'Available' : 'Not Available'}
                         </Badge>
 
-                        {/* LFD - Terminal49 style */}
+                        {/* LFD - Terminal49 style with urgency color coding */}
                         {(container.last_free_day_on || container.pickup_lfd) && (
                           <div className="flex items-center space-x-1">
                             <span className="text-xs text-gray-400">LFD:</span>
-                            <span className="text-xs font-medium text-white" data-testid={`text-lfd-${idx}`}>
-                              {(() => {
-                                const lfdDate = container.last_free_day_on || container.pickup_lfd;
-                                if (!lfdDate) return 'N/A';
-                                try {
-                                  return new Date(lfdDate).toLocaleDateString('en-US', {
-                                    month: 'short',
-                                    day: 'numeric'
-                                  });
-                                } catch {
-                                  return lfdDate;
-                                }
-                              })()}
-                            </span>
+                            {(() => {
+                              const lfdDate = container.last_free_day_on || container.pickup_lfd;
+                              if (!lfdDate) return (
+                                <span className="text-xs font-medium text-white" data-testid={`text-lfd-${idx}`}>N/A</span>
+                              );
+                              
+                              let formattedDate = lfdDate;
+                              let daysUntilLFD = 999; // Default to future if can't calculate
+                              
+                              try {
+                                const lfd = new Date(lfdDate);
+                                const today = new Date();
+                                today.setHours(0, 0, 0, 0); // Reset to start of day for accurate comparison
+                                lfd.setHours(0, 0, 0, 0);
+                                
+                                daysUntilLFD = Math.ceil((lfd.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+                                formattedDate = lfd.toLocaleDateString('en-US', {
+                                  month: 'short',
+                                  day: 'numeric'
+                                });
+                              } catch {
+                                // Keep original date format if parsing fails
+                              }
+                              
+                              // Determine badge color based on urgency
+                              let badgeClasses = '';
+                              let statusText = '';
+                              
+                              if (daysUntilLFD <= -1) {
+                                // Overdue
+                                badgeClasses = 'bg-red-600 text-white dark:bg-red-600 dark:text-white border-red-600';
+                                statusText = daysUntilLFD === -1 ? '(overdue by 1d)' : `(overdue by ${Math.abs(daysUntilLFD)}d)`;
+                              } else if (daysUntilLFD <= 1) {
+                                // Due today/tomorrow
+                                badgeClasses = 'bg-amber-500 text-white dark:bg-amber-500 dark:text-white border-amber-500';
+                                statusText = daysUntilLFD === 0 ? '(today)' : '(tomorrow)';
+                              } else if (daysUntilLFD <= 4) {
+                                // Approaching
+                                badgeClasses = 'bg-yellow-500 text-black dark:bg-yellow-500 dark:text-black border-yellow-500';
+                                statusText = `(in ${daysUntilLFD}d)`;
+                              } else {
+                                // Future - safe
+                                badgeClasses = 'bg-green-600 text-white dark:bg-green-600 dark:text-white border-green-600';
+                                statusText = daysUntilLFD < 999 ? `(in ${daysUntilLFD}d)` : '';
+                              }
+                              
+                              return (
+                                <Badge 
+                                  className={`text-xs px-2 py-1 font-medium ${badgeClasses}`}
+                                  data-testid={`badge-lfd-${idx}`}
+                                >
+                                  {formattedDate} {statusText}
+                                </Badge>
+                              );
+                            })()}
                           </div>
                         )}
 
@@ -467,7 +508,11 @@ export default function ShipmentDetail() {
                         <div className="mb-3" data-testid={`section-holds-${idx}`}>
                           <div className="flex items-center space-x-2 mb-2">
                             <span className="text-xs text-gray-400">Holds:</span>
-                            <Badge variant="outline" className="text-xs text-yellow-600 border-yellow-600 bg-yellow-50 dark:bg-yellow-900 dark:text-yellow-300">
+                            <Badge 
+                              variant="outline" 
+                              className="text-xs text-yellow-600 border-yellow-600 bg-yellow-50 dark:bg-yellow-900 dark:text-yellow-300"
+                              data-testid={`badge-holds-count-${idx}`}
+                            >
                               {holds.length} active
                             </Badge>
                           </div>
