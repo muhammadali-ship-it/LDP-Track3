@@ -530,15 +530,18 @@ export default function AllEvents({ shipmentId, containerNumber }: AllEventsProp
         </TabsContent>
 
         {/* Rail History Tab - Placeholder */}
-        <TabsContent value="rail-history" className="p-6 bg-gray-50 h-full">
-          <div className="text-center py-12">
-            <Train className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-            <p className="text-gray-500">Rail carrier history will be displayed here</p>
+        <TabsContent value="rail-history" className="p-0 m-0 h-[calc(100%-48px)] overflow-y-auto">
+          <div className="p-6 bg-gray-50 h-full">
+            <div className="bg-white rounded-lg shadow-sm h-full flex flex-col items-center justify-center">
+              <Train className="w-12 h-12 text-gray-400 mx-auto mb-3" />
+              <p className="text-gray-500">Rail carrier history will be displayed here</p>
+            </div>
           </div>
         </TabsContent>
 
         {/* Cargo & Equipment Tab - Terminal49 Details */}
-        <TabsContent value="cargo-equipment" className="p-6 bg-gray-50 h-full">
+        <TabsContent value="cargo-equipment" className="p-0 m-0 h-[calc(100%-48px)] overflow-y-auto">
+          <div className="p-6 bg-gray-50 h-full">
           <div className="space-y-6">
             {eventsData?.containers?.map((container: Container, idx: number) => (
               <div key={container.id} className="bg-white rounded-lg shadow-sm p-6">
@@ -699,6 +702,7 @@ export default function AllEvents({ shipmentId, containerNumber }: AllEventsProp
                 <p className="text-gray-500">No cargo & equipment information available</p>
               </div>
             )}
+          </div>
           </div>
         </TabsContent>
       </Tabs>
