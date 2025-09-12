@@ -430,15 +430,12 @@ export default function ShipmentDetail() {
                           {container.available_for_pickup ? 'Available' : 'Not Available'}
                         </Badge>
 
-                        {/* LFD - Terminal49 style with urgency color coding */}
+                        {/* LFD - Terminal49 style prominent display */}
                         {(container.last_free_day_on || container.pickup_lfd) && (
-                          <div className="flex items-center space-x-1">
-                            <span className="text-xs text-gray-400">LFD:</span>
+                          <div className="flex items-center space-x-2" data-testid={`section-lfd-${idx}`}>
                             {(() => {
                               const lfdDate = container.last_free_day_on || container.pickup_lfd;
-                              if (!lfdDate) return (
-                                <span className="text-xs font-medium text-white" data-testid={`text-lfd-${idx}`}>N/A</span>
-                              );
+                              if (!lfdDate) return null;
                               
                               let formattedDate = lfdDate;
                               let daysUntilLFD = 999; // Default to future if can't calculate
@@ -458,35 +455,35 @@ export default function ShipmentDetail() {
                                 // Keep original date format if parsing fails
                               }
                               
-                              // Determine badge color based on urgency
+                              // Determine badge color based on urgency - exact Terminal49 styling
                               let badgeClasses = '';
-                              let statusText = '';
+                              let iconClasses = '';
                               
                               if (daysUntilLFD <= -1) {
-                                // Overdue
-                                badgeClasses = 'bg-red-600 text-white dark:bg-red-600 dark:text-white border-red-600';
-                                statusText = daysUntilLFD === -1 ? '(overdue by 1d)' : `(overdue by ${Math.abs(daysUntilLFD)}d)`;
+                                // Overdue - Red
+                                badgeClasses = 'bg-red-100 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-300 dark:border-red-700';
+                                iconClasses = 'w-2 h-2 bg-red-500 rounded-full';
                               } else if (daysUntilLFD <= 1) {
-                                // Due today/tomorrow
-                                badgeClasses = 'bg-amber-500 text-white dark:bg-amber-500 dark:text-white border-amber-500';
-                                statusText = daysUntilLFD === 0 ? '(today)' : '(tomorrow)';
+                                // Due today/tomorrow - Amber
+                                badgeClasses = 'bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-700';
+                                iconClasses = 'w-2 h-2 bg-amber-500 rounded-full';
                               } else if (daysUntilLFD <= 4) {
-                                // Approaching
-                                badgeClasses = 'bg-yellow-500 text-black dark:bg-yellow-500 dark:text-black border-yellow-500';
-                                statusText = `(in ${daysUntilLFD}d)`;
+                                // Approaching - Yellow
+                                badgeClasses = 'bg-yellow-100 text-yellow-700 border-yellow-200 dark:bg-yellow-900/30 dark:text-yellow-300 dark:border-yellow-700';
+                                iconClasses = 'w-2 h-2 bg-yellow-500 rounded-full';
                               } else {
-                                // Future - safe
-                                badgeClasses = 'bg-green-600 text-white dark:bg-green-600 dark:text-white border-green-600';
-                                statusText = daysUntilLFD < 999 ? `(in ${daysUntilLFD}d)` : '';
+                                // Future - Green (safe)
+                                badgeClasses = 'bg-green-100 text-green-700 border-green-200 dark:bg-green-900/30 dark:text-green-300 dark:border-green-700';
+                                iconClasses = 'w-2 h-2 bg-green-500 rounded-full';
                               }
                               
                               return (
-                                <Badge 
-                                  className={`text-xs px-2 py-1 font-medium ${badgeClasses}`}
-                                  data-testid={`badge-lfd-${idx}`}
-                                >
-                                  {formattedDate} {statusText}
-                                </Badge>
+                                <div className="flex items-center space-x-2">
+                                  <div className={iconClasses}></div>
+                                  <span className="text-sm font-medium text-white">
+                                    LFD: {formattedDate}
+                                  </span>
+                                </div>
                               );
                             })()}
                           </div>
