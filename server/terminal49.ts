@@ -425,6 +425,24 @@ export class Terminal49Client {
       }
       
       try {
+        // Convert tags to proper PostgreSQL array format
+        let tagsArray: string[] = [];
+        if (attributes.tags) {
+          if (Array.isArray(attributes.tags)) {
+            tagsArray = attributes.tags.map((tag: any) => String(tag));
+          } else if (typeof attributes.tags === 'object') {
+            // If it's an object, try to extract values or convert to string
+            tagsArray = Object.values(attributes.tags).map((tag: any) => String(tag));
+          } else {
+            tagsArray = [String(attributes.tags)];
+          }
+        }
+
+        // Format tags as PostgreSQL array literal
+        const tagsLiteral = tagsArray.length > 0 
+          ? `ARRAY[${tagsArray.map(tag => `'${tag.replace(/'/g, "''")}'`).join(',')}]`
+          : 'ARRAY[]::text[]';
+
         // Insert or update shipment in the shipments table with correct fields
         await db.execute(sql`
           INSERT INTO shipments (
@@ -434,7 +452,7 @@ export class Terminal49Client {
           ) VALUES (
             ${shipment.id},
             ${attributes.bill_of_lading_number || shipment.id},
-            ${attributes.tags || []},
+            ${sql.raw(tagsLiteral)},
             ${attributes.port_of_lading_name || attributes.pol_port_name || ''},
             ${attributes.port_of_discharge_name || attributes.pod_port_name || ''},
             ${attributes.status || 'active'},
@@ -446,7 +464,7 @@ export class Terminal49Client {
             NOW()
           ) ON CONFLICT (id) DO UPDATE SET
             mbl = EXCLUDED.mbl,
-            tags = EXCLUDED.tags,
+            tags = ${sql.raw(tagsLiteral)},
             origin = EXCLUDED.origin,
             destination = EXCLUDED.destination,
             status = EXCLUDED.status,
