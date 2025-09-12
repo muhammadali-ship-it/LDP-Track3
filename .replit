@@ -40,6 +40,10 @@ localPort = 5000
 externalPort = 80
 
 [[ports]]
+localPort = 37511
+externalPort = 3000
+
+[[ports]]
 localPort = 37677
 externalPort = 3002
 
@@ -48,4 +52,4 @@ localPort = 39465
 externalPort = 3001
 
 [agent]
-integrations = ["javascript_database:1.0.0", "javascript_log_in_with_replit:1.0.0"]
+integrations = ["javascript_database:1.0.0"]
