@@ -65,6 +65,7 @@ interface Container {
   last_free_day_on?: string;
   pickup_appointment_at?: string;
   available_for_pickup?: boolean;
+  holds_at_pod_terminal?: string;
 }
 
 interface ShipmentDetailsResponse {
@@ -439,11 +440,124 @@ export default function AllEvents({ shipmentId, containerNumber }: AllEventsProp
           </div>
         </TabsContent>
 
-        {/* Container History Tab - Placeholder */}
+        {/* Container History Tab - Terminal49 Table */}
         <TabsContent value="container-history" className="p-6 bg-gray-50 h-full">
-          <div className="text-center py-12">
-            <Container className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-            <p className="text-gray-500">Container history at terminal will be displayed here</p>
+          <div className="bg-white rounded-lg shadow-sm">
+            <div className="p-4 border-b border-gray-200">
+              <p className="text-sm text-gray-600">
+                The container history can show updates around holds, fees, and availability that are not represented in the All Events view.
+              </p>
+            </div>
+            
+            {/* Terminal49-style Table */}
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="bg-gray-100 border-b border-gray-200">
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Holds</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Fees</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">LFD</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Location</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-200">
+                  {sortedEvents.slice(0, 15).map((event: ContainerEvent, index: number) => {
+                    // Find the container for this event
+                    const container = eventsData?.containers?.find((c: Container) => c.id === event.container_id);
+                    const isAvailable = container?.available_for_pickup ?? false;
+                    
+                    // Parse holds from container data
+                    let holds: any[] = [];
+                    try {
+                      if (container?.holds_at_pod_terminal && typeof container.holds_at_pod_terminal === 'string') {
+                        const parsedHolds = JSON.parse(container.holds_at_pod_terminal);
+                        if (Array.isArray(parsedHolds)) {
+                          holds = parsedHolds;
+                        }
+                      }
+                    } catch {}
+                    
+                    // Format LFD date
+                    const lfdDate = container?.last_free_day_on;
+                    const formattedLFD = lfdDate ? new Date(lfdDate).toLocaleDateString('en-US', {
+                      month: 'short',
+                      day: 'numeric'
+                    }) : '-';
+                    
+                    // Extract location from event
+                    const location = event.location || 'Terminal';
+                    
+                    return (
+                      <tr key={`${event.id}-${index}`} className="hover:bg-gray-50" data-testid={`row-container-history-${index}`}>
+                        {/* Status */}
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <Badge className={`text-xs px-2 py-1 ${
+                            isAvailable 
+                              ? 'bg-green-100 text-green-700 border-green-200' 
+                              : 'bg-gray-100 text-gray-600 border-gray-300'
+                          }`} data-testid={`badge-status-${index}`}>
+                            {isAvailable ? 'Available' : 'Not Available'}
+                          </Badge>
+                        </td>
+                        
+                        {/* Holds */}
+                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900" data-testid={`text-holds-${index}`}>
+                          {holds.length > 0 ? (
+                            <div className="flex flex-wrap gap-1">
+                              {holds.slice(0, 2).map((hold, holdIdx) => (
+                                <Badge key={holdIdx} className="bg-red-100 text-red-600 text-xs">
+                                  {hold.name || hold.type || 'Hold'}
+                                </Badge>
+                              ))}
+                              {holds.length > 2 && (
+                                <Badge className="bg-gray-100 text-gray-600 text-xs">
+                                  +{holds.length - 2} more
+                                </Badge>
+                              )}
+                            </div>
+                          ) : (
+                            'No Holds'
+                          )}
+                        </td>
+                        
+                        {/* Fees */}
+                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900" data-testid={`text-fees-${index}`}>
+                          {formattedLFD !== '-' ? formattedLFD : '-'}
+                        </td>
+                        
+                        {/* LFD */}
+                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900" data-testid={`text-lfd-${index}`}>
+                          {formattedLFD}
+                        </td>
+                        
+                        {/* Location */}
+                        <td className="px-4 py-3 text-sm text-gray-900 max-w-xs truncate" data-testid={`text-location-${index}`}>
+                          {location}
+                          {event.terminal && location !== event.terminal && (
+                            <span className="text-gray-500"> ({event.terminal})</span>
+                          )}
+                        </td>
+                        
+                        {/* Date */}
+                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900" data-testid={`text-date-${index}`}>
+                          {formatTimestamp(event.timestamp)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  
+                  {sortedEvents.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-8 text-center text-gray-500">
+                        No container history available
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </TabsContent>
 
@@ -455,11 +569,168 @@ export default function AllEvents({ shipmentId, containerNumber }: AllEventsProp
           </div>
         </TabsContent>
 
-        {/* Cargo & Equipment Tab - Placeholder */}
+        {/* Cargo & Equipment Tab - Terminal49 Details */}
         <TabsContent value="cargo-equipment" className="p-6 bg-gray-50 h-full">
-          <div className="text-center py-12">
-            <Box className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-            <p className="text-gray-500">Cargo & equipment information will be displayed here</p>
+          <div className="space-y-6">
+            {eventsData?.containers?.map((container: Container, idx: number) => (
+              <div key={container.id} className="bg-white rounded-lg shadow-sm p-6">
+                {/* Container Header */}
+                <div className="flex items-center justify-between mb-6">
+                  <div className="flex items-center space-x-3">
+                    <Container className="w-5 h-5 text-gray-400" />
+                    <h3 className="text-lg font-medium text-gray-900" data-testid={`heading-container-${idx}`}>
+                      {container.container_number || `Container ${idx + 1}`}
+                    </h3>
+                  </div>
+                  <Badge variant="outline" className="text-sm">
+                    {container.equipment_type || '40\' DH'}
+                  </Badge>
+                </div>
+
+                {/* Cargo & Equipment Details Grid */}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {/* Shipping Information */}
+                  <div className="space-y-4">
+                    <h4 className="font-medium text-gray-900 border-b border-gray-200 pb-2">
+                      Shipping Information
+                    </h4>
+                    <div className="space-y-3 text-sm">
+                      <div>
+                        <span className="text-gray-500">Shipping Line:</span>
+                        <p className="font-medium text-gray-900" data-testid={`text-shipping-line-${idx}`}>
+                          {container.shipping_line_name || 'N/A'}
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-gray-500">BOL Number:</span>
+                        <p className="font-medium text-gray-900" data-testid={`text-bol-${idx}`}>
+                          {container.bol_number || 'N/A'}
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-gray-500">Customer:</span>
+                        <p className="font-medium text-gray-900" data-testid={`text-customer-${idx}`}>
+                          {container.customer_name || 'N/A'}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Equipment Details */}
+                  <div className="space-y-4">
+                    <h4 className="font-medium text-gray-900 border-b border-gray-200 pb-2">
+                      Equipment Details
+                    </h4>
+                    <div className="space-y-3 text-sm">
+                      <div>
+                        <span className="text-gray-500">Container Type:</span>
+                        <p className="font-medium text-gray-900" data-testid={`text-equipment-type-${idx}`}>
+                          {container.equipment_type || '40\' DH'}
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-gray-500">Status:</span>
+                        <Badge className={`ml-2 ${
+                          container.status === 'delivered' ? 'bg-green-100 text-green-700' :
+                          container.status === 'in_transit' ? 'bg-blue-100 text-blue-700' :
+                          container.status === 'at_pod' ? 'bg-orange-100 text-orange-700' :
+                          'bg-gray-100 text-gray-700'
+                        }`} data-testid={`badge-container-status-${idx}`}>
+                          {container.status === 'delivered' ? 'Delivered' :
+                           container.status === 'in_transit' ? 'In Transit' :
+                           container.status === 'at_pod' ? 'At Port' :
+                           container.status || 'Active'}
+                        </Badge>
+                      </div>
+                      <div>
+                        <span className="text-gray-500">Availability:</span>
+                        <Badge className={`ml-2 ${
+                          container.available_for_pickup 
+                            ? 'bg-green-100 text-green-700' 
+                            : 'bg-red-100 text-red-700'
+                        }`} data-testid={`badge-availability-${idx}`}>
+                          {container.available_for_pickup ? 'Available' : 'Not Available'}
+                        </Badge>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Location & Dates */}
+                  <div className="space-y-4">
+                    <h4 className="font-medium text-gray-900 border-b border-gray-200 pb-2">
+                      Location & Dates
+                    </h4>
+                    <div className="space-y-3 text-sm">
+                      <div>
+                        <span className="text-gray-500">POL (Port of Loading):</span>
+                        <p className="font-medium text-gray-900" data-testid={`text-pol-${idx}`}>
+                          {container.pol_port_name || 'N/A'}
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-gray-500">POD (Port of Discharge):</span>
+                        <p className="font-medium text-gray-900" data-testid={`text-pod-${idx}`}>
+                          {container.pod_port_name || 'N/A'}
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-gray-500">Final Destination:</span>
+                        <p className="font-medium text-gray-900" data-testid={`text-destination-${idx}`}>
+                          {container.destination_name || 'N/A'}
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-gray-500">POD ETA:</span>
+                        <p className="font-medium text-gray-900" data-testid={`text-pod-eta-${idx}`}>
+                          {container.pod_eta_at ? new Date(container.pod_eta_at).toLocaleDateString('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric'
+                          }) : 'N/A'}
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-gray-500">Last Free Day:</span>
+                        <p className="font-medium text-gray-900" data-testid={`text-lfd-date-${idx}`}>
+                          {container.last_free_day_on ? new Date(container.last_free_day_on).toLocaleDateString('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric'
+                          }) : 'N/A'}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Reference Numbers */}
+                {container.tags && (() => {
+                  try {
+                    const refs = typeof container.tags === 'string' ? JSON.parse(container.tags) : container.tags;
+                    if (Array.isArray(refs) && refs.length > 0) {
+                      return (
+                        <div className="mt-6 pt-4 border-t border-gray-200">
+                          <h4 className="font-medium text-gray-900 mb-3">Reference Numbers</h4>
+                          <div className="flex flex-wrap gap-2">
+                            {refs.map((ref: any, refIdx: number) => (
+                              <Badge key={refIdx} variant="outline" className="text-xs" data-testid={`badge-ref-${idx}-${refIdx}`}>
+                                {typeof ref === 'string' ? ref : ref.name || ref.value || 'Reference'}
+                              </Badge>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    }
+                  } catch {}
+                  return null;
+                })()}
+              </div>
+            )) || (
+              <div className="text-center py-12">
+                <Box className="w-12 h-12 text-gray-400 mx-auto mb-3" />
+                <p className="text-gray-500">No cargo & equipment information available</p>
+              </div>
+            )}
           </div>
         </TabsContent>
       </Tabs>
