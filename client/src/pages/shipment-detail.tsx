@@ -403,51 +403,108 @@ export default function ShipmentDetail() {
                   
                   return (
                     <div key={container.id} className="border border-gray-700 rounded-lg p-4 bg-[#0f1419]" data-testid={`card-container-${idx}`}>
-                      <div className="flex items-center justify-between mb-3">
+                      {/* Terminal49-style header */}
+                      <div className="flex items-center justify-between mb-4">
                         <div className="flex items-center space-x-3">
                           <ContainerIcon className="w-4 h-4 text-gray-400" />
-                          <span className="font-medium text-white">
+                          <span className="font-medium text-white text-base" data-testid={`text-container-${container.container_number || idx}`}>
                             {container.container_number || `Container ${idx + 1}`}
                           </span>
-                          <Badge variant="outline" className="text-xs text-gray-300 border-gray-600">
-                            {formatEquipmentType(container.equipment_type) || '40\' DH'}
-                          </Badge>
-                          <Badge className={`text-xs ${
-                            container.status === 'delivered' ? 'bg-blue-100 text-blue-700' :
-                            container.status === 'in_transit' ? 'bg-green-100 text-green-700' :
-                            container.status === 'at_pod' ? 'bg-orange-100 text-orange-700' :
-                            'bg-gray-100 text-gray-700'
-                          }`}>
-                            {container.status === 'delivered' ? 'Delivered' :
-                             container.status === 'in_transit' ? 'In Transit' :
-                             container.status === 'at_pod' ? 'At Port' :
-                             container.status || 'Active'}
-                          </Badge>
                         </div>
+                        <Badge variant="outline" className="text-xs text-gray-300 border-gray-600" data-testid={`badge-equipment-${idx}`}>
+                          {formatEquipmentType(container.equipment_type) || '40\' DH'}
+                        </Badge>
+                      </div>
+
+                      {/* Terminal49-style status row with LFD */}
+                      <div className="flex items-center space-x-4 mb-3">
+                        {/* Available status - Terminal49 style */}
+                        <Badge 
+                          className={`${
+                            container.available_for_pickup 
+                              ? 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300' 
+                              : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300'
+                          } text-xs px-2 py-1`}
+                          data-testid={`badge-availability-${idx}`}
+                        >
+                          {container.available_for_pickup ? 'Available' : 'Not Available'}
+                        </Badge>
+
+                        {/* LFD - Terminal49 style */}
+                        {(container.last_free_day_on || container.pickup_lfd) && (
+                          <div className="flex items-center space-x-1">
+                            <span className="text-xs text-gray-400">LFD:</span>
+                            <span className="text-xs font-medium text-white" data-testid={`text-lfd-${idx}`}>
+                              {(() => {
+                                const lfdDate = container.last_free_day_on || container.pickup_lfd;
+                                if (!lfdDate) return 'N/A';
+                                try {
+                                  return new Date(lfdDate).toLocaleDateString('en-US', {
+                                    month: 'short',
+                                    day: 'numeric'
+                                  });
+                                } catch {
+                                  return lfdDate;
+                                }
+                              })()}
+                            </span>
+                          </div>
+                        )}
+
+                        {/* Terminal info */}
+                        {container.pod_terminal && (
+                          <div className="flex items-center space-x-1">
+                            <span className="text-xs text-gray-400">Terminal:</span>
+                            <span className="text-xs font-medium text-white" data-testid={`text-terminal-${idx}`}>
+                              {container.pod_terminal}
+                            </span>
+                          </div>
+                        )}
                       </div>
                       
                       {/* Display holds if present - Terminal49 format */}
                       {holds.length > 0 && (
-                        <div className="flex flex-wrap gap-2 mb-3">
-                          {holds.map((hold: any, holdIdx: number) => (
-                            <Badge key={holdIdx} className="bg-red-100 text-red-700 text-xs px-2 py-1">
-                              {hold.name === 'freight' ? 'Freight hold' : 
-                               hold.name === 'customs' ? 'Customs hold' : 
-                               `${hold.name} hold`}
+                        <div className="mb-3" data-testid={`section-holds-${idx}`}>
+                          <div className="flex items-center space-x-2 mb-2">
+                            <span className="text-xs text-gray-400">Holds:</span>
+                            <Badge variant="outline" className="text-xs text-yellow-600 border-yellow-600 bg-yellow-50 dark:bg-yellow-900 dark:text-yellow-300">
+                              {holds.length} active
                             </Badge>
-                          ))}
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {holds.map((hold: any, holdIdx: number) => (
+                              <Badge 
+                                key={holdIdx} 
+                                className="bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300 text-xs px-2 py-1"
+                                data-testid={`chip-hold-${hold.name || hold.type}-${holdIdx}`}
+                              >
+                                {hold.name === 'freight' ? 'Freight hold' : 
+                                 hold.name === 'customs' ? 'Customs hold' :
+                                 hold.type === 'freight' ? 'Freight hold' :
+                                 hold.type === 'customs' ? 'Customs hold' : 
+                                 `${hold.name || hold.type || 'Unknown'} hold`}
+                              </Badge>
+                            ))}
+                          </div>
                         </div>
                       )}
-                      
-                      <div className="grid grid-cols-2 gap-2 text-xs">
+
+                      {/* Additional details in compact format */}
+                      <div className="grid grid-cols-2 gap-3 text-xs pt-2 border-t border-gray-700">
                         <div>
                           <span className="text-gray-400">Status:</span>
-                          <span className="ml-1 font-medium text-white">{container.status || 'Active'}</span>
+                          <span className="ml-1 font-medium text-white" data-testid={`text-status-${idx}`}>
+                            {container.status === 'delivered' ? 'Delivered' :
+                             container.status === 'in_transit' ? 'In Transit' :
+                             container.status === 'at_pod' ? 'At Port' :
+                             container.status || 'Active'}
+                          </span>
                         </div>
                         <div>
-                          <span className="text-gray-400">Available:</span>
-                          <span className="ml-1 font-medium text-white">
-                            {container.available_for_pickup ? 'Yes' : 'No'}
+                          <span className="text-gray-400">Pickup:</span>
+                          <span className="ml-1 font-medium text-white" data-testid={`text-pickup-${idx}`}>
+                            {container.pickup_appointment_at ? formatDate(container.pickup_appointment_at) : 
+                             container.available_for_pickup ? 'Not scheduled' : 'Not available'}
                           </span>
                         </div>
                         {container.ref_numbers && (() => {
@@ -459,7 +516,7 @@ export default function ShipmentDetail() {
                               return (
                                 <div className="col-span-2">
                                   <span className="text-gray-400">Reference:</span>
-                                  <span className="ml-1 font-medium text-white">
+                                  <span className="ml-1 font-medium text-white" data-testid={`text-reference-${idx}`}>
                                     {refs.join(', ')}
                                   </span>
                                 </div>
@@ -468,14 +525,6 @@ export default function ShipmentDetail() {
                           } catch {}
                           return null;
                         })()}
-                        {container.last_free_day_on && (
-                          <div className="col-span-2">
-                            <span className="text-gray-400">Last Free Day:</span>
-                            <span className="ml-1 font-medium text-white">
-                              {formatDate(container.last_free_day_on)}
-                            </span>
-                          </div>
-                        )}
                       </div>
                     </div>
                   );
