@@ -79,6 +79,8 @@ export default function AllEvents({ shipmentId, containerNumber }: AllEventsProp
   // Fetch events data
   const { data: eventsData, isLoading, error } = useQuery<ShipmentDetailsResponse>({
     queryKey: ['/api/shipments', shipmentId],
+    queryFn: () => fetch(`/api/shipments/${shipmentId}`).then(res => res.json()),
+    enabled: !!shipmentId,
   });
 
   // Filter events by container if containerNumber is provided
@@ -277,50 +279,7 @@ export default function AllEvents({ shipmentId, containerNumber }: AllEventsProp
     );
   }
 
-  if (sortedEvents.length === 0) {
-    return (
-      <div className="h-full bg-white">
-        <Tabs value="all-events" className="h-full">
-          <TabsList className="w-full justify-start rounded-none border-b border-gray-200 bg-white h-12 px-0">
-            <TabsTrigger 
-              value="all-events" 
-              className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-green-500 rounded-none px-6 font-medium text-gray-600 data-[state=active]:text-gray-900"
-            >
-              All Events
-            </TabsTrigger>
-            <TabsTrigger 
-              value="container-history" 
-              className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-green-500 rounded-none px-6 font-medium text-gray-600 data-[state=active]:text-gray-900"
-            >
-              Container History at Terminal
-            </TabsTrigger>
-            <TabsTrigger 
-              value="rail-history" 
-              className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-green-500 rounded-none px-6 font-medium text-gray-600 data-[state=active]:text-gray-900"
-            >
-              Rail Carrier History
-            </TabsTrigger>
-            <TabsTrigger 
-              value="cargo-equipment" 
-              className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-green-500 rounded-none px-6 font-medium text-gray-600 data-[state=active]:text-gray-900"
-            >
-              Cargo & Equipment
-            </TabsTrigger>
-          </TabsList>
-          <TabsContent value="all-events" className="p-6 bg-gray-50">
-            <Card className="bg-white border-gray-200">
-              <CardContent className="p-8 text-center">
-                <Clock className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-                <p className="text-gray-600">No events recorded yet</p>
-                <p className="text-sm text-gray-500 mt-2">Events will appear here as the shipment progresses</p>
-              </CardContent>
-            </Card>
-          </TabsContent>
-        </Tabs>
-      </div>
-    );
-  }
-
+  // Always render the same Tabs structure for consistent UI
   return (
     <div className="h-full bg-white">
       {/* Terminal49 Style Tabs */}
@@ -355,14 +314,24 @@ export default function AllEvents({ shipmentId, containerNumber }: AllEventsProp
         {/* All Events Tab Content */}
         <TabsContent value="all-events" className="p-0 m-0 h-[calc(100%-48px)] overflow-y-auto">
           <div className="p-6 bg-gray-50 min-h-full">
-            {/* Timeline */}
-            <div className="relative">
-              {/* Green vertical line */}
-              <div className="absolute left-4 top-6 bottom-0 w-0.5 bg-green-500"></div>
-          
-              {/* Events */}
-              <div className="space-y-4">
-                {sortedEvents.map((event: ContainerEvent, index: number) => {
+            {sortedEvents.length === 0 ? (
+              // Empty state
+              <Card className="bg-white border-gray-200">
+                <CardContent className="p-8 text-center">
+                  <Clock className="w-12 h-12 text-gray-400 mx-auto mb-3" />
+                  <p className="text-gray-600">No events recorded yet</p>
+                  <p className="text-sm text-gray-500 mt-2">Events will appear here as the shipment progresses</p>
+                </CardContent>
+              </Card>
+            ) : (
+              // Timeline with events
+              <div className="relative">
+                {/* Green vertical line */}
+                <div className="absolute left-4 top-6 bottom-0 w-0.5 bg-green-500"></div>
+            
+                {/* Events */}
+                <div className="space-y-4">
+                  {sortedEvents.map((event: ContainerEvent, index: number) => {
                   const badge = getEventBadge(event.event_type, event.description);
                   const isFirst = index === 0;
                   const isLast = index === sortedEvents.length - 1;
@@ -437,6 +406,7 @@ export default function AllEvents({ shipmentId, containerNumber }: AllEventsProp
                 })}
               </div>
             </div>
+            )}
           </div>
         </TabsContent>
 
