@@ -7,6 +7,7 @@ import LandingPage from "@/pages/landing";
 import ContainerTracking from "@/pages/container-tracking";
 import ShipmentDetail from "@/pages/shipment-detail";
 import AdminPanel from "@/pages/admin";
+import DatabaseViewer from "@/pages/database-viewer";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -14,6 +15,7 @@ function Router() {
     <Switch>
       <Route path="/" component={LandingPage} />
       <Route path="/admin" component={AdminPanel} />
+      <Route path="/database" component={DatabaseViewer} />
       <Route path="/container-tracking" component={ContainerTracking} />
       <Route path="/shipments/:id" component={ShipmentDetail} />
       <Route component={NotFound} />

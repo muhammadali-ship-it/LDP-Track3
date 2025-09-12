@@ -833,6 +833,80 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
+  // Database viewer endpoints
+  app.get('/api/database/tables', async (req, res) => {
+    try {
+      const result = await db.execute(sql`
+        SELECT 
+          schemaname,
+          relname as table_name,
+          n_tup_ins as inserts,
+          n_tup_upd as updates,
+          n_tup_del as deletes,
+          n_live_tup as row_count
+        FROM pg_stat_user_tables 
+        WHERE schemaname = 'public'
+        ORDER BY relname
+      `);
+      
+      res.json(result.rows);
+    } catch (error) {
+      console.error('Error fetching database tables:', error);
+      res.status(500).json({ error: 'Failed to fetch database tables' });
+    }
+  });
+
+  app.get('/api/database/table-data', async (req, res) => {
+    try {
+      const { table, limit = 50 } = req.query;
+      
+      if (!table || typeof table !== 'string') {
+        return res.status(400).json({ error: 'Table name is required' });
+      }
+
+      // Validate table name to prevent SQL injection
+      const validTables = ['users', 'shipments', 'containers', 'container_events', 'portals', 'user_portal_access', 'sessions', 'webhook_events', 'activity_logs', 'tags', 'user_tag_access'];
+      if (!validTables.includes(table)) {
+        return res.status(400).json({ error: 'Invalid table name' });
+      }
+
+      // Get column information
+      const columnsResult = await db.execute(sql.raw(`
+        SELECT column_name, data_type, is_nullable
+        FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = '${table}'
+        ORDER BY ordinal_position
+      `));
+
+      const columns = columnsResult.rows.map((row: any) => row.column_name);
+
+      // Get table data with limit
+      const dataResult = await db.execute(sql.raw(`
+        SELECT * FROM ${table}
+        ORDER BY 
+          CASE 
+            WHEN EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = '${table}' AND column_name = 'created_at') 
+            THEN created_at 
+            ELSE NULL 
+          END DESC,
+          CASE 
+            WHEN EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = '${table}' AND column_name = 'updated_at') 
+            THEN updated_at 
+            ELSE NULL 
+          END DESC
+        LIMIT ${Number(limit)}
+      `));
+
+      res.json({
+        columns,
+        rows: dataResult.rows
+      });
+    } catch (error) {
+      console.error('Error fetching table data:', error);
+      res.status(500).json({ error: 'Failed to fetch table data' });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
