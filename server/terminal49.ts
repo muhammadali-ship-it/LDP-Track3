@@ -649,7 +649,7 @@ export class Terminal49Client {
     }
   }
 
-  private getEventDescription(eventType: string): string {
+  getEventDescription(eventType: string): string {
     const eventMap: { [key: string]: string } = {
       'container.transport.vessel_loaded': 'Vessel Loaded',
       'container.transport.vessel_departed': 'Vessel Departed', 

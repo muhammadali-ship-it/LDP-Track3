@@ -833,6 +833,95 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
+  // Fetch and populate events for all containers
+  app.post('/api/import/events', async (req, res) => {
+    try {
+      console.log('[EVENTS] Starting event import for all containers...');
+      
+      // Get all containers from database
+      const containersResult = await db.execute(sql`
+        SELECT id, container_number, shipment_id 
+        FROM containers 
+        WHERE id IS NOT NULL
+        LIMIT 50
+      `);
+      
+      const containers = containersResult.rows;
+      console.log(`[EVENTS] Found ${containers.length} containers to process`);
+      
+      let eventsImported = 0;
+      let containersProcessed = 0;
+      
+      for (const container of containers) {
+        try {
+          console.log(`[EVENTS] Fetching events for container ${container.container_number || String(container.id)}...`);
+          
+          // Fetch events from Terminal49
+          const events = await terminal49Client.fetchContainerEvents(String(container.id));
+          
+          // Insert events into database
+          for (const event of events) {
+            const eventAttributes = event.attributes || {};
+            
+            try {
+              await db.execute(sql`
+                INSERT INTO container_events (
+                  id, container_id, shipment_id, event_type, description,
+                  location, timestamp, vessel_name, voyage_number, terminal,
+                  raw_data
+                ) VALUES (
+                  ${event.id},
+                  ${container.id},
+                  ${container.shipment_id},
+                  ${eventAttributes.event || eventAttributes.event_type || 'unknown'},
+                  ${terminal49Client.getEventDescription(eventAttributes.event || eventAttributes.event_type || 'unknown')},
+                  ${eventAttributes.location || ''},
+                  ${eventAttributes.timestamp ? new Date(eventAttributes.timestamp) : null},
+                  ${eventAttributes.vessel?.name || ''},
+                  ${eventAttributes.vessel?.voyage_number || ''},
+                  ${eventAttributes.terminal?.name || ''},
+                  ${JSON.stringify(eventAttributes)}
+                ) ON CONFLICT (id) DO UPDATE SET
+                  event_type = EXCLUDED.event_type,
+                  description = EXCLUDED.description,
+                  location = EXCLUDED.location,
+                  timestamp = EXCLUDED.timestamp,
+                  vessel_name = EXCLUDED.vessel_name,
+                  voyage_number = EXCLUDED.voyage_number,
+                  terminal = EXCLUDED.terminal,
+                  raw_data = EXCLUDED.raw_data
+              `);
+              eventsImported++;
+            } catch (eventError) {
+              console.warn(`[EVENTS] Failed to insert event ${event.id}:`, eventError);
+            }
+          }
+          
+          containersProcessed++;
+          console.log(`[EVENTS] Processed container ${container.container_number || container.id}: ${events.length} events`);
+        } catch (containerError) {
+          console.error(`[EVENTS] Error processing container ${container.id}:`, containerError);
+        }
+      }
+      
+      console.log(`[EVENTS] Event import completed: ${eventsImported} events imported for ${containersProcessed} containers`);
+      
+      res.json({
+        success: true,
+        message: 'Event import completed successfully',
+        eventsImported,
+        containersProcessed
+      });
+    } catch (error) {
+      console.error('[EVENTS] Error during event import:', error);
+      res.status(500).json({ 
+        success: false, 
+        error: 'Event import failed', 
+        details: error instanceof Error ? error.message : String(error) 
+      });
+    }
+  });
+
   // Database viewer endpoints
   app.get('/api/database/tables', async (req, res) => {
     try {
