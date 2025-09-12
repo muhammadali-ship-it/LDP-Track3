@@ -411,17 +411,18 @@ export default function AllEvents({ shipmentId, containerNumber }: AllEventsProp
         </TabsContent>
 
         {/* Container History Tab - Terminal49 Table */}
-        <TabsContent value="container-history" className="p-6 bg-gray-50 h-[calc(100%-48px)] overflow-y-auto">
-          <div className="bg-white rounded-lg shadow-sm">
-            <div className="p-4 border-b border-gray-200">
-              <p className="text-sm text-gray-600">
-                The container history can show updates around holds, fees, and availability that are not represented in the All Events view.
-              </p>
-            </div>
-            
-            {/* Terminal49-style Table */}
-            <div className="overflow-x-hidden">
-              <table className="w-full table-fixed">
+        <TabsContent value="container-history" className="p-0 m-0 h-[calc(100%-48px)] overflow-y-auto">
+          <div className="p-6 bg-gray-50 h-full">
+            <div className="bg-white rounded-lg shadow-sm h-full flex flex-col">
+              <div className="p-4 border-b border-gray-200 flex-shrink-0">
+                <p className="text-sm text-gray-600">
+                  The container history can show updates around holds, fees, and availability that are not represented in the All Events view.
+                </p>
+              </div>
+              
+              {/* Terminal49-style Table */}
+              <div className="flex-1 overflow-y-auto">
+                <table className="w-full table-fixed">
                 <colgroup>
                   <col className="w-[15%]" />
                   <col className="w-[40%]" />
@@ -523,6 +524,7 @@ export default function AllEvents({ shipmentId, containerNumber }: AllEventsProp
                   )}
                 </tbody>
               </table>
+              </div>
             </div>
           </div>
         </TabsContent>
