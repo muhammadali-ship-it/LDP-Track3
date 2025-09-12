@@ -670,146 +670,143 @@ export default function ContainerTracking() {
                       Containers ({selectedShipment.containers.length})
                     </CardTitle>
                 </CardHeader>
-                <CardContent className="p-0">
-                  <div className="overflow-x-auto">
-                    <table className="w-full">
-                      <thead className="bg-[#0f1419]">
-                        <tr>
-                          <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">Container #</th>
-                          <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">Type</th>
-                          <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">Status</th>
-                          <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">Last Free Day</th>
-                          <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">Pickup Appt</th>
-                          <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">Available</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {selectedShipment.containers.map((container: any, idx: number) => {
-                          // Parse holds data
-                          let holds: any[] = [];
-                          try {
-                            if (container.holds_at_pod_terminal) {
-                              holds = typeof container.holds_at_pod_terminal === 'string' 
-                                ? JSON.parse(container.holds_at_pod_terminal) 
-                                : container.holds_at_pod_terminal;
-                            }
-                          } catch (e) {
-                            holds = [];
-                          }
+                <CardContent className="p-4">
+                  <div className="grid grid-cols-1 gap-4">
+                    {selectedShipment.containers.map((container: any, idx: number) => {
+                      // Parse holds data
+                      let holds: any[] = [];
+                      try {
+                        if (container.holds_at_pod_terminal) {
+                          holds = typeof container.holds_at_pod_terminal === 'string' 
+                            ? JSON.parse(container.holds_at_pod_terminal) 
+                            : container.holds_at_pod_terminal;
+                        }
+                      } catch (e) {
+                        holds = [];
+                      }
 
-                          return (
-                            <tr key={container.id} className="border-b border-gray-800/50 hover:bg-[#0f1419]">
-                              <td className="py-3 px-4">
-                                {/* Terminal49 Style Container Display */}
-                                <div className="space-y-2">
-                                  {/* Container Header Line */}
-                                  <div className="flex items-center space-x-2">
-                                    <ContainerIcon className="w-3 h-3 text-gray-400" />
-                                    <span className="font-mono text-blue-400 text-sm font-medium">{container.container_number}</span>
-                                    <Badge variant="outline" className="text-xs text-gray-300 border-gray-600 px-2">
-                                      {formatEquipmentType(container.equipment_type) || '40\' DH'}
-                                    </Badge>
-                                    {!container.available_for_pickup && (
-                                      <Badge className="bg-gray-500 text-white text-xs px-2">
-                                        Not available
+                      return (
+                        <Card key={container.id} className="bg-[#0f1419] border-gray-700 hover:border-gray-600 transition-colors">
+                          <CardContent className="p-4">
+                            <div className="space-y-3">
+                              {/* Container Header with Number and Size/Type */}
+                              <div className="flex items-start justify-between">
+                                <div className="flex items-center space-x-3">
+                                  <ContainerIcon className="w-5 h-5 text-gray-400 mt-0.5" />
+                                  <div>
+                                    <h4 className="font-mono text-blue-400 text-lg font-medium">
+                                      {container.container_number}
+                                    </h4>
+                                    <div className="flex items-center space-x-2 mt-1">
+                                      {/* Size/Type Badge */}
+                                      <Badge variant="outline" className="text-xs text-gray-300 border-gray-600">
+                                        {formatEquipmentType(container.equipment_type) || container.container_size || '40\' HC'}
                                       </Badge>
-                                    )}
-                                  </div>
-
-                                  {/* Terminal49 style details */}
-                                  <div className="text-xs text-gray-400">
-                                    FMS FIRMS: Y357
-                                  </div>
-
-                                  {/* Hold badges - Terminal49 style - Only show if holds exist */}
-                                  {holds.length > 0 && (
-                                    <div className="flex flex-wrap gap-1">
-                                      {holds.map((hold: any, holdIdx: number) => {
-                                        let holdDisplay = '';
-                                        if (hold.name === 'freight') {
-                                          holdDisplay = 'Freight hold';
-                                        } else if (hold.name === 'customs') {
-                                          holdDisplay = 'Customs hold';
-                                        } else if (hold.name === 'other' && hold.description) {
-                                          // Use the description for "other" type holds
-                                          holdDisplay = hold.description;
-                                        } else if (hold.name) {
-                                          // Fallback for any other hold type
-                                          holdDisplay = `${hold.name} hold`;
-                                        }
-                                        
-                                        if (holdDisplay) {
-                                          return (
-                                            <Badge key={holdIdx} className="bg-red-500 text-white text-xs px-2 py-0.5">
-                                              {holdDisplay}
-                                            </Badge>
-                                          );
-                                        }
-                                        return null;
-                                      })}
-                                    </div>
-                                  )}
-
-                                  {/* LFD - Last Free Day */}
-                                  {container.last_free_day_on && (
-                                    <div className="flex items-center space-x-1">
-                                      <Badge className="bg-orange-600/20 text-orange-400 border-0 text-xs px-2">
-                                        LFD: {new Date(container.last_free_day_on).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                                      </Badge>
-                                    </div>
-                                  )}
-
-                                  {/* Status indicators - Terminal49 style */}
-                                  <div className="flex items-center justify-between">
-                                    <div className="flex items-center space-x-4 text-xs">
-                                      <div className="flex items-center space-x-1">
-                                        <div className="w-3 h-3 border border-gray-400 rounded-full"></div>
-                                        <span className="text-gray-400">not picked up</span>
-                                      </div>
-                                      <div className="flex items-center space-x-1">
-                                        <div className="w-3 h-3 border border-gray-400 rounded-full"></div>
-                                        <span className="text-gray-400">not delivered</span>
-                                      </div>
+                                      {/* FMS FIRMS code */}
+                                      <span className="text-xs text-gray-500">FMS FIRMS: Y357</span>
                                     </div>
                                   </div>
                                 </div>
-                              </td>
-                              <td className="py-3 px-4">
-                                <Badge variant="outline" className="text-xs text-gray-300 border-gray-600">
-                                  {formatEquipmentType(container.equipment_type) || '40\' Dry Van'}
+                                
+                                {/* Status Badge (Blue Pill) */}
+                                <Badge className="bg-blue-500/20 text-blue-400 border-0">
+                                  {container.vessel_status || container.status || 'In Transit'}
                                 </Badge>
-                              </td>
-                              <td className="py-3 px-4">
-                                <Badge className="bg-green-500/20 text-green-400 border-0 text-xs">
-                                  {container.status === 'active' ? 'On Ship' : 
-                                   container.status === 'delivered' ? 'Delivered' :
-                                   container.status === 'in_transit' ? 'In Transit' :
-                                   container.status === 'at_pod' ? 'At Port' :
-                                   container.status || 'On Ship'}
-                                </Badge>
-                              </td>
-                              <td className="py-3 px-4 text-sm text-gray-300">
-                                {container.last_free_day_on ? formatDate(container.last_free_day_on) : 'N/A'}
-                              </td>
-                              <td className="py-3 px-4 text-sm text-gray-300">
-                                {formatDate(container.pickup_appointment_at) || 'N/A'}
-                              </td>
-                              <td className="py-3 px-4">
-                                {container.available_for_pickup ? (
-                                  <Badge className="bg-green-400/10 text-green-400 border-0 text-xs">
-                                    Yes
-                                  </Badge>
-                                ) : (
-                                  <Badge className="bg-gray-400/10 text-gray-400 border-0 text-xs">
-                                    No
-                                  </Badge>
-                                )}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
+                              </div>
+
+                              {/* Hold Badges (Red Pills) - Only show if holds exist */}
+                              {holds.length > 0 && (
+                                <div className="flex flex-wrap gap-2">
+                                  {holds.map((hold: any, holdIdx: number) => {
+                                    let holdDisplay = '';
+                                    if (hold.name === 'freight') {
+                                      holdDisplay = 'Freight: hold';
+                                    } else if (hold.name === 'customs') {
+                                      holdDisplay = 'Customs: hold';
+                                    } else if (hold.name === 'other' && hold.description) {
+                                      holdDisplay = `Other: ${hold.description}`;
+                                    } else if (hold.name) {
+                                      holdDisplay = `${hold.name}: hold`;
+                                    }
+                                    
+                                    if (holdDisplay) {
+                                      return (
+                                        <Badge key={holdIdx} className="bg-red-500/20 text-red-400 border-0">
+                                          {holdDisplay}
+                                        </Badge>
+                                      );
+                                    }
+                                    return null;
+                                  })}
+                                </div>
+                              )}
+
+                              {/* Container Details Row */}
+                              <div className="flex items-center justify-between pt-2 border-t border-gray-800">
+                                <div className="flex items-center space-x-4">
+                                  {/* Last Free Day */}
+                                  {container.last_free_day_on && (
+                                    <div className="flex items-center space-x-1">
+                                      <Calendar className="w-3 h-3 text-orange-400" />
+                                      <span className="text-xs text-orange-400">
+                                        LFD: {new Date(container.last_free_day_on).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                                      </span>
+                                    </div>
+                                  )}
+                                  
+                                  {/* Availability Status */}
+                                  {container.available_for_pickup ? (
+                                    <Badge className="bg-green-400/10 text-green-400 border-0 text-xs">
+                                      <Truck className="w-3 h-3 mr-1" />
+                                      Available for Pickup
+                                    </Badge>
+                                  ) : (
+                                    <Badge className="bg-gray-400/10 text-gray-400 border-0 text-xs">
+                                      Not Available
+                                    </Badge>
+                                  )}
+                                </div>
+
+                                {/* Action Indicators */}
+                                <div className="flex items-center space-x-3 text-xs">
+                                  {container.pod_full_out_at ? (
+                                    <div className="flex items-center space-x-1">
+                                      <div className="w-3 h-3 bg-green-400 rounded-full"></div>
+                                      <span className="text-green-400">picked up</span>
+                                    </div>
+                                  ) : (
+                                    <div className="flex items-center space-x-1">
+                                      <div className="w-3 h-3 border border-gray-400 rounded-full"></div>
+                                      <span className="text-gray-400">not picked up</span>
+                                    </div>
+                                  )}
+                                  
+                                  {container.empty_terminated_at ? (
+                                    <div className="flex items-center space-x-1">
+                                      <div className="w-3 h-3 bg-green-400 rounded-full"></div>
+                                      <span className="text-green-400">delivered</span>
+                                    </div>
+                                  ) : (
+                                    <div className="flex items-center space-x-1">
+                                      <div className="w-3 h-3 border border-gray-400 rounded-full"></div>
+                                      <span className="text-gray-400">not delivered</span>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+
+                              {/* Pickup Appointment if exists */}
+                              {container.pickup_appointment_at && (
+                                <div className="text-xs text-gray-400 pt-2 border-t border-gray-800">
+                                  <Clock className="w-3 h-3 inline mr-1" />
+                                  Pickup Appointment: {formatDate(container.pickup_appointment_at)}
+                                </div>
+                              )}
+                            </div>
+                          </CardContent>
+                        </Card>
+                      );
+                    })}
                   </div>
                 </CardContent>
               </Card>

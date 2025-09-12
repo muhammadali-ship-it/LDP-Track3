@@ -739,13 +739,29 @@ export class Terminal49Client {
             if (attributes.pod_discharged_at !== undefined) updates.pod_discharged_at = attributes.pod_discharged_at;
             if (attributes.pod_full_out_at !== undefined) updates.pod_full_out_at = attributes.pod_full_out_at;
             if (attributes.empty_terminated_at !== undefined) updates.empty_terminated_at = attributes.empty_terminated_at;
+            
+            // Update equipment_type (container size/type)
+            if (attributes.equipment_type !== undefined) {
+              updates.equipment_type = attributes.equipment_type;
+            } else if (attributes.size_type !== undefined) {
+              updates.equipment_type = attributes.size_type;
+            } else if (attributes.container_size !== undefined) {
+              updates.equipment_type = attributes.container_size;
+            }
+            
             // Handle holds_at_pod_terminal - store as JSON text
             if (attributes.holds_at_pod_terminal !== undefined) {
               updates.holds_at_pod_terminal = JSON.stringify(attributes.holds_at_pod_terminal || []);
+              console.log(`Updated holds for container ${containerId}:`, attributes.holds_at_pod_terminal);
             }
             // Handle fees_at_pod_terminal - store as JSON text
             if (attributes.fees_at_pod_terminal !== undefined) {
               updates.fees_at_pod_terminal = JSON.stringify(attributes.fees_at_pod_terminal || []);
+            }
+            
+            // If this webhook includes vessel_status from latest transport event
+            if (attributes.vessel_status !== undefined) {
+              updates.status = attributes.vessel_status;
             }
             
             if (Object.keys(updates).length > 0) {
@@ -760,7 +776,7 @@ export class Terminal49Client {
                 WHERE id = ${containerId}
               `);
               
-              console.log(`Updated existing container ${containerId}`);
+              console.log(`Updated existing container ${containerId} with ${Object.keys(updates).length} fields`);
             }
           }
         } catch (error) {
@@ -799,6 +815,37 @@ export class Terminal49Client {
               timestamp = EXCLUDED.timestamp,
               raw_data = EXCLUDED.raw_data
           `);
+          
+          // Also update container status based on transport event if applicable
+          if (containerId) {
+            let vesselStatus = null;
+            
+            // Map transport event types to vessel status
+            if (eventType.includes('vessel_loaded') || eventType.includes('loaded_on_vessel')) {
+              vesselStatus = 'On Vessel';
+            } else if (eventType.includes('vessel_departed')) {
+              vesselStatus = 'In Transit';
+            } else if (eventType.includes('vessel_arrived')) {
+              vesselStatus = 'Arrived at Port';
+            } else if (eventType.includes('discharged')) {
+              vesselStatus = 'Discharged';
+            } else if (eventType.includes('available_for_pickup')) {
+              vesselStatus = 'Available for Pickup';
+            } else if (eventType.includes('full_out') || eventType.includes('gated_out')) {
+              vesselStatus = 'Picked Up';
+            } else if (eventType.includes('delivered')) {
+              vesselStatus = 'Delivered';
+            }
+            
+            if (vesselStatus) {
+              await db.execute(sql`
+                UPDATE containers 
+                SET status = ${vesselStatus}, updated_at_original = NOW()
+                WHERE id = ${containerId}
+              `);
+              console.log(`Updated container ${containerId} status to: ${vesselStatus}`);
+            }
+          }
           
           console.log(`Processed transport event ${data.id}`);
         } catch (error) {
