@@ -144,6 +144,30 @@ export const insertContainerSchema = createInsertSchema(containers).omit({ id: t
 export type InsertContainer = z.infer<typeof insertContainerSchema>;
 export type Container = typeof containers.$inferSelect;
 
+// Container events table - for tracking container status updates
+export const containerEvents = pgTable("container_events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  container_id: varchar("container_id").notNull(),
+  shipment_id: varchar("shipment_id"),
+  event_type: varchar("event_type"),
+  description: text("description"),
+  location: varchar("location"),
+  timestamp: timestamp("timestamp"),
+  vessel_name: varchar("vessel_name"),
+  voyage_number: varchar("voyage_number"),
+  terminal: varchar("terminal"),
+  raw_data: text("raw_data"),
+  created_at: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_container_events_container").on(table.container_id),
+  index("idx_container_events_shipment").on(table.shipment_id),
+  index("idx_container_events_timestamp").on(table.timestamp),
+]);
+
+export const insertContainerEventSchema = createInsertSchema(containerEvents).omit({ id: true, created_at: true });
+export type InsertContainerEvent = z.infer<typeof insertContainerEventSchema>;
+export type ContainerEvent = typeof containerEvents.$inferSelect;
+
 // Session storage table for authentication
 export const sessions = pgTable(
   "sessions",
