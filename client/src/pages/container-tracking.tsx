@@ -516,7 +516,14 @@ export default function ContainerTracking() {
                   <CardContent className="p-4">
                     <div className="flex items-start justify-between mb-3">
                       <div className="flex-1">
-                        <div className="text-white font-medium text-sm mb-1">{shipment.bol_number}</div>
+                        <div className="text-white font-medium text-sm mb-1">
+                          {shipment.bol_number}
+                          {shipment.reference_numbers && shipment.reference_numbers.length > 0 && (
+                            <span className="text-gray-400 text-xs ml-2">
+                              ({shipment.reference_numbers.join(', ')})
+                            </span>
+                          )}
+                        </div>
                         <div className="text-gray-400 text-xs">{shipment.customer_name || 'Unknown Customer'}</div>
                       </div>
                       <Badge className={`${getStatusColor(shipment.status)} border-0 text-xs flex items-center gap-1`}>

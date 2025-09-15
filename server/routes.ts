@@ -685,9 +685,11 @@ export function registerRoutes(app: Express): Server {
             c.available_for_pickup,
             c.pod_ata_at,
             c.holds_at_pod_terminal,
+            s.reference_numbers,
             MAX(ce.timestamp) as last_event
           FROM containers c
           LEFT JOIN container_events ce ON ce.container_id = c.id
+          LEFT JOIN shipments s ON c.shipment_id = s.id
           WHERE c.tags IS NOT NULL
             AND c.pod_full_out_at IS NULL
             AND c.empty_terminated_at IS NULL
@@ -695,7 +697,7 @@ export function registerRoutes(app: Express): Server {
                    c.tags, c.shipping_line_name, c.pol_port_name, c.pod_port_name,
                    c.destination_name, c.pod_eta_at, c.status, c.equipment_type,
                    c.last_free_day_on, c.pickup_appointment_at, c.available_for_pickup, c.pod_ata_at,
-                   c.holds_at_pod_terminal
+                   c.holds_at_pod_terminal, s.reference_numbers
         )
         SELECT 
           id,
@@ -714,7 +716,8 @@ export function registerRoutes(app: Express): Server {
           last_free_day_on,
           pickup_appointment_at,
           available_for_pickup,
-          holds_at_pod_terminal
+          holds_at_pod_terminal,
+          reference_numbers
         FROM active_containers
         WHERE (
           -- Not yet arrived at destination
