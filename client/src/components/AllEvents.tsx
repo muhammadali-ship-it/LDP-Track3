@@ -372,32 +372,67 @@ export default function AllEvents({ shipmentId, containerNumber }: AllEventsProp
                         
                             {/* Event details */}
                             <div className="space-y-1 text-sm">
-                              {/* Location */}
-                              {event.location && (
-                                <div className="flex items-center space-x-2 text-gray-600">
-                                  <MapPin className="w-3 h-3 text-gray-400" />
-                                  <span className="text-xs">{event.location}</span>
-                                  {event.terminal && (
-                                    <span className="text-gray-500 text-xs">• {event.terminal}</span>
-                                  )}
-                                </div>
-                              )}
-                              
-                              {/* Vessel info */}
-                              {(event.vessel_name || event.voyage_number) && (
-                                <div className="flex items-center space-x-2 text-gray-600">
-                                  <Ship className="w-3 h-3 text-gray-400" />
-                                  <span className="text-xs">
-                                    {event.vessel_name}
-                                    {event.voyage_number && ` • Voyage ${event.voyage_number}`}
-                                  </span>
-                                </div>
-                              )}
-                              
-                              {/* Timestamp */}
-                              <div className="text-gray-500 text-xs mt-2">
-                                {formatTimestamp(event.timestamp)}
-                              </div>
+                              {(() => {
+                                // Parse raw_data for detailed information
+                                let rawData: any = {};
+                                try {
+                                  rawData = event.raw_data ? JSON.parse(event.raw_data) : {};
+                                } catch {}
+                                
+                                const locationCode = rawData.location_locode || event.location;
+                                const voyageNumber = rawData.voyage_number || event.voyage_number;
+                                const vesselName = rawData.vessel_name || event.vessel_name;
+                                
+                                // Map location codes to full names
+                                const locationMap: {[key: string]: string} = {
+                                  'USLAX': 'Los Angeles',
+                                  'USNYC': 'New York/New Jersey',
+                                  'CNSHG': 'Shanghai', 
+                                  'THLCH': 'Laem Chabang',
+                                  'PKQCT': 'Port Qasim',
+                                  'USCHA': 'Charleston',
+                                  'USSAV': 'Savannah',
+                                  'USMIA': 'Miami'
+                                };
+                                
+                                const locationName = locationCode ? locationMap[locationCode] || locationCode : null;
+                                const fullLocation = locationName && locationCode ? `${locationName} (${locationCode})` : locationName || locationCode;
+                                
+                                return (
+                                  <>
+                                    {/* Location */}
+                                    {fullLocation && (
+                                      <div className="flex items-center space-x-2 text-gray-600">
+                                        <MapPin className="w-3 h-3 text-gray-400" />
+                                        <span className="text-xs font-medium">{fullLocation}</span>
+                                        {event.terminal && (
+                                          <span className="text-gray-500 text-xs">• {event.terminal}</span>
+                                        )}
+                                      </div>
+                                    )}
+                                    
+                                    {/* Vessel info */}
+                                    {(vesselName || voyageNumber) && (
+                                      <div className="flex items-center space-x-2 text-gray-600">
+                                        <Ship className="w-3 h-3 text-gray-400" />
+                                        <span className="text-xs">
+                                          {vesselName && <span className="font-medium">{vesselName}</span>}
+                                          {voyageNumber && (
+                                            <span className="text-gray-500">
+                                              {vesselName ? ' / ' : ''}{voyageNumber}
+                                            </span>
+                                          )}
+                                        </span>
+                                      </div>
+                                    )}
+                                    
+                                    {/* Timestamp */}
+                                    <div className="text-gray-500 text-xs mt-2">
+                                      {formatTimestamp(event.timestamp)}
+                                    </div>
+                                  </>
+                                );
+                              })()}
                             </div>
                           </CardContent>
                         </Card>
