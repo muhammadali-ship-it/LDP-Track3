@@ -567,8 +567,8 @@ export default function AllEvents({ shipmentId, containerNumber }: AllEventsProp
         {/* Rail History Tab - Horizontal Scrollable */}
         <TabsContent value="rail-history" className="p-0 m-0 h-[calc(100%-48px)] overflow-y-auto">
           <div className="p-6 bg-gray-50 h-full">
-            <div className="overflow-x-auto pb-4">
-              <div className="flex space-x-4 min-w-max">
+            <div className="overflow-x-auto pb-4 bg-gray-50">
+              <div className="flex space-x-4 min-w-max bg-gray-50">
                 {/* Placeholder cards for rail history */}
                 <div className="flex-shrink-0 w-72">
                   <Card className="bg-white border-gray-200 shadow-sm h-auto">
@@ -596,8 +596,8 @@ export default function AllEvents({ shipmentId, containerNumber }: AllEventsProp
         {/* Cargo & Equipment Tab - Horizontal Scrollable */}
         <TabsContent value="cargo-equipment" className="p-0 m-0 h-[calc(100%-48px)] overflow-y-auto">
           <div className="p-6 bg-gray-50 h-full">
-            <div className="overflow-x-auto pb-4">
-              <div className="flex space-x-4 min-w-max">
+            <div className="overflow-x-auto pb-4 bg-gray-50">
+              <div className="flex space-x-4 min-w-max bg-gray-50">
             {eventsData?.containers?.map((container: Container, idx: number) => (
               <div key={container.id} className="flex-shrink-0 w-80 bg-white rounded-lg shadow-sm p-6">
                 {/* Container Header */}
