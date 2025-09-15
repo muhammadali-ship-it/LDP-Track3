@@ -73,7 +73,7 @@ export default function ContainerTracking() {
         }
       }
       
-      // Get shipment data for reference numbers
+      // Get shipment data for reference numbers and ETA
       const shipmentData = shipmentsByMbl[bol] || {};
       
       acc[bol] = {
@@ -84,7 +84,7 @@ export default function ContainerTracking() {
         destination_name: container.destination_name,
         pol_port_name: container.pol_port_name,
         pod_port_name: container.pod_port_name,
-        pod_eta_at: container.pod_eta_at,
+        pod_eta_at: container.pod_eta_at || shipmentData.eta || null, // Use shipment ETA as fallback
         status: container.status,
         shipping_line_name: container.shipping_line_name,
         equipment_type: container.equipment_type,
