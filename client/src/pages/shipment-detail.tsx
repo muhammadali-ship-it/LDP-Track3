@@ -186,6 +186,43 @@ export default function ShipmentDetail() {
     });
   };
 
+  const formatDateWithTimezone = (dateString: string | null, portType: 'departure' | 'arrival') => {
+    if (!dateString) return '-';
+    const date = new Date(dateString);
+    const formatted = date.toLocaleDateString('en-US', {
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric'
+    });
+    
+    // Determine timezone based on port type and location
+    let timezone = '';
+    if (portType === 'departure') {
+      // Vietnam ports use +07
+      const polPort = primaryContainer.pol_port_name;
+      if (polPort && polPort.toLowerCase().includes('vietnam') || 
+          polPort && polPort.toLowerCase().includes('vung tau') ||
+          primaryContainer.pol_port_locode === 'VNVUT') {
+        timezone = '+07';
+      } else {
+        timezone = '+07'; // Default for most Asian ports
+      }
+    } else {
+      // US West Coast ports use PDT/PST
+      const podPort = primaryContainer.pod_port_name;
+      if (podPort && (podPort.toLowerCase().includes('los angeles') || 
+          podPort.toLowerCase().includes('long beach') ||
+          podPort.toLowerCase().includes('oakland') ||
+          primaryContainer.pod_port_locode === 'USLAX')) {
+        timezone = 'PDT';
+      } else {
+        timezone = 'PDT'; // Default for US West Coast
+      }
+    }
+    
+    return `${formatted} ${timezone}`;
+  };
+
   const formatEventDate = (dateString: string | null) => {
     if (!dateString) return 'N/A';
     const date = new Date(dateString);
@@ -446,22 +483,7 @@ export default function ShipmentDetail() {
                 <div>
                   <div className="flex items-center gap-2 text-sm text-gray-400 mb-2">Departure Date</div>
                   <div className="text-lg font-bold text-white">
-                    {(() => {
-                      const departureDate = primaryContainer.pol_atd_at || primaryContainer.pol_etd_at;
-                      if (departureDate) {
-                        const date = new Date(departureDate);
-                        const formatted = date.toLocaleDateString('en-US', {
-                          month: 'long',
-                          day: 'numeric',
-                          year: 'numeric'
-                        });
-                        const timezone = primaryContainer.pol_timezone || date.toLocaleTimeString('en-US', {
-                          timeZoneName: 'short'
-                        }).split(' ').pop() || '+07';
-                        return `${formatted} ${timezone}`;
-                      }
-                      return '-';
-                    })()}
+                    {formatDateWithTimezone(primaryContainer.pol_atd_at || primaryContainer.pol_etd_at, 'departure')}
                   </div>
                 </div>
                 
@@ -469,22 +491,7 @@ export default function ShipmentDetail() {
                 <div className="mt-4">
                   <div className="flex items-center gap-2 text-sm text-gray-400 mb-2">Arrival Time</div>
                   <div className="text-lg font-bold text-white">
-                    {(() => {
-                      const arrivalDate = primaryContainer.pod_ata_at || primaryContainer.pod_eta_at;
-                      if (arrivalDate) {
-                        const date = new Date(arrivalDate);
-                        const formatted = date.toLocaleDateString('en-US', {
-                          month: 'long',
-                          day: 'numeric',
-                          year: 'numeric'
-                        });
-                        const timezone = primaryContainer.pod_timezone || date.toLocaleTimeString('en-US', {
-                          timeZoneName: 'short'
-                        }).split(' ').pop() || 'PDT';
-                        return `${formatted} ${timezone}`;
-                      }
-                      return '-';
-                    })()}
+                    {formatDateWithTimezone(primaryContainer.pod_ata_at || primaryContainer.pod_eta_at, 'arrival')}
                   </div>
                 </div>
                 
