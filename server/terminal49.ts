@@ -469,6 +469,9 @@ export class Terminal49Client {
             destination = EXCLUDED.destination,
             status = EXCLUDED.status,
             eta = EXCLUDED.eta,
+            vessel_name = EXCLUDED.vessel_name,
+            voyage_number = EXCLUDED.voyage_number,
+            customer_reference = EXCLUDED.customer_reference,
             updated_at = NOW()
         `);
         shipmentsImported++;
@@ -503,12 +506,18 @@ export class Terminal49Client {
               containerStatus = 'available';
             }
 
-            // Normalize carrier name using BOL and SCAC
+            // Normalize carrier name using container-level attributes first, fallback to shipment-level
+            const containerScac = containerAttrs.shipping_line_scac || attributes.shipping_line_scac;
+            const containerShippingLine = containerAttrs.shipping_line_name || attributes.shipping_line_name;
             const normalizedCarrier = this.normalizeCarrier(
-              attributes.shipping_line_name,
-              attributes.shipping_line_scac,
+              containerShippingLine,
+              containerScac,
               attributes.bill_of_lading_number
             );
+            
+            // Extract vessel and voyage information from container attributes
+            const vesselName = containerAttrs.pod_vessel_name || containerAttrs.vessel?.name || attributes.vessel?.name || '';
+            const voyageNumber = containerAttrs.pod_voyage_number || containerAttrs.vessel?.voyage_number || attributes.voyage_number || '';
 
             // Get base origin/destination from shipment attributes
             let polPortName = attributes.port_of_lading_name || attributes.pol_port_name || '';
@@ -536,6 +545,7 @@ export class Terminal49Client {
                 customer_name, tags, ref_numbers, shipping_line_name, shipping_line_scac,
                 pol_port_name, pol_port_locode, pol_etd_at, pol_atd_at,
                 pod_port_name, pod_port_locode, pod_eta_at, pod_ata_at,
+                pod_vessel_name, pod_voyage_number,
                 destination_name, destination_locode, destination_eta_at, destination_ata_at,
                 status, equipment_type, available_for_pickup,
                 last_free_day_on, pickup_appointment_at, pod_discharged_at,
@@ -551,7 +561,7 @@ export class Terminal49Client {
                 ${JSON.stringify(attributes.tags || [])},
                 ${JSON.stringify(attributes.reference_numbers || [])},
                 ${normalizedCarrier},
-                ${attributes.shipping_line_scac || ''},
+                ${containerScac || ''},
                 ${polPortName},
                 ${attributes.port_of_lading_locode || attributes.pol_port_locode || ''},
                 ${attributes.pol_etd_at || null},
@@ -560,6 +570,8 @@ export class Terminal49Client {
                 ${attributes.port_of_discharge_locode || attributes.pod_port_locode || ''},
                 ${attributes.pod_eta_at || containerAttrs.pod_eta_at || null},
                 ${attributes.pod_ata_at || containerAttrs.pod_ata_at || null},
+                ${vesselName},
+                ${voyageNumber},
                 ${attributes.destination_name || ''},
                 ${attributes.destination_locode || ''},
                 ${attributes.destination_eta_at || null},
@@ -581,11 +593,14 @@ export class Terminal49Client {
                 container_number = EXCLUDED.container_number,
                 ref_numbers = EXCLUDED.ref_numbers,
                 shipping_line_name = EXCLUDED.shipping_line_name,
+                shipping_line_scac = EXCLUDED.shipping_line_scac,
                 pol_port_name = EXCLUDED.pol_port_name,
                 pod_port_name = EXCLUDED.pod_port_name,
                 status = EXCLUDED.status,
                 pod_eta_at = EXCLUDED.pod_eta_at,
                 pod_ata_at = EXCLUDED.pod_ata_at,
+                pod_vessel_name = EXCLUDED.pod_vessel_name,
+                pod_voyage_number = EXCLUDED.pod_voyage_number,
                 destination_eta_at = EXCLUDED.destination_eta_at,
                 destination_ata_at = EXCLUDED.destination_ata_at,
                 available_for_pickup = EXCLUDED.available_for_pickup,
