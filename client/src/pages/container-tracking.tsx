@@ -37,7 +37,25 @@ export default function ContainerTracking() {
     queryKey: ['/api/containers'],
   });
 
-  // Remove shipment events API call since we simplified the view
+  // Fetch shipments data to get reference numbers
+  const { data: shipmentsData = [] } = useQuery({
+    queryKey: ['/api/shipments-data'],
+    queryFn: async () => {
+      const response = await fetch('/api/admin/shipments');
+      if (!response.ok) {
+        throw new Error('Failed to fetch shipments');
+      }
+      return response.json();
+    },
+  });
+
+  // Create a mapping of shipments by MBL for quick lookup
+  const shipmentsByMbl = (shipmentsData as any[]).reduce((acc: any, shipment: any) => {
+    if (shipment.mbl) {
+      acc[shipment.mbl] = shipment;
+    }
+    return acc;
+  }, {});
 
   // Group containers by Shipment number for nested view
   const groupedContainers = (containers as any[]).reduce((acc: any, container: any) => {
@@ -55,6 +73,9 @@ export default function ContainerTracking() {
         }
       }
       
+      // Get shipment data for reference numbers
+      const shipmentData = shipmentsByMbl[bol] || {};
+      
       acc[bol] = {
         bol_number: bol,
         shipment_id: container.shipment_id,
@@ -70,6 +91,7 @@ export default function ContainerTracking() {
         last_free_day_on: container.last_free_day_on,
         pickup_appointment_at: container.pickup_appointment_at,
         available_for_pickup: container.available_for_pickup,
+        reference_numbers: shipmentData.reference_numbers || [], // Add shipment-level reference numbers
         containers: []
       };
     }
@@ -558,33 +580,49 @@ export default function ContainerTracking() {
                 <p className="text-gray-400 text-sm">{selectedShipment.customer_name}</p>
                 
                 {/* Reference Numbers */}
-                {selectedShipment.containers.length > 0 && selectedShipment.containers[0]?.ref_numbers && (
-                  <div className="mt-4">
-                    <p className="text-gray-400 text-xs mb-2">Reference Numbers</p>
-                    <div className="flex flex-wrap gap-1">
-                      {(() => {
-                        try {
-                          const refs = JSON.parse(selectedShipment.containers[0].ref_numbers);
-                          return Array.isArray(refs) ? refs.map((ref: string, idx: number) => (
-                            <Badge key={idx} variant="outline" className="text-blue-400 border-blue-400/30 text-xs">
-                              {ref}
-                            </Badge>
-                          )) : [
-                            <Badge key={0} variant="outline" className="text-blue-400 border-blue-400/30 text-xs">
-                              {selectedShipment.containers[0].ref_numbers}
-                            </Badge>
-                          ];
-                        } catch {
-                          return [
-                            <Badge key={0} variant="outline" className="text-blue-400 border-blue-400/30 text-xs">
-                              {selectedShipment.containers[0].ref_numbers}
-                            </Badge>
-                          ];
+                {(() => {
+                  // Combine reference numbers from shipment and containers
+                  let allRefs: string[] = [];
+                  
+                  // Get shipment-level reference numbers
+                  if (selectedShipment.reference_numbers && Array.isArray(selectedShipment.reference_numbers)) {
+                    allRefs = [...allRefs, ...selectedShipment.reference_numbers];
+                  }
+                  
+                  // Get container-level reference numbers
+                  selectedShipment.containers.forEach((container: any) => {
+                    if (container.ref_numbers) {
+                      try {
+                        const containerRefs = JSON.parse(container.ref_numbers);
+                        if (Array.isArray(containerRefs)) {
+                          allRefs = [...allRefs, ...containerRefs];
+                        } else if (container.ref_numbers !== '[]') {
+                          allRefs.push(container.ref_numbers);
                         }
-                      })()} 
+                      } catch {
+                        if (container.ref_numbers && container.ref_numbers !== '[]') {
+                          allRefs.push(container.ref_numbers);
+                        }
+                      }
+                    }
+                  });
+                  
+                  // Remove duplicates and filter out empty values
+                  const uniqueRefs = Array.from(new Set(allRefs)).filter(ref => ref && ref.trim() && ref !== '[]');
+                  
+                  return uniqueRefs.length > 0 ? (
+                    <div className="mt-4">
+                      <p className="text-gray-400 text-xs mb-2">Reference Numbers</p>
+                      <div className="flex flex-wrap gap-1">
+                        {uniqueRefs.map((ref: string, idx: number) => (
+                          <Badge key={idx} variant="outline" className="text-blue-400 border-blue-400/30 text-xs" data-testid={`badge-ref-${idx}`}>
+                            {ref}
+                          </Badge>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                )}
+                  ) : null;
+                })()}
                 
                 {/* Tags */}
                 {selectedShipment.tags && selectedShipment.tags.length > 0 && (
