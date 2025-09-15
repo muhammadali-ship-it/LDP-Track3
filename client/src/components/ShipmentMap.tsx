@@ -246,20 +246,60 @@ export default function ShipmentMap({ shipment }: ShipmentMapProps) {
       .addTo(map)
       .bindPopup(`<strong>Destination:</strong><br>${shipment.pod_port_name || shipment.pod || 'Unknown'}`);
 
-    // Draw shipping route line - Terminal49 style
-    const routeLine = L.polyline([originCoords, destCoords], {
+    // Function to calculate great circle curve points
+    const generateCurvePoints = (start: [number, number], end: [number, number], numPoints: number = 50) => {
+      const points: [number, number][] = [];
+      
+      // Calculate the midpoint and curve height based on distance
+      const distance = Math.sqrt(
+        Math.pow(end[0] - start[0], 2) + 
+        Math.pow(end[1] - start[1], 2)
+      );
+      
+      // Adjust curve height based on distance (more curve for longer distances)
+      const curveHeight = Math.min(distance * 0.15, 15);
+      
+      for (let i = 0; i <= numPoints; i++) {
+        const t = i / numPoints;
+        
+        // Linear interpolation for base path
+        const lat = start[0] + (end[0] - start[0]) * t;
+        const lng = start[1] + (end[1] - start[1]) * t;
+        
+        // Add curve using a sine function for smooth arc
+        const curveOffset = Math.sin(t * Math.PI) * curveHeight;
+        
+        // Apply the curve perpendicular to the line direction
+        const angle = Math.atan2(end[1] - start[1], end[0] - start[0]);
+        const offsetLat = lat + curveOffset * Math.sin(angle + Math.PI / 2);
+        const offsetLng = lng + curveOffset * Math.cos(angle + Math.PI / 2);
+        
+        points.push([offsetLat, offsetLng]);
+      }
+      
+      return points;
+    };
+    
+    // Generate curved path points
+    const curvePoints = generateCurvePoints(originCoords, destCoords);
+    
+    // Draw curved shipping route - Terminal49 style
+    const routeLine = L.polyline(curvePoints, {
       color: '#3b82f6',
       weight: 2,
       opacity: 0.8,
+      smoothFactor: 1,
       className: 'shipping-route'
     }).addTo(map);
 
-    // Add ship icon moving along the route
+    // Add ship icon moving along the curved route
     const shipProgress = shipment.pod_ata_at ? 1.0 : 
                         shipment.pod_eta_at ? 0.7 : 0.5;
     
-    const lat = originCoords[0] + (destCoords[0] - originCoords[0]) * shipProgress;
-    const lng = originCoords[1] + (destCoords[1] - originCoords[1]) * shipProgress;
+    // Get position along the curved path
+    const pointIndex = Math.floor(shipProgress * (curvePoints.length - 1));
+    const shipPosition = curvePoints[pointIndex] || curvePoints[Math.floor(curvePoints.length / 2)];
+    const [lat, lng] = shipPosition;
     
     const shipIcon = L.divIcon({
       className: 'custom-div-icon',

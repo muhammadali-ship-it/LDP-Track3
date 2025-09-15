@@ -136,6 +136,64 @@ export default function ShipmentDetail() {
     };
   };
 
+  const formatETADate = (dateString: string | null) => {
+    if (!dateString) return 'N/A';
+    const date = new Date(dateString);
+    const month = date.toLocaleDateString('en-US', { month: 'long' });
+    const day = date.getDate();
+    const year = date.getFullYear();
+    const timezone = date.toLocaleTimeString('en-US', { timeZoneName: 'short' }).split(' ').pop() || 'PDT';
+    return `${month} ${day}, ${year} ${timezone}`;
+  };
+
+  const getLastUpdateInfo = () => {
+    // Get the most recent event timestamp
+    if (events.length > 0) {
+      const mostRecentEvent = events.reduce((latest: any, event: any) => {
+        if (!latest || !latest.timestamp) return event;
+        if (!event.timestamp) return latest;
+        return new Date(event.timestamp) > new Date(latest.timestamp) ? event : latest;
+      }, null);
+      
+      if (mostRecentEvent && mostRecentEvent.timestamp) {
+        const now = new Date();
+        const updateTime = new Date(mostRecentEvent.timestamp);
+        const diffMs = now.getTime() - updateTime.getTime();
+        const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
+        const diffMinutes = Math.floor(diffMs / (1000 * 60));
+        
+        let timeAgo = '';
+        if (diffHours > 24) {
+          const diffDays = Math.floor(diffHours / 24);
+          timeAgo = `${diffDays} day${diffDays > 1 ? 's' : ''} ago`;
+        } else if (diffHours > 0) {
+          timeAgo = `${diffHours} hour${diffHours > 1 ? 's' : ''} ago`;
+        } else if (diffMinutes > 0) {
+          timeAgo = `${diffMinutes} minute${diffMinutes > 1 ? 's' : ''} ago`;
+        } else {
+          timeAgo = 'Just now';
+        }
+        
+        const carrier = primaryContainer.shipping_line_scac || 'ZIMU';
+        return {
+          text: `Last update: ${timeAgo} from ${carrier}`,
+          timestamp: updateTime.toLocaleString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            timeZoneName: 'short'
+          })
+        };
+      }
+    }
+    return {
+      text: 'Last update: No recent updates',
+      timestamp: 'No tracking data available'
+    };
+  };
+
   const getStatusColor = (status: string | null) => {
     switch(status?.toLowerCase()) {
       case 'active': return 'text-green-400 bg-green-400/10';
@@ -239,30 +297,40 @@ export default function ShipmentDetail() {
               )}
             </div>
             
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              {/* Reference Numbers */}
-              <div>
-                <div className="flex items-center gap-2 text-sm text-gray-400 mb-2">Reference Numbers</div>
-                <div className="text-xl font-bold text-white">
-                  {primaryContainer.ref_numbers ? (
-                    (() => {
-                      try {
-                        const refs = JSON.parse(primaryContainer.ref_numbers);
-                        return Array.isArray(refs) ? refs.map((ref: string, idx: number) => (
-                          <div key={idx}>{ref}</div>
-                        )) : <div>{primaryContainer.ref_numbers}</div>;
-                      } catch {
-                        return <div>{primaryContainer.ref_numbers}</div>;
-                      }
-                    })()
-                  ) : (
-                    <div>-</div>
-                  )}
-                </div>
+            {/* Reference Numbers - Enhanced Display */}
+            <div className="mb-6 p-4 bg-[#1a1f2e] rounded-lg border border-gray-800">
+              <div className="flex items-center gap-2 text-sm text-gray-400 mb-3">
+                <span className="font-semibold">Reference Numbers</span>
               </div>
+              <div className="flex flex-wrap gap-3">
+                {primaryContainer.ref_numbers ? (
+                  (() => {
+                    try {
+                      const refs = JSON.parse(primaryContainer.ref_numbers);
+                      const refsArray = Array.isArray(refs) ? refs : [primaryContainer.ref_numbers];
+                      return refsArray.map((ref: string, idx: number) => (
+                        <Badge key={idx} className="bg-gray-800 text-white border-gray-700 text-base px-4 py-2" data-testid={`badge-ref-${idx}`}>
+                          {ref}
+                        </Badge>
+                      ));
+                    } catch {
+                      return (
+                        <Badge className="bg-gray-800 text-white border-gray-700 text-base px-4 py-2" data-testid="badge-ref-single">
+                          {primaryContainer.ref_numbers}
+                        </Badge>
+                      );
+                    }
+                  })()
+                ) : (
+                  <span className="text-gray-500">No reference numbers</span>
+                )}
+              </div>
+            </div>
+            
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               
               {/* Steamship Line */}
-              <div>
+              <div className="col-span-1">
                 <div className="flex items-center gap-2 text-sm text-gray-400 mb-2">Steamship Line</div>
                 <div className="text-xl font-bold text-white">
                   {primaryContainer.shipping_line_name ? (
@@ -281,12 +349,22 @@ export default function ShipmentDetail() {
                 </div>
               </div>
               
-              {/* Status */}
-              <div className="flex items-end">
-                <div>
+              {/* Status with Last Update */}
+              <div className="flex flex-col items-end justify-between">
+                <div className="mb-2">
                   <Badge className="bg-blue-600 text-white text-lg px-4 py-2" data-testid="badge-status">
                     {primaryContainer.status || 'completed'}
                   </Badge>
+                </div>
+                <div className="group relative">
+                  <span className="text-xs text-gray-500 cursor-help" data-testid="text-last-update">
+                    {getLastUpdateInfo().text}
+                  </span>
+                  <div className="absolute bottom-full right-0 mb-2 hidden group-hover:block z-10">
+                    <div className="bg-gray-900 text-white text-xs rounded-lg px-3 py-2 whitespace-nowrap shadow-lg border border-gray-700">
+                      {getLastUpdateInfo().timestamp}
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -314,27 +392,14 @@ export default function ShipmentDetail() {
           <Card className="bg-[#1a1f2e] border-gray-800">
             <CardContent className="p-6">
               <div className="text-gray-400 text-sm mb-2">ETA</div>
-              <div className="text-white font-bold text-2xl">
+              <div className="text-white font-bold text-lg" data-testid="text-eta">
                 {(() => {
                   const etaDate = primaryContainer.pod_eta_at || 
                                   primaryContainer.destination_eta_at || 
                                   (containers[0]?.pod_eta_at) ||
                                   (containers[0]?.destination_eta_at);
                   
-                  if (etaDate) {
-                    const date = new Date(etaDate);
-                    const month = date.toLocaleDateString('en-US', { month: 'short' });
-                    const day = date.getDate();
-                    const year = date.getFullYear();
-                    return (
-                      <div>
-                        <div>{month}</div>
-                        <div>{day}, {year}</div>
-                      </div>
-                    );
-                  } else {
-                    return <div>N/A</div>;
-                  }
+                  return formatETADate(etaDate);
                 })()}
               </div>
             </CardContent>
