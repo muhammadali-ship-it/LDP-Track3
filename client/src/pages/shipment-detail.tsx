@@ -590,7 +590,7 @@ export default function ShipmentDetail() {
           <CardContent className="p-0">
             <div className="relative">
               <div className="h-80 bg-gray-800 rounded-lg overflow-hidden">
-                <ShipmentMap shipment={primaryContainer} />
+                <ShipmentMap shipment={primaryContainer} route={data?.route} />
               </div>
               {/* Map Controls/Legend */}
               <div className="absolute bottom-4 left-4 right-4 flex justify-between items-end">

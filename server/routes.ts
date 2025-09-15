@@ -5,6 +5,119 @@ import { db } from "./db";
 import { eq, sql } from "drizzle-orm";
 import { terminal49Client } from "./terminal49";
 
+// LOCODE to port name mapping
+const LOCODE_TO_PORT: { [key: string]: string } = {
+  'OMSLL': 'Salalah, Oman',
+  'AEDXB': 'Dubai, UAE', 
+  'AEJEA': 'Jebel Ali, UAE',
+  'SGSIN': 'Singapore',
+  'CNSHA': 'Shanghai, China',
+  'CNNGB': 'Ningbo, China',
+  'CNQIN': 'Qingdao, China',
+  'CNTAO': 'Qingdao, China',
+  'HKHKG': 'Hong Kong',
+  'PKKHI': 'Karachi, Pakistan',
+  'PKBQM': 'Port Qasim, Pakistan',
+  'USLAX': 'Los Angeles, USA',
+  'USLGB': 'Long Beach, USA',
+  'USNYC': 'New York, USA',
+  'USCHS': 'Charleston, USA',
+  'USOAK': 'Oakland, USA',
+  'USHLC': 'Houston, USA',
+  'USSVH': 'Savannah, USA',
+  'USNRF': 'Norfolk, USA',
+  'USMIA': 'Miami, USA',
+  'USBAL': 'Baltimore, USA',
+  'USBOS': 'Boston, USA',
+  'USPHL': 'Philadelphia, USA'
+};
+
+// Route analysis function
+function analyzeShipmentRoute(events: any[]): { ports: Array<{ name: string, type: 'origin' | 'transshipment' | 'destination', locode?: string }> } {
+  if (!events || events.length === 0) {
+    return { ports: [] };
+  }
+  
+  const ports: Array<{ name: string, type: 'origin' | 'transshipment' | 'destination', locode?: string }> = [];
+  const visitedPorts = new Set<string>();
+  
+  // Sort events by timestamp
+  const sortedEvents = events.sort((a: any, b: any) => 
+    new Date(a.timestamp || 0).getTime() - new Date(b.timestamp || 0).getTime()
+  );
+  
+  for (const event of sortedEvents) {
+    try {
+      let locationLocode = '';
+      let portName = '';
+      
+      // Extract location from raw_data if available
+      if (event.raw_data) {
+        const rawData = typeof event.raw_data === 'string' ? JSON.parse(event.raw_data) : event.raw_data;
+        if (rawData.location_locode) {
+          locationLocode = rawData.location_locode;
+          portName = LOCODE_TO_PORT[locationLocode] || locationLocode;
+        }
+      }
+      
+      // Skip if no location data or already visited
+      if (!locationLocode || visitedPorts.has(locationLocode)) {
+        continue;
+      }
+      
+      // Determine port type based on event type and sequence
+      let portType: 'origin' | 'transshipment' | 'destination' = 'transshipment';
+      
+      if (event.event_type?.includes('vessel_loaded') || 
+          event.event_type?.includes('vessel_departed')) {
+        // First port with vessel departure is likely origin
+        if (ports.length === 0) {
+          portType = 'origin';
+        }
+      } else if (event.event_type?.includes('vessel_discharged') ||
+                 event.event_type?.includes('vessel_arrived')) {
+        // Check if this is a final destination (no more transshipment after)
+        const hasMoreTransshipments = sortedEvents.some((e: any, index: number) => {
+          const eventIndex = sortedEvents.indexOf(event);
+          return index > eventIndex && e.event_type?.includes('transshipment');
+        });
+        
+        if (!hasMoreTransshipments) {
+          portType = 'destination';
+        }
+      }
+      
+      ports.push({
+        name: portName,
+        type: portType,
+        locode: locationLocode
+      });
+      
+      visitedPorts.add(locationLocode);
+    } catch (error) {
+      console.error('Error parsing event raw_data:', error);
+    }
+  }
+  
+  // Ensure we have proper origin and destination
+  if (ports.length > 0) {
+    // First port should be origin
+    if (ports[0].type !== 'origin') {
+      ports[0].type = 'origin';
+    }
+    // Last port should be destination
+    if (ports.length > 1 && ports[ports.length - 1].type !== 'destination') {
+      ports[ports.length - 1].type = 'destination';
+    }
+    // Middle ports are transshipments
+    for (let i = 1; i < ports.length - 1; i++) {
+      ports[i].type = 'transshipment';
+    }
+  }
+  
+  return { ports };
+}
+
 // Store for API logs
 interface LogEntry {
   timestamp: Date;
@@ -307,13 +420,17 @@ export function registerRoutes(app: Express): Server {
         eventsResult = await db.execute(sql`
           SELECT * FROM container_events 
           WHERE container_id IN (${sql.join(containerIds.map(id => sql`${id}`), sql`, `)})
-          ORDER BY timestamp DESC
+          ORDER BY timestamp ASC
         `);
       }
       
+      // Analyze route from events
+      const route = analyzeShipmentRoute(eventsResult.rows);
+      
       res.json({
         containers: containersResult.rows,
-        events: eventsResult.rows
+        events: eventsResult.rows,
+        route: route
       });
     } catch (error) {
       console.error('Error fetching shipment details:', error);

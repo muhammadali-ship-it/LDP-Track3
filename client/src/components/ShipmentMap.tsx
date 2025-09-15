@@ -160,9 +160,16 @@ function getPortCoordinates(portName: string): [number, number] {
 
 interface ShipmentMapProps {
   shipment: any;
+  route?: {
+    ports: Array<{
+      name: string;
+      type: 'origin' | 'transshipment' | 'destination';
+      locode?: string;
+    }>;
+  };
 }
 
-export default function ShipmentMap({ shipment }: ShipmentMapProps) {
+export default function ShipmentMap({ shipment, route }: ShipmentMapProps) {
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
 
@@ -175,13 +182,28 @@ export default function ShipmentMap({ shipment }: ShipmentMapProps) {
       mapInstanceRef.current = null;
     }
 
-    // Get coordinates for origin and destination
-    const originCoords = getPortCoordinates(shipment.pol_port_name || shipment.pol || '');
-    const destCoords = getPortCoordinates(shipment.pod_port_name || shipment.pod || '');
+    // Determine if we have route data to use multi-leg routing
+    const useMultiLegRoute = route && route.ports && route.ports.length > 1;
+    
+    let allCoordinates: [number, number][] = [];
+    
+    if (useMultiLegRoute) {
+      // Use route data for multi-leg routing
+      allCoordinates = route.ports.map(port => getPortCoordinates(port.name));
+    } else {
+      // Fallback to simple origin-destination routing
+      const originCoords = getPortCoordinates(shipment.pol_port_name || shipment.pol || '');
+      const destCoords = getPortCoordinates(shipment.pod_port_name || shipment.pod || '');
+      allCoordinates = [originCoords, destCoords];
+    }
+
+    // Calculate map center from all coordinates
+    const centerLat = allCoordinates.reduce((sum, coord) => sum + coord[0], 0) / allCoordinates.length;
+    const centerLng = allCoordinates.reduce((sum, coord) => sum + coord[1], 0) / allCoordinates.length;
 
     // Create map
     const map = L.map(mapRef.current, {
-      center: [(originCoords[0] + destCoords[0]) / 2, (originCoords[1] + destCoords[1]) / 2],
+      center: [centerLat, centerLng],
       zoom: 3,
       zoomControl: true,
       scrollWheelZoom: true,
@@ -203,48 +225,6 @@ export default function ShipmentMap({ shipment }: ShipmentMapProps) {
     //   attribution: 'Tiles © Esri',
     //   maxZoom: 19
     // }).addTo(map);
-
-    // Custom icons for ports - Terminal49 style
-    const originIcon = L.divIcon({
-      className: 'custom-div-icon',
-      html: `<div style="
-        background: #10b981;
-        color: white;
-        width: 16px;
-        height: 16px;
-        border-radius: 50%;
-        border: 2px solid white;
-        box-shadow: 0 2px 8px rgba(16, 185, 129, 0.6);
-        transform: translate(-8px, -8px);
-      "></div>`,
-      iconSize: [16, 16],
-      iconAnchor: [8, 8]
-    });
-
-    const destIcon = L.divIcon({
-      className: 'custom-div-icon',
-      html: `<div style="
-        background: #ef4444;
-        color: white;
-        width: 16px;
-        height: 16px;
-        border-radius: 50%;
-        border: 2px solid white;
-        box-shadow: 0 2px 8px rgba(239, 68, 68, 0.6);
-        transform: translate(-8px, -8px);
-      "></div>`,
-      iconSize: [16, 16],
-      iconAnchor: [8, 8]
-    });
-
-    // Add markers
-    const originMarker = L.marker(originCoords, { icon: originIcon })
-      .addTo(map)
-      .bindPopup(`<strong>Origin:</strong><br>${shipment.pol_port_name || shipment.pol || 'Unknown'}`);
-
-    const destMarker = L.marker(destCoords, { icon: destIcon })
-      .addTo(map)
-      .bindPopup(`<strong>Destination:</strong><br>${shipment.pod_port_name || shipment.pod || 'Unknown'}`);
 
     // Function to calculate great circle curve points - realistic shipping routes
     const generateCurvePoints = (start: [number, number], end: [number, number], numPoints: number = 100) => {
@@ -317,28 +297,146 @@ export default function ShipmentMap({ shipment }: ShipmentMapProps) {
       
       return points;
     };
-    
-    // Generate curved path points
-    const curvePoints = generateCurvePoints(originCoords, destCoords);
-    
-    // Draw curved shipping route - Terminal49 style with green color
-    const routeLine = L.polyline(curvePoints, {
-      color: '#10b981',
-      weight: 3,
-      opacity: 0.9,
-      smoothFactor: 1,
-      className: 'shipping-route',
-      lineCap: 'round',
-      lineJoin: 'round'
-    }).addTo(map);
 
-    // Add ship icon moving along the curved route
+    // Helper function to create port icons
+    function createPortIcon(color: string, text: string): L.DivIcon {
+      return L.divIcon({
+        className: 'custom-port-icon',
+        html: `
+          <div style="
+            background: ${color};
+            color: white;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: 2px solid white;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 8px;
+            font-weight: bold;
+            font-family: Arial, sans-serif;
+            transform: translate(-12px, -12px);
+          ">${text}</div>
+        `,
+        iconSize: [24, 24],
+        iconAnchor: [12, 12]
+      });
+    }
+
+    // Create port markers and route segments
+    const markers: L.Marker[] = [];
+    const routeSegments: L.Polyline[] = [];
+    
+    if (useMultiLegRoute && route.ports.length > 1) {
+      // Multi-leg route with transshipment ports
+      route.ports.forEach((port, index) => {
+        const coords = getPortCoordinates(port.name);
+        let icon: L.DivIcon;
+        let label = '';
+        
+        if (port.type === 'origin') {
+          icon = createPortIcon('#10b981', 'POL');
+          label = `<strong>Origin (POL):</strong><br>${port.name}`;
+        } else if (port.type === 'destination') {
+          icon = createPortIcon('#ef4444', 'POD');
+          label = `<strong>Destination (POD):</strong><br>${port.name}`;
+        } else {
+          // Transshipment port
+          const tsNumber = index; // Will be 1, 2, 3, etc for intermediate ports
+          icon = createPortIcon('#f59e0b', `TS${tsNumber}`);
+          label = `<strong>Transshipment Port (TS${tsNumber}):</strong><br>${port.name}`;
+        }
+        
+        const marker = L.marker(coords, { icon })
+          .addTo(map)
+          .bindPopup(label);
+        markers.push(marker);
+        
+        // Create route segment to next port
+        if (index < route.ports.length - 1) {
+          const nextCoords = getPortCoordinates(route.ports[index + 1].name);
+          const segmentPoints = generateCurvePoints(coords, nextCoords);
+          const segment = L.polyline(segmentPoints, {
+            color: '#10b981',
+            weight: 3,
+            opacity: 0.9,
+            smoothFactor: 1,
+            className: 'shipping-route-segment',
+            lineCap: 'round',
+            lineJoin: 'round'
+          }).addTo(map);
+          routeSegments.push(segment);
+        }
+      });
+    } else {
+      // Fallback to simple origin-destination routing
+      const originCoords = getPortCoordinates(shipment.pol_port_name || shipment.pol || '');
+      const destCoords = getPortCoordinates(shipment.pod_port_name || shipment.pod || '');
+      
+      const originIcon = createPortIcon('#10b981', 'POL');
+      const destIcon = createPortIcon('#ef4444', 'POD');
+      
+      const originMarker = L.marker(originCoords, { icon: originIcon })
+        .addTo(map)
+        .bindPopup(`<strong>Origin (POL):</strong><br>${shipment.pol_port_name || shipment.pol || 'Unknown'}`);
+      
+      const destMarker = L.marker(destCoords, { icon: destIcon })
+        .addTo(map)
+        .bindPopup(`<strong>Destination (POD):</strong><br>${shipment.pod_port_name || shipment.pod || 'Unknown'}`);
+      
+      markers.push(originMarker, destMarker);
+      
+      // Create single route segment
+      const routePoints = generateCurvePoints(originCoords, destCoords);
+      const routeLine = L.polyline(routePoints, {
+        color: '#10b981',
+        weight: 3,
+        opacity: 0.9,
+        smoothFactor: 1,
+        className: 'shipping-route',
+        lineCap: 'round',
+        lineJoin: 'round'
+      }).addTo(map);
+      routeSegments.push(routeLine);
+    }
+    // Add ship icon moving along the route
     const shipProgress = shipment.pod_ata_at ? 1.0 : 
                         shipment.pod_eta_at ? 0.7 : 0.5;
     
-    // Get position along the curved path
-    const pointIndex = Math.floor(shipProgress * (curvePoints.length - 1));
-    const shipPosition = curvePoints[pointIndex] || curvePoints[Math.floor(curvePoints.length / 2)];
+    // Calculate ship position across all route segments
+    let shipPosition: [number, number] = [0, 0];
+    if (routeSegments.length > 0) {
+      if (useMultiLegRoute) {
+        // For multi-leg routes, calculate position across all segments
+        const totalSegments = routeSegments.length;
+        const segmentProgress = shipProgress * totalSegments;
+        const currentSegmentIndex = Math.floor(segmentProgress);
+        const segmentLocalProgress = segmentProgress - currentSegmentIndex;
+        
+        if (currentSegmentIndex < routeSegments.length) {
+          const currentSegment = routeSegments[currentSegmentIndex];
+          const segmentPoints = currentSegment.getLatLngs() as L.LatLng[];
+          const pointIndex = Math.floor(segmentLocalProgress * (segmentPoints.length - 1));
+          const point = segmentPoints[pointIndex] || segmentPoints[0];
+          shipPosition = [point.lat, point.lng];
+        } else {
+          // Ship has arrived - use last point of last segment
+          const lastSegment = routeSegments[routeSegments.length - 1];
+          const lastPoints = lastSegment.getLatLngs() as L.LatLng[];
+          const lastPoint = lastPoints[lastPoints.length - 1];
+          shipPosition = [lastPoint.lat, lastPoint.lng];
+        }
+      } else {
+        // For simple routes, use the existing logic
+        const routePoints = routeSegments[0].getLatLngs() as L.LatLng[];
+        const pointIndex = Math.floor(shipProgress * (routePoints.length - 1));
+        const point = routePoints[pointIndex] || routePoints[Math.floor(routePoints.length / 2)];
+        shipPosition = [point.lat, point.lng];
+      }
+    }
+    
     const [lat, lng] = shipPosition;
     
     const shipIcon = L.divIcon({
@@ -361,9 +459,11 @@ export default function ShipmentMap({ shipment }: ShipmentMapProps) {
       .addTo(map)
       .bindPopup(`<strong>Vessel Location</strong><br>Progress: ${Math.round(shipProgress * 100)}%`);
 
-    // Fit bounds to show both markers
-    const bounds = L.latLngBounds([originCoords, destCoords]);
-    map.fitBounds(bounds, { padding: [50, 50] });
+    // Fit map to show all markers and route
+    if (allCoordinates.length > 0) {
+      const bounds = L.latLngBounds(allCoordinates);
+      map.fitBounds(bounds, { padding: [50, 50] });
+    }
 
     // Cleanup on unmount
     return () => {
@@ -372,7 +472,7 @@ export default function ShipmentMap({ shipment }: ShipmentMapProps) {
         mapInstanceRef.current = null;
       }
     };
-  }, [shipment]);
+  }, [shipment, route]);
 
   return <div ref={mapRef} className="w-full h-full" />;
 }
