@@ -48,10 +48,6 @@ localPort = 37677
 externalPort = 3002
 
 [[ports]]
-localPort = 38287
-externalPort = 5173
-
-[[ports]]
 localPort = 39465
 externalPort = 3001
 
@@ -66,6 +62,10 @@ externalPort = 3000
 [[ports]]
 localPort = 41867
 externalPort = 3003
+
+[[ports]]
+localPort = 45793
+externalPort = 5173
 
 [agent]
 integrations = ["javascript_database:1.0.0"]
