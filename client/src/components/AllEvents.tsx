@@ -566,22 +566,42 @@ export default function AllEvents({ shipmentId, containerNumber }: AllEventsProp
           </div>
         </TabsContent>
 
-        {/* Rail History Tab - Placeholder */}
+        {/* Rail History Tab - Horizontal Scrollable */}
         <TabsContent value="rail-history" className="p-0 m-0 h-[calc(100%-48px)] overflow-y-auto">
           <div className="p-6 bg-gray-50 h-full">
-            <div className="bg-white rounded-lg shadow-sm h-full flex flex-col items-center justify-center">
-              <Train className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-              <p className="text-gray-500">Rail carrier history will be displayed here</p>
+            <div className="overflow-x-auto pb-4">
+              <div className="flex space-x-4 min-w-max">
+                {/* Placeholder cards for rail history */}
+                <div className="flex-shrink-0 w-72">
+                  <Card className="bg-white border-gray-200 shadow-sm h-auto">
+                    <CardContent className="p-6 text-center">
+                      <Train className="w-8 h-8 text-gray-400 mx-auto mb-3" />
+                      <p className="text-gray-600 font-medium">Rail carrier history</p>
+                      <p className="text-sm text-gray-500 mt-1">Information will appear here</p>
+                    </CardContent>
+                  </Card>
+                </div>
+                <div className="flex-shrink-0 w-72">
+                  <Card className="bg-white border-gray-200 shadow-sm h-auto">
+                    <CardContent className="p-6 text-center">
+                      <Train className="w-8 h-8 text-gray-400 mx-auto mb-3" />
+                      <p className="text-gray-600 font-medium">Rail movements</p>
+                      <p className="text-sm text-gray-500 mt-1">Track rail transportation</p>
+                    </CardContent>
+                  </Card>
+                </div>
+              </div>
             </div>
           </div>
         </TabsContent>
 
-        {/* Cargo & Equipment Tab - Terminal49 Details */}
+        {/* Cargo & Equipment Tab - Horizontal Scrollable */}
         <TabsContent value="cargo-equipment" className="p-0 m-0 h-[calc(100%-48px)] overflow-y-auto">
           <div className="p-6 bg-gray-50 h-full">
-          <div className="space-y-6">
+            <div className="overflow-x-auto pb-4">
+              <div className="flex space-x-4 min-w-max">
             {eventsData?.containers?.map((container: Container, idx: number) => (
-              <div key={container.id} className="bg-white rounded-lg shadow-sm p-6">
+              <div key={container.id} className="flex-shrink-0 w-80 bg-white rounded-lg shadow-sm p-6">
                 {/* Container Header */}
                 <div className="flex items-center justify-between mb-6">
                   <div className="flex items-center space-x-3">
@@ -734,12 +754,15 @@ export default function AllEvents({ shipmentId, containerNumber }: AllEventsProp
                 })()}
               </div>
             )) || (
-              <div className="text-center py-12">
-                <Box className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-                <p className="text-gray-500">No cargo & equipment information available</p>
+              <div className="flex-shrink-0 w-80">
+                <div className="text-center py-12 bg-white rounded-lg shadow-sm">
+                  <Box className="w-12 h-12 text-gray-400 mx-auto mb-3" />
+                  <p className="text-gray-500">No cargo & equipment information available</p>
+                </div>
               </div>
             )}
-          </div>
+              </div>
+            </div>
           </div>
         </TabsContent>
       </Tabs>
