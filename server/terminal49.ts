@@ -13,6 +13,7 @@ interface Terminal49Event {
     event_description?: string;
     location?: string;
     timestamp?: string;
+    voyage_number?: string;
     vessel?: {
       name?: string;
       imo?: string;
@@ -23,6 +24,14 @@ interface Terminal49Event {
       firms_code?: string;
     };
     [key: string]: any;
+  };
+  relationships?: {
+    vessel?: {
+      data: { id: string; type: string };
+    };
+    terminal?: {
+      data: { id: string; type: string };
+    };
   };
 }
 
@@ -224,15 +233,17 @@ export class Terminal49Client {
   }
 
   /**
-   * Infer port names from transport events when pol_port_name/pod_port_name are missing
+   * Infer port names and vessel information from transport events
    */
-  private async inferPorts(containerId: string, shipmentAttrs: any): Promise<{ origin?: string; destination?: string }> {
+  private async inferPorts(containerId: string, shipmentAttrs: any): Promise<{ origin?: string; destination?: string; vessel_name?: string; voyage_number?: string }> {
     try {
       // Fetch transport events for this container
       const events = await this.fetchContainerEvents(containerId);
       
       let inferredOrigin = '';
       let inferredDestination = '';
+      let vesselName = '';
+      let voyageNumber = '';
       
       // Sort events by timestamp
       const sortedEvents = events.sort((a, b) => {
@@ -240,6 +251,25 @@ export class Terminal49Client {
         const timeB = new Date(b.attributes?.timestamp || 0).getTime();
         return timeA - timeB;
       });
+      
+      // Try to get vessel information from any event that has vessel relationships
+      for (const event of sortedEvents) {
+        if (event.relationships?.vessel?.data?.id && !vesselName) {
+          try {
+            const vesselId = event.relationships.vessel.data.id;
+            const vesselResponse = await fetch(`${API_BASE_URL}/vessels/${vesselId}`, { headers: this.headers });
+            if (vesselResponse.ok) {
+              const vesselData = await vesselResponse.json() as any;
+              vesselName = vesselData.data?.attributes?.name || '';
+              voyageNumber = vesselData.data?.attributes?.voyage_number || event.attributes?.voyage_number || '';
+              console.log(`Found vessel: ${vesselName}, voyage: ${voyageNumber}`);
+              break;
+            }
+          } catch (vesselError: any) {
+            console.log(`Could not fetch vessel details: ${vesselError?.message || 'Unknown error'}`);
+          }
+        }
+      }
       
       // Find origin from earliest vessel departure or loading events
       for (const event of sortedEvents) {
@@ -274,12 +304,32 @@ export class Terminal49Client {
       
       return {
         origin: inferredOrigin || undefined,
-        destination: inferredDestination || undefined
+        destination: inferredDestination || undefined,
+        vessel_name: vesselName || undefined,
+        voyage_number: voyageNumber || undefined
       };
     } catch (error) {
       console.log(`Could not infer ports for container ${containerId}:`, error);
       return {};
     }
+  }
+
+  /**
+   * Extract reference numbers from tags - some reference numbers might be stored in tags
+   */
+  private extractReferenceFromTags(tags: string[]): string[] {
+    const references: string[] = [];
+    if (!tags) return references;
+    
+    for (const tag of tags) {
+      // Look for numeric references that might be BOL or container references
+      const numericMatch = tag.match(/\b\d{8,}\b/); // 8+ digits
+      if (numericMatch) {
+        references.push(numericMatch[0]);
+      }
+    }
+    
+    return references;
   }
 
   async fetchAllShipments(): Promise<{ shipments: Terminal49Shipment[], containers: Map<string, Terminal49Container> }> {
@@ -523,19 +573,50 @@ export class Terminal49Client {
             let polPortName = attributes.port_of_lading_name || attributes.pol_port_name || '';
             let podPortName = attributes.port_of_discharge_name || attributes.pod_port_name || '';
 
-            // If origin or destination is missing, try to infer from events (only for delivered containers to avoid API rate limits)
-            if ((!polPortName || !podPortName) && containerStatus === 'delivered') {
+            // Try to get vessel information and missing ports from transport events
+            let vesselNameFromEvents = vesselName;
+            let voyageNumberFromEvents = voyageNumber;
+            
+            if ((!polPortName || !podPortName || !vesselName || !voyageNumber)) {
               try {
-                const inferredPorts = await this.inferPorts(containerId, attributes);
-                if (inferredPorts.origin && !polPortName) {
-                  polPortName = inferredPorts.origin;
+                const inferredData = await this.inferPorts(containerId, attributes);
+                if (inferredData.origin && !polPortName) {
+                  polPortName = inferredData.origin;
                 }
-                if (inferredPorts.destination && !podPortName) {
-                  podPortName = inferredPorts.destination;
+                if (inferredData.destination && !podPortName) {
+                  podPortName = inferredData.destination;
+                }
+                if (inferredData.vessel_name && !vesselNameFromEvents) {
+                  vesselNameFromEvents = inferredData.vessel_name;
+                }
+                if (inferredData.voyage_number && !voyageNumberFromEvents) {
+                  voyageNumberFromEvents = inferredData.voyage_number;
                 }
               } catch (error) {
-                console.log(`Failed to infer ports for container ${containerId}:`, error);
+                console.log(`Failed to infer data for container ${containerId}:`, error);
               }
+            }
+
+            // Extract reference numbers from shipment reference_numbers (primary source)
+            let referenceNumbers: string[] = [];
+            if (attributes.reference_numbers && Array.isArray(attributes.reference_numbers)) {
+              referenceNumbers = attributes.reference_numbers.filter(ref => ref && ref.trim().length > 0);
+            }
+            
+            // Also extract from container ref_numbers if available
+            if (containerAttrs.ref_numbers && Array.isArray(containerAttrs.ref_numbers)) {
+              const containerRefs = containerAttrs.ref_numbers.filter((ref: any) => ref && String(ref).trim().length > 0);
+              referenceNumbers = [...referenceNumbers, ...containerRefs.map((ref: any) => String(ref))];
+            }
+            
+            // Remove duplicates and ensure all are strings
+            referenceNumbers = Array.from(new Set(referenceNumbers.map(ref => String(ref).trim()))).filter(ref => ref.length > 0);
+            
+            // Also try to extract from tags if ref_numbers is still empty
+            if (referenceNumbers.length === 0 && attributes.tags) {
+              const tagsArray = Array.isArray(attributes.tags) ? attributes.tags : [];
+              const extractedRefs = this.extractReferenceFromTags(tagsArray);
+              referenceNumbers = extractedRefs;
             }
 
             // Insert or update container with all Terminal 49 fields using included data
@@ -559,7 +640,7 @@ export class Terminal49Client {
                 ${containerAttrs.number || `CONT_${containerId.substring(0, 10)}`},
                 ${attributes.customer_name || 'Unknown'},
                 ${JSON.stringify(attributes.tags || [])},
-                ${JSON.stringify(attributes.reference_numbers || [])},
+                ${JSON.stringify(referenceNumbers)},
                 ${normalizedCarrier},
                 ${containerScac || ''},
                 ${polPortName},
@@ -570,8 +651,8 @@ export class Terminal49Client {
                 ${attributes.port_of_discharge_locode || attributes.pod_port_locode || ''},
                 ${attributes.pod_eta_at || containerAttrs.pod_eta_at || null},
                 ${attributes.pod_ata_at || containerAttrs.pod_ata_at || null},
-                ${vesselName},
-                ${voyageNumber},
+                ${vesselNameFromEvents},
+                ${voyageNumberFromEvents},
                 ${attributes.destination_name || ''},
                 ${attributes.destination_locode || ''},
                 ${attributes.destination_eta_at || null},
