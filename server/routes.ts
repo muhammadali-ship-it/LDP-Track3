@@ -455,18 +455,20 @@ export function registerRoutes(app: Express): Server {
       
       // Get ETA with fallback logic
       let eta = null;
-      // First check containers for ETA
-      for (const container of containersResult.rows) {
-        const c = container as any;
-        if (c.pod_eta_at) {
-          eta = c.pod_eta_at;
-          break;
-        }
-      }
-      // Fallback to shipment ETA if available
-      if (!eta && shipmentResult.rows[0]) {
+      // First check shipment for ETA
+      if (shipmentResult.rows[0]) {
         const shipment = shipmentResult.rows[0] as any;
-        eta = shipment.pod_eta_at || shipment.destination_eta_at || null;
+        eta = shipment.eta || shipment.pod_eta_at || shipment.destination_eta_at || null;
+      }
+      // Fallback to container ETA if available
+      if (!eta) {
+        for (const container of containersResult.rows) {
+          const c = container as any;
+          if (c.pod_eta_at) {
+            eta = c.pod_eta_at;
+            break;
+          }
+        }
       }
       
       res.json({
