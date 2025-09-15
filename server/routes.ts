@@ -421,25 +421,61 @@ export function registerRoutes(app: Express): Server {
         return res.status(404).json({ error: 'Shipment not found' });
       }
       
-      // Get all events for these containers
+      // Get all events for these containers - Fixed to use container_id 
       const containerIds = containersResult.rows.map(c => (c as any).id);
       let eventsResult = { rows: [] };
       if (containerIds.length > 0) {
         eventsResult = await db.execute(sql`
           SELECT * FROM container_events 
           WHERE container_id IN (${sql.join(containerIds.map(id => sql`${id}`), sql`, `)})
-          ORDER BY timestamp ASC
+          ORDER BY timestamp DESC
         `);
       }
       
       // Analyze route from events
       const route = analyzeShipmentRoute(eventsResult.rows);
       
+      // Extract current terminal from most recent relevant event
+      let currentTerminal = null;
+      for (const event of eventsResult.rows) {
+        const evt = event as any;
+        if (evt.terminal) {
+          currentTerminal = evt.terminal;
+          break;
+        }
+        // Also check raw_data for terminal info
+        if (evt.raw_data && typeof evt.raw_data === 'object') {
+          const attributes = evt.raw_data.attributes || evt.raw_data;
+          if (attributes.terminal?.name) {
+            currentTerminal = attributes.terminal.name;
+            break;
+          }
+        }
+      }
+      
+      // Get ETA with fallback logic
+      let eta = null;
+      // First check containers for ETA
+      for (const container of containersResult.rows) {
+        const c = container as any;
+        if (c.pod_eta_at) {
+          eta = c.pod_eta_at;
+          break;
+        }
+      }
+      // Fallback to shipment ETA if available
+      if (!eta && shipmentResult.rows[0]) {
+        const shipment = shipmentResult.rows[0] as any;
+        eta = shipment.pod_eta_at || shipment.destination_eta_at || null;
+      }
+      
       res.json({
         shipment: shipmentResult.rows[0] || null,
         containers: containersResult.rows,
         events: eventsResult.rows,
-        route: route
+        route: route,
+        currentTerminal: currentTerminal,
+        eta: eta
       });
     } catch (error) {
       console.error('Error fetching shipment details:', error);
