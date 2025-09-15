@@ -576,7 +576,45 @@ export default function ContainerTracking() {
                     {selectedShipment.status || 'pending'}
                   </Badge>
                 </div>
-                <p className="text-gray-400 text-sm mb-2">Shipment: {selectedShipment.bol_number}</p>
+                <div className="text-gray-400 text-sm mb-2">
+                  <span>Shipment: {selectedShipment.bol_number}</span>
+                  {(() => {
+                    // Get reference numbers for display after shipment number
+                    let allRefs: string[] = [];
+                    
+                    // Get shipment-level reference numbers
+                    if (selectedShipment.reference_numbers && Array.isArray(selectedShipment.reference_numbers)) {
+                      allRefs = [...allRefs, ...selectedShipment.reference_numbers];
+                    }
+                    
+                    // Get container-level reference numbers
+                    selectedShipment.containers.forEach((container: any) => {
+                      if (container.ref_numbers) {
+                        try {
+                          const containerRefs = JSON.parse(container.ref_numbers);
+                          if (Array.isArray(containerRefs)) {
+                            allRefs = [...allRefs, ...containerRefs];
+                          } else if (container.ref_numbers !== '[]') {
+                            allRefs.push(container.ref_numbers);
+                          }
+                        } catch {
+                          if (container.ref_numbers && container.ref_numbers !== '[]') {
+                            allRefs.push(container.ref_numbers);
+                          }
+                        }
+                      }
+                    });
+                    
+                    // Remove duplicates and filter out empty values
+                    const uniqueRefs = Array.from(new Set(allRefs)).filter(ref => ref && ref.trim() && ref !== '[]');
+                    
+                    return uniqueRefs.length > 0 ? (
+                      <span className="ml-2 text-blue-400">
+                        - Ref: {uniqueRefs.join(', ')}
+                      </span>
+                    ) : null;
+                  })()}
+                </div>
                 <p className="text-gray-400 text-sm">{selectedShipment.customer_name}</p>
                 
                 {/* Reference Numbers */}
