@@ -6,8 +6,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest } from "@/lib/queryClient";
-import ShipmentMap from "@/components/ShipmentMap";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import ShipmentDashboard from "@/components/ShipmentDashboard";
 import { 
   Package, 
   Users, 
@@ -42,23 +42,36 @@ import {
   RefreshCw,
   Trash,
   Download,
-  Loader2
+  Loader2,
+  Webhook,
+  Radio,
+  CheckSquare
 } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Checkbox } from "@/components/ui/checkbox";
 
 export default function AdminPanel() {
   const { toast } = useToast();
-  const queryClient = useQueryClient();
-  const [selectedShipment, setSelectedShipment] = useState<any>(null);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [currentPage, setCurrentPage] = useState(1);
-  const [activeSection, setActiveSection] = useState<"dashboard" | "tracking" | "shipments" | "users" | "logs" | "settings">("tracking");
-  const [isImporting, setIsImporting] = useState(false);
-  const [isClearing, setIsClearing] = useState(false);
-  const itemsPerPage = 10;
+  const [activeSection, setActiveSection] = useState<"dashboard" | "shipments" | "users" | "logs">("dashboard");
+  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
+  const [selectedTagFilter, setSelectedTagFilter] = useState<string[]>([]);
+  const [logsTab, setLogsTab] = useState<"requests" | "webhook-activity" | "webhook-status">("requests");
 
-  // Fetch all containers/shipments
-  const { data: containers = [], isLoading: loadingContainers, refetch: refetchContainers } = useQuery({
-    queryKey: ['/api/admin/containers'],
+  // Fetch metrics
+  const { data: metrics, isLoading: loadingMetrics } = useQuery({
+    queryKey: ['/api/admin/metrics'],
+    refetchInterval: 30000, // Refresh every 30 seconds
   });
 
   // Fetch all users
@@ -66,131 +79,136 @@ export default function AdminPanel() {
     queryKey: ['/api/admin/users'],
   });
 
+  // Fetch all tags
+  const { data: tags = [], isLoading: loadingTags } = useQuery({
+    queryKey: ['/api/admin/tags'],
+  });
+
   // Fetch API logs
-  const { data: logs = [], isLoading: loadingLogs, refetch: refetchLogs } = useQuery({
+  const { data: logs = [], isLoading: loadingLogs } = useQuery({
     queryKey: ['/api/admin/logs'],
-    refetchInterval: activeSection === 'logs' ? 2000 : false, // Auto-refresh logs every 2 seconds when viewing
+    refetchInterval: activeSection === 'logs' && logsTab === 'requests' ? 2000 : false,
   });
 
-  // Clear data mutation
-  const clearDataMutation = useMutation({
-    mutationFn: async () => {
-      setIsClearing(true);
-      return await apiRequest('POST', '/api/admin/clear-data');
+  // Fetch webhook activity
+  const { data: webhookActivity = [], isLoading: loadingWebhookActivity } = useQuery({
+    queryKey: ['/api/admin/webhooks/activity'],
+    refetchInterval: activeSection === 'logs' && logsTab === 'webhook-activity' ? 5000 : false,
+  });
+
+  // Fetch webhook status
+  const { data: webhookStatus, isLoading: loadingWebhookStatus } = useQuery({
+    queryKey: ['/api/admin/webhooks/status'],
+    refetchInterval: activeSection === 'logs' && logsTab === 'webhook-status' ? 10000 : false,
+  });
+
+  // Create user mutation
+  const createUserMutation = useMutation({
+    mutationFn: async (data: { email: string; name: string; role: string }) => {
+      return await apiRequest('POST', '/api/admin/users', data);
     },
     onSuccess: () => {
-      toast({ 
-        title: "Data Cleared", 
-        description: "All container data has been cleared successfully" 
-      });
-      refetchContainers();
-      refetchLogs();
-      setIsClearing(false);
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
+      toast({ title: "User created successfully" });
     },
     onError: (error) => {
       toast({ 
-        title: "Failed to clear data", 
+        title: "Failed to create user", 
         description: error.message,
         variant: "destructive" 
       });
-      setIsClearing(false);
     }
   });
 
-  // Import Terminal 49 data mutation
-  const importDataMutation = useMutation({
-    mutationFn: async () => {
-      setIsImporting(true);
-      return await apiRequest('POST', '/api/admin/import-terminal49');
+  // Update user mutation
+  const updateUserMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: any }) => {
+      return await apiRequest('PUT', `/api/admin/users/${id}`, data);
     },
     onSuccess: () => {
-      toast({ 
-        title: "Import Started", 
-        description: "Terminal 49 data import has been initiated. Check logs for progress." 
-      });
-      refetchContainers();
-      refetchLogs();
-      setIsImporting(false);
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
+      toast({ title: "User updated successfully" });
     },
     onError: (error) => {
       toast({ 
-        title: "Import failed", 
+        title: "Failed to update user", 
         description: error.message,
         variant: "destructive" 
       });
-      setIsImporting(false);
     }
   });
 
-  // Group containers by BOL number
-  const groupedContainers = containers.reduce((acc: any, container: any) => {
-    const bol = container.bol_number || 'Unknown';
-    if (!acc[bol]) {
-      let parsedTags = [];
-      if (container.tags) {
-        try {
-          const tags = JSON.parse(container.tags);
-          parsedTags = Array.isArray(tags) ? tags : [];
-        } catch {
-          parsedTags = container.tags.split(',').map((t: string) => t.trim());
-        }
-      }
-      
-      acc[bol] = {
-        bol_number: bol,
-        shipment_id: container.shipment_id,
-        customer_name: container.customer_name,
-        tags: parsedTags,
-        destination_name: container.destination_name,
-        pol_port_name: container.pol_port_name,
-        pod_port_name: container.pod_port_name,
-        pod_eta_at: container.pod_eta_at,
-        status: container.status,
-        shipping_line_name: container.shipping_line_name,
-        containers: []
-      };
+  // Delete user mutation
+  const deleteUserMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return await apiRequest('DELETE', `/api/admin/users/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
+      toast({ title: "User deleted successfully" });
+    },
+    onError: (error) => {
+      toast({ 
+        title: "Failed to delete user", 
+        description: error.message,
+        variant: "destructive" 
+      });
     }
-    acc[bol].containers.push(container);
-    return acc;
-  }, {});
+  });
 
-  const shipments = Object.values(groupedContainers);
-  
-  // Filter shipments
-  const filteredShipments = shipments.filter((shipment: any) => 
-    searchTerm === "" || 
-    shipment.bol_number?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    shipment.customer_name?.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  // Update user tags mutation
+  const updateUserTagsMutation = useMutation({
+    mutationFn: async ({ userId, tagIds }: { userId: string; tagIds: string[] }) => {
+      return await apiRequest('PUT', `/api/admin/users/${userId}/tags`, { tagIds });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
+      toast({ title: "User tags updated successfully" });
+    },
+    onError: (error) => {
+      toast({ 
+        title: "Failed to update user tags", 
+        description: error.message,
+        variant: "destructive" 
+      });
+    }
+  });
 
-  // Pagination
-  const totalPages = Math.ceil(filteredShipments.length / itemsPerPage);
-  const paginatedShipments = filteredShipments.slice(
-    (currentPage - 1) * itemsPerPage,
-    currentPage * itemsPerPage
-  );
+  // Create tag mutation
+  const createTagMutation = useMutation({
+    mutationFn: async (data: { name: string; description?: string }) => {
+      return await apiRequest('POST', '/api/admin/tags', data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/tags'] });
+      toast({ title: "Tag created successfully" });
+    },
+    onError: (error) => {
+      toast({ 
+        title: "Failed to create tag", 
+        description: error.message,
+        variant: "destructive" 
+      });
+    }
+  });
 
-  // Calculate stats
-  const activeShipments = shipments.filter((s: any) => s.status === 'active').length;
-  const totalContainers = containers.length;
-  const uniqueCustomers = [...new Set(containers.map((c: any) => c.customer_name))].length;
-
-  const formatDate = (dateString: string | null) => {
-    if (!dateString) return 'N/A';
-    return new Date(dateString).toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric'
-    });
-  };
-
-  const formatTime = (dateString: string | null) => {
-    if (!dateString) return '';
-    return new Date(dateString).toLocaleTimeString('en-US', {
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  };
+  // Delete tag mutation
+  const deleteTagMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return await apiRequest('DELETE', `/api/admin/tags/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/tags'] });
+      toast({ title: "Tag deleted successfully" });
+    },
+    onError: (error) => {
+      toast({ 
+        title: "Failed to delete tag", 
+        description: error.message,
+        variant: "destructive" 
+      });
+    }
+  });
 
   const formatDateTime = (date: Date | string) => {
     const d = typeof date === 'string' ? new Date(date) : date;
@@ -201,15 +219,6 @@ export default function AdminPanel() {
       minute: '2-digit',
       second: '2-digit'
     });
-  };
-
-  const getStatusColor = (status: string | null) => {
-    switch(status) {
-      case 'active': return 'text-green-400 bg-green-400/10';
-      case 'completed': return 'text-blue-400 bg-blue-400/10';
-      case 'hold': return 'text-yellow-400 bg-yellow-400/10';
-      default: return 'text-gray-400 bg-gray-400/10';
-    }
   };
 
   const getLogTypeColor = (type: string) => {
@@ -225,665 +234,628 @@ export default function AdminPanel() {
   const getLogIcon = (type: string) => {
     switch(type) {
       case 'api': return <Terminal className="w-3 h-3" />;
-      case 'webhook': return <Bell className="w-3 h-3" />;
+      case 'webhook': return <Webhook className="w-3 h-3" />;
       case 'import': return <Download className="w-3 h-3" />;
       case 'error': return <AlertCircle className="w-3 h-3" />;
       default: return <FileText className="w-3 h-3" />;
     }
   };
 
-  // Mock shipment events
-  const getShipmentEvents = (shipment: any) => [
-    { 
-      date: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000), 
-      event: "Loaded on vessel at origin port",
-      location: shipment.pol_port_name || "Origin Port",
-      icon: <Anchor className="w-4 h-4" />,
-      status: "completed"
-    },
-    { 
-      date: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000), 
-      event: "Vessel departed",
-      location: shipment.pol_port_name || "Origin Port",
-      icon: <Ship className="w-4 h-4" />,
-      status: "completed"
-    },
-    { 
-      date: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000), 
-      event: "In transit",
-      location: "International Waters",
-      icon: <Activity className="w-4 h-4" />,
-      status: "active"
-    },
-    { 
-      date: shipment.pod_eta_at ? new Date(shipment.pod_eta_at) : new Date(Date.now() + 3 * 24 * 60 * 60 * 1000), 
-      event: "Expected arrival at destination",
-      location: shipment.pod_port_name || "Destination Port",
-      icon: <MapPin className="w-4 h-4" />,
-      status: "pending"
-    }
-  ];
-
   return (
-    <div className="min-h-screen bg-[#0f1419] flex">
-      {/* Sidebar */}
-      <div className="w-64 bg-[#1a1f2e] border-r border-gray-800 flex flex-col">
-        {/* Logo */}
-        <div className="p-4 border-b border-gray-800">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-orange-600 to-red-600 flex items-center justify-center">
-              <Ship className="w-6 h-6 text-white" />
+    <div className="min-h-screen bg-gradient-to-br from-gray-900 via-[#0f1318] to-gray-900">
+      <div className="flex">
+        {/* Sidebar */}
+        <div className="w-64 bg-[#1a1f2e]/90 backdrop-blur-xl border-r border-gray-800 p-6">
+          <div className="flex items-center gap-3 mb-8">
+            <div className="p-2 bg-gradient-to-br from-orange-500 to-red-500 rounded-lg">
+              <Package className="w-6 h-6 text-white" />
             </div>
             <div>
-              <h1 className="text-lg font-bold text-white">LDP Track</h1>
-              <p className="text-xs text-gray-400">Admin Panel</p>
+              <h1 className="text-xl font-bold text-white">Admin Panel</h1>
+              <p className="text-xs text-gray-400">LDP Logistics</p>
             </div>
           </div>
-        </div>
 
-        {/* Navigation */}
-        <nav className="flex-1 p-4">
-          <div className="space-y-1">
+          <nav className="space-y-2">
             <button
               onClick={() => setActiveSection("dashboard")}
-              className={`w-full flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors ${
+              className={`w-full flex items-center gap-3 px-4 py-2 rounded-lg transition-all ${
                 activeSection === "dashboard" 
-                  ? "bg-orange-600/20 text-orange-400" 
-                  : "text-gray-400 hover:bg-gray-800 hover:text-white"
+                  ? "bg-gradient-to-r from-orange-500/20 to-red-500/20 text-white border-l-2 border-orange-500" 
+                  : "text-gray-400 hover:text-white hover:bg-gray-800/50"
               }`}
+              data-testid="nav-dashboard"
             >
-              <Home className="w-5 h-5" />
-              <span>Dashboard</span>
-            </button>
-            
-            <button
-              onClick={() => setActiveSection("tracking")}
-              className={`w-full flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors ${
-                activeSection === "tracking" 
-                  ? "bg-orange-600/20 text-orange-400" 
-                  : "text-gray-400 hover:bg-gray-800 hover:text-white"
-              }`}
-            >
-              <ContainerIcon className="w-5 h-5" />
-              <span>Tracking</span>
+              <Home className="w-4 h-4" />
+              Dashboard
             </button>
             
             <button
               onClick={() => setActiveSection("shipments")}
-              className={`w-full flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors ${
+              className={`w-full flex items-center gap-3 px-4 py-2 rounded-lg transition-all ${
                 activeSection === "shipments" 
-                  ? "bg-orange-600/20 text-orange-400" 
-                  : "text-gray-400 hover:bg-gray-800 hover:text-white"
+                  ? "bg-gradient-to-r from-orange-500/20 to-red-500/20 text-white border-l-2 border-orange-500" 
+                  : "text-gray-400 hover:text-white hover:bg-gray-800/50"
               }`}
+              data-testid="nav-shipments"
             >
-              <Package className="w-5 h-5" />
-              <span>Shipments</span>
-            </button>
-            
-            <button
-              onClick={() => setActiveSection("logs")}
-              className={`w-full flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors ${
-                activeSection === "logs" 
-                  ? "bg-orange-600/20 text-orange-400" 
-                  : "text-gray-400 hover:bg-gray-800 hover:text-white"
-              }`}
-            >
-              <Terminal className="w-5 h-5" />
-              <span>API & Logs</span>
-              {logs.length > 0 && (
-                <Badge className="ml-auto bg-orange-600/20 text-orange-400 border-0 text-xs">
-                  {logs.length}
-                </Badge>
-              )}
+              <Ship className="w-4 h-4" />
+              Shipments
             </button>
             
             <button
               onClick={() => setActiveSection("users")}
-              className={`w-full flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors ${
+              className={`w-full flex items-center gap-3 px-4 py-2 rounded-lg transition-all ${
                 activeSection === "users" 
-                  ? "bg-orange-600/20 text-orange-400" 
-                  : "text-gray-400 hover:bg-gray-800 hover:text-white"
+                  ? "bg-gradient-to-r from-orange-500/20 to-red-500/20 text-white border-l-2 border-orange-500" 
+                  : "text-gray-400 hover:text-white hover:bg-gray-800/50"
               }`}
+              data-testid="nav-users"
             >
-              <Users className="w-5 h-5" />
-              <span>Users</span>
+              <Users className="w-4 h-4" />
+              Users
             </button>
             
             <button
-              onClick={() => setActiveSection("settings")}
-              className={`w-full flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors ${
-                activeSection === "settings" 
-                  ? "bg-orange-600/20 text-orange-400" 
-                  : "text-gray-400 hover:bg-gray-800 hover:text-white"
+              onClick={() => setActiveSection("logs")}
+              className={`w-full flex items-center gap-3 px-4 py-2 rounded-lg transition-all ${
+                activeSection === "logs" 
+                  ? "bg-gradient-to-r from-orange-500/20 to-red-500/20 text-white border-l-2 border-orange-500" 
+                  : "text-gray-400 hover:text-white hover:bg-gray-800/50"
               }`}
+              data-testid="nav-logs"
             >
-              <Settings className="w-5 h-5" />
-              <span>Settings</span>
+              <FileText className="w-4 h-4" />
+              API & Logs
             </button>
-          </div>
-        </nav>
-
-        {/* Bottom actions */}
-        <div className="p-4 border-t border-gray-800">
-          <a
-            href="/"
-            className="w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-gray-400 hover:bg-gray-800 hover:text-white transition-colors"
-          >
-            <LogOut className="w-5 h-5" />
-            <span>Logout</span>
-          </a>
+          </nav>
         </div>
-      </div>
 
-      {/* Main Content */}
-      <div className="flex-1 flex">
-        {/* Tracking Section */}
-        {activeSection === "tracking" && (
-          <>
-            <div className="w-96 bg-[#1a1f2e] border-r border-gray-800 flex flex-col">
-              {/* Search */}
-              <div className="p-4 border-b border-gray-800">
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-                  <Input
-                    type="text"
-                    placeholder="Track shipment"
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="pl-10 bg-[#0f1419] border-gray-700 text-white placeholder-gray-500"
-                  />
-                </div>
+        {/* Main Content */}
+        <div className="flex-1 p-6">
+          {activeSection === "dashboard" && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-2xl font-bold text-white mb-2">Dashboard</h2>
+                <p className="text-gray-400">System overview and metrics</p>
               </div>
 
-              {/* Shipments List */}
-              <div className="flex-1 overflow-y-auto">
-                {loadingContainers ? (
-                  <div className="text-gray-400 text-center py-8">Loading...</div>
-                ) : paginatedShipments.length === 0 ? (
-                  <div className="text-gray-400 text-center py-8">No shipments found</div>
-                ) : (
-                  paginatedShipments.map((shipment: any) => (
-                    <div
-                      key={shipment.bol_number}
-                      onClick={() => setSelectedShipment(shipment)}
-                      className={`p-4 border-b border-gray-800 cursor-pointer transition-colors hover:bg-[#0f1419] ${
-                        selectedShipment?.bol_number === shipment.bol_number ? 'bg-[#0f1419]' : ''
-                      }`}
-                    >
-                      <div className="flex items-start justify-between mb-2">
-                        <div>
-                          <div className="text-white font-medium text-sm">{shipment.bol_number}</div>
-                          <div className="text-gray-400 text-xs mt-1">
-                            {shipment.customer_name || 'Unknown Customer'}
+              {/* Stats Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <Card className="bg-[#1a1f2e]/90 backdrop-blur-xl border-gray-800">
+                  <CardContent className="p-6">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm text-gray-400">Total Shipments</p>
+                        <p className="text-2xl font-bold text-white" data-testid="metric-total-shipments">
+                          {metrics?.totalShipments || 0}
+                        </p>
+                      </div>
+                      <Ship className="w-8 h-8 text-blue-400" />
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card className="bg-[#1a1f2e]/90 backdrop-blur-xl border-gray-800">
+                  <CardContent className="p-6">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm text-gray-400">Total Containers</p>
+                        <p className="text-2xl font-bold text-white" data-testid="metric-total-containers">
+                          {metrics?.totalContainers || 0}
+                        </p>
+                      </div>
+                      <ContainerIcon className="w-8 h-8 text-purple-400" />
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card className="bg-[#1a1f2e]/90 backdrop-blur-xl border-gray-800">
+                  <CardContent className="p-6">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm text-gray-400">Webhook Deliveries</p>
+                        <p className="text-2xl font-bold text-white" data-testid="metric-webhook-deliveries">
+                          {metrics?.webhook?.deliveryCount || 0}
+                        </p>
+                      </div>
+                      <Webhook className="w-8 h-8 text-green-400" />
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card className="bg-[#1a1f2e]/90 backdrop-blur-xl border-gray-800">
+                  <CardContent className="p-6">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm text-gray-400">Webhook Errors</p>
+                        <p className="text-2xl font-bold text-white" data-testid="metric-webhook-errors">
+                          {metrics?.webhook?.errorCount || 0}
+                        </p>
+                      </div>
+                      <AlertCircle className="w-8 h-8 text-red-400" />
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* Recent Webhook Activity */}
+              <Card className="bg-[#1a1f2e]/90 backdrop-blur-xl border-gray-800">
+                <CardHeader>
+                  <CardTitle className="text-white">Recent Webhook Activity</CardTitle>
+                  <CardDescription className="text-gray-400">
+                    Latest shipment updates from webhooks
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2">
+                    {metrics?.webhook?.recentActivity?.slice(0, 5).map((activity: any, idx: number) => (
+                      <div key={idx} className="flex items-center justify-between p-3 bg-gray-800/50 rounded-lg">
+                        <div className="flex items-center gap-3">
+                          {activity.status === 'success' ? (
+                            <CheckCircle className="w-4 h-4 text-green-400" />
+                          ) : (
+                            <AlertCircle className="w-4 h-4 text-red-400" />
+                          )}
+                          <div>
+                            <p className="text-sm text-white">{activity.shipment || 'Unknown'}</p>
+                            <p className="text-xs text-gray-400">{activity.action}</p>
                           </div>
                         </div>
-                        <Badge className={`${getStatusColor(shipment.status)} border-0 text-xs`}>
-                          {shipment.status || 'pending'}
-                        </Badge>
+                        <span className="text-xs text-gray-500">
+                          {formatDateTime(activity.timestamp)}
+                        </span>
                       </div>
-                      
-                      <div className="text-xs text-gray-500">
-                        {shipment.pol_port_name} → {shipment.pod_port_name}
-                      </div>
-                      
-                      <div className="flex items-center justify-between mt-2">
-                        <div className="text-xs text-gray-400">
-                          {shipment.containers.length} container(s)
+                    )) || (
+                      <p className="text-gray-500 text-center py-4">No recent webhook activity</p>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          )}
+
+          {activeSection === "shipments" && (
+            <div className="space-y-6">
+              <div className="flex justify-between items-center">
+                <div>
+                  <h2 className="text-2xl font-bold text-white mb-2">Shipments</h2>
+                  <p className="text-gray-400">Manage and track all shipments</p>
+                </div>
+                
+                {/* Tag Filter */}
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" className="border-gray-700" data-testid="button-tag-filter">
+                      <Filter className="w-4 h-4 mr-2" />
+                      Filter by Tags ({selectedTagFilter.length})
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-64 bg-[#1a1f2e] border-gray-700">
+                    <div className="space-y-2">
+                      <h4 className="font-medium text-white mb-2">Select Tags</h4>
+                      {tags.map((tag: any) => (
+                        <div key={tag.id} className="flex items-center space-x-2">
+                          <Checkbox
+                            id={tag.id}
+                            checked={selectedTagFilter.includes(tag.name)}
+                            onCheckedChange={(checked) => {
+                              if (checked) {
+                                setSelectedTagFilter([...selectedTagFilter, tag.name]);
+                              } else {
+                                setSelectedTagFilter(selectedTagFilter.filter(t => t !== tag.name));
+                              }
+                            }}
+                            data-testid={`checkbox-tag-${tag.id}`}
+                          />
+                          <label
+                            htmlFor={tag.id}
+                            className="text-sm font-medium text-gray-300 cursor-pointer"
+                          >
+                            {tag.name}
+                          </label>
                         </div>
-                        <Button size="sm" className="h-6 px-2 text-xs bg-transparent hover:bg-gray-800 text-gray-400">
-                          <Eye className="w-3 h-3 mr-1" />
-                          View
-                        </Button>
-                      </div>
+                      ))}
+                      {tags.length === 0 && (
+                        <p className="text-gray-500 text-sm">No tags available</p>
+                      )}
                     </div>
-                  ))
-                )}
+                  </PopoverContent>
+                </Popover>
               </div>
 
-              {/* Pagination */}
-              {totalPages > 1 && (
-                <div className="p-4 border-t border-gray-800">
-                  <div className="flex items-center justify-between">
-                    <Button
-                      size="sm"
-                      onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
-                      disabled={currentPage === 1}
-                      className="bg-gray-800 hover:bg-gray-700"
-                    >
-                      <ChevronLeft className="w-4 h-4" />
-                    </Button>
-                    <span className="text-sm text-gray-400">
-                      Page {currentPage} of {totalPages}
-                    </span>
-                    <Button
-                      size="sm"
-                      onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
-                      disabled={currentPage === totalPages}
-                      className="bg-gray-800 hover:bg-gray-700"
-                    >
-                      <ChevronRight className="w-4 h-4" />
-                    </Button>
-                  </div>
-                </div>
-              )}
+              {/* Shipment Dashboard */}
+              <ShipmentDashboard 
+                apiPath="/api/admin/containers" 
+                tagFilter={selectedTagFilter.length > 0 ? selectedTagFilter : undefined}
+              />
             </div>
+          )}
 
-            {/* Tracking Details */}
-            <div className="flex-1 overflow-y-auto bg-[#0f1419]">
-              {selectedShipment ? (
-                <div className="p-6 space-y-6">
-                  {/* Header */}
-                  <div>
-                    <h2 className="text-2xl font-bold text-white mb-1">{selectedShipment.bol_number}</h2>
-                    <p className="text-gray-400">{selectedShipment.customer_name}</p>
+          {activeSection === "users" && (
+            <div className="space-y-6">
+              <div className="flex justify-between items-center">
+                <div>
+                  <h2 className="text-2xl font-bold text-white mb-2">User Management</h2>
+                  <p className="text-gray-400">Manage users and their access</p>
+                </div>
+                <Button 
+                  className="bg-gradient-to-r from-blue-500 to-purple-500"
+                  data-testid="button-create-user"
+                  onClick={() => {
+                    // TODO: Open create user dialog
+                  }}
+                >
+                  <Plus className="w-4 h-4 mr-2" />
+                  Add User
+                </Button>
+              </div>
+
+              {/* Users List */}
+              <Card className="bg-[#1a1f2e]/90 backdrop-blur-xl border-gray-800">
+                <CardContent className="p-0">
+                  <div className="overflow-x-auto">
+                    <table className="w-full">
+                      <thead className="border-b border-gray-800">
+                        <tr>
+                          <th className="text-left px-6 py-4 text-xs font-medium text-gray-400 uppercase">Email</th>
+                          <th className="text-left px-6 py-4 text-xs font-medium text-gray-400 uppercase">Name</th>
+                          <th className="text-left px-6 py-4 text-xs font-medium text-gray-400 uppercase">Role</th>
+                          <th className="text-left px-6 py-4 text-xs font-medium text-gray-400 uppercase">Tags</th>
+                          <th className="text-right px-6 py-4 text-xs font-medium text-gray-400 uppercase">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {users.map((user: any) => (
+                          <tr key={user.id} className="border-b border-gray-800 hover:bg-gray-800/50">
+                            <td className="px-6 py-4">
+                              <p className="text-white" data-testid={`user-email-${user.id}`}>{user.email}</p>
+                            </td>
+                            <td className="px-6 py-4">
+                              <p className="text-gray-300">{user.name || '-'}</p>
+                            </td>
+                            <td className="px-6 py-4">
+                              <Badge className={user.role === 'admin' ? 'bg-red-500/10 text-red-400' : 'bg-blue-500/10 text-blue-400'}>
+                                {user.role}
+                              </Badge>
+                            </td>
+                            <td className="px-6 py-4">
+                              <Popover>
+                                <PopoverTrigger asChild>
+                                  <Button 
+                                    variant="outline" 
+                                    size="sm" 
+                                    className="border-gray-700"
+                                    data-testid={`button-manage-tags-${user.id}`}
+                                  >
+                                    <Tag className="w-3 h-3 mr-1" />
+                                    Manage Tags
+                                  </Button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-80 bg-[#1a1f2e] border-gray-700">
+                                  <UserTagManager 
+                                    userId={user.id} 
+                                    allTags={tags}
+                                    onUpdate={(tagIds) => {
+                                      updateUserTagsMutation.mutate({ userId: user.id, tagIds });
+                                    }}
+                                  />
+                                </PopoverContent>
+                              </Popover>
+                            </td>
+                            <td className="px-6 py-4 text-right">
+                              <div className="flex items-center justify-end gap-2">
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="text-gray-400 hover:text-white"
+                                  data-testid={`button-edit-user-${user.id}`}
+                                >
+                                  <Edit className="w-4 h-4" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="text-red-400 hover:text-red-300"
+                                  onClick={() => deleteUserMutation.mutate(user.id)}
+                                  data-testid={`button-delete-user-${user.id}`}
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </Button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    {users.length === 0 && (
+                      <div className="text-center py-8 text-gray-500">
+                        No users found
+                      </div>
+                    )}
                   </div>
+                </CardContent>
+              </Card>
 
-                  {/* Map */}
-                  <ShipmentMap
-                    origin={{ lat: 0, lng: 0, name: selectedShipment.pol_port_name || "Origin" }}
-                    destination={{ lat: 0, lng: 0, name: selectedShipment.pod_port_name || "Destination" }}
-                    currentLocation={{ lat: 0, lng: 0 }}
-                  />
-
-                  {/* Shipment Info */}
-                  <div className="grid grid-cols-4 gap-4">
-                    <Card className="bg-[#1a1f2e] border-gray-800">
-                      <CardContent className="p-4">
-                        <div className="text-xs text-gray-400 mb-1">Origin Port</div>
-                        <div className="text-sm text-white font-medium">{selectedShipment.pol_port_name || 'N/A'}</div>
-                      </CardContent>
-                    </Card>
-                    
-                    <Card className="bg-[#1a1f2e] border-gray-800">
-                      <CardContent className="p-4">
-                        <div className="text-xs text-gray-400 mb-1">Destination Port</div>
-                        <div className="text-sm text-white font-medium">{selectedShipment.pod_port_name || 'N/A'}</div>
-                      </CardContent>
-                    </Card>
-                    
-                    <Card className="bg-[#1a1f2e] border-gray-800">
-                      <CardContent className="p-4">
-                        <div className="text-xs text-gray-400 mb-1">ETA</div>
-                        <div className="text-sm text-white font-medium">{formatDate(selectedShipment.pod_eta_at)}</div>
-                      </CardContent>
-                    </Card>
-                    
-                    <Card className="bg-[#1a1f2e] border-gray-800">
-                      <CardContent className="p-4">
-                        <div className="text-xs text-gray-400 mb-1">Status</div>
-                        <Badge className={`${getStatusColor(selectedShipment.status)} border-0`}>
-                          {selectedShipment.status || 'pending'}
-                        </Badge>
-                      </CardContent>
-                    </Card>
+              {/* Tags Management */}
+              <Card className="bg-[#1a1f2e]/90 backdrop-blur-xl border-gray-800">
+                <CardHeader>
+                  <div className="flex justify-between items-center">
+                    <div>
+                      <CardTitle className="text-white">Tags</CardTitle>
+                      <CardDescription className="text-gray-400">
+                        Manage tags for shipment filtering
+                      </CardDescription>
+                    </div>
+                    <Button 
+                      size="sm"
+                      className="bg-gradient-to-r from-blue-500 to-purple-500"
+                      data-testid="button-create-tag"
+                      onClick={() => {
+                        // TODO: Open create tag dialog
+                      }}
+                    >
+                      <Plus className="w-4 h-4 mr-2" />
+                      Add Tag
+                    </Button>
                   </div>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2">
+                    {tags.map((tag: any) => (
+                      <div key={tag.id} className="flex items-center justify-between p-3 bg-gray-800/50 rounded-lg">
+                        <div>
+                          <p className="text-white font-medium">{tag.name}</p>
+                          {tag.description && (
+                            <p className="text-xs text-gray-400">{tag.description}</p>
+                          )}
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="text-red-400 hover:text-red-300"
+                          onClick={() => deleteTagMutation.mutate(tag.id)}
+                          data-testid={`button-delete-tag-${tag.id}`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    ))}
+                    {tags.length === 0 && (
+                      <p className="text-gray-500 text-center py-4">No tags created yet</p>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          )}
 
-                  {/* Shipment Events */}
-                  <Card className="bg-[#1a1f2e] border-gray-800">
+          {activeSection === "logs" && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-2xl font-bold text-white mb-2">API & Logs</h2>
+                <p className="text-gray-400">Monitor API activity and webhook events</p>
+              </div>
+
+              <Tabs value={logsTab} onValueChange={(value: any) => setLogsTab(value)}>
+                <TabsList className="bg-[#1a1f2e] border-gray-800">
+                  <TabsTrigger value="requests" data-testid="tab-requests">Requests</TabsTrigger>
+                  <TabsTrigger value="webhook-activity" data-testid="tab-webhook-activity">Webhook Activity</TabsTrigger>
+                  <TabsTrigger value="webhook-status" data-testid="tab-webhook-status">Webhook Status</TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="requests" className="space-y-4">
+                  <Card className="bg-[#1a1f2e]/90 backdrop-blur-xl border-gray-800">
                     <CardHeader>
-                      <CardTitle className="text-white text-lg">Shipment Events</CardTitle>
+                      <CardTitle className="text-white">API Request Logs</CardTitle>
+                      <CardDescription className="text-gray-400">
+                        Real-time API activity monitoring
+                      </CardDescription>
                     </CardHeader>
                     <CardContent>
-                      <div className="space-y-4">
-                        {getShipmentEvents(selectedShipment).map((event, idx) => (
-                          <div key={idx} className="flex items-start space-x-3">
-                            <div className={`mt-1 ${
-                              event.status === 'completed' ? 'text-green-400' :
-                              event.status === 'active' ? 'text-yellow-400' :
-                              'text-gray-400'
-                            }`}>
-                              {event.icon}
-                            </div>
+                      <div className="space-y-2 max-h-[600px] overflow-y-auto">
+                        {logs.slice(0, 100).map((log: any, idx: number) => (
+                          <div key={idx} className="flex items-start gap-3 p-3 bg-gray-800/50 rounded-lg">
+                            <Badge className={`${getLogTypeColor(log.type)} border-0`}>
+                              {getLogIcon(log.type)}
+                              {log.type}
+                            </Badge>
                             <div className="flex-1">
-                              <div className="flex items-center justify-between">
-                                <div className="text-white text-sm font-medium">{event.event}</div>
-                                <div className="text-xs text-gray-400">
-                                  {formatDate(event.date.toISOString())} {formatTime(event.date.toISOString())}
-                                </div>
-                              </div>
-                              <div className="text-xs text-gray-400 mt-1">{event.location}</div>
+                              <p className="text-sm text-white">{log.message}</p>
+                              {log.method && log.path && (
+                                <p className="text-xs text-gray-400 mt-1">
+                                  {log.method} {log.path} - {log.status}
+                                </p>
+                              )}
                             </div>
+                            <span className="text-xs text-gray-500">
+                              {formatDateTime(log.timestamp)}
+                            </span>
                           </div>
                         ))}
                       </div>
                     </CardContent>
                   </Card>
+                </TabsContent>
 
-                  {/* Containers */}
-                  <Card className="bg-[#1a1f2e] border-gray-800">
+                <TabsContent value="webhook-activity" className="space-y-4">
+                  <Card className="bg-[#1a1f2e]/90 backdrop-blur-xl border-gray-800">
                     <CardHeader>
-                      <CardTitle className="text-white text-lg">
-                        Containers ({selectedShipment.containers.length})
-                      </CardTitle>
+                      <CardTitle className="text-white">Webhook Activity</CardTitle>
+                      <CardDescription className="text-gray-400">
+                        Recent webhook deliveries and updates
+                      </CardDescription>
                     </CardHeader>
                     <CardContent>
-                      <div className="overflow-x-auto">
-                        <table className="w-full">
-                          <thead>
-                            <tr className="border-b border-gray-800">
-                              <th className="text-left py-2 text-xs font-medium text-gray-400 uppercase">Container #</th>
-                              <th className="text-left py-2 text-xs font-medium text-gray-400 uppercase">Type</th>
-                              <th className="text-left py-2 text-xs font-medium text-gray-400 uppercase">Last Free Day</th>
-                              <th className="text-left py-2 text-xs font-medium text-gray-400 uppercase">Status</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {selectedShipment.containers.map((container: any) => (
-                              <tr key={container.id} className="border-b border-gray-800/50">
-                                <td className="py-2 text-sm text-orange-400 font-mono">
-                                  {container.container_number}
-                                </td>
-                                <td className="py-2 text-sm text-gray-300">
-                                  {container.equipment_type || 'N/A'}
-                                </td>
-                                <td className="py-2 text-sm text-gray-300">
-                                  {formatDate(container.last_free_day_on)}
-                                </td>
-                                <td className="py-2">
-                                  <Badge className="bg-green-400/10 text-green-400 border-0 text-xs">
-                                    {container.available_for_pickup ? 'Available' : 'In Transit'}
-                                  </Badge>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
+                      <div className="space-y-2 max-h-[600px] overflow-y-auto">
+                        {webhookActivity.map((activity: any, idx: number) => (
+                          <div key={idx} className="flex items-start gap-3 p-3 bg-gray-800/50 rounded-lg">
+                            <div className="flex items-center gap-2">
+                              {activity.status === 'success' ? (
+                                <CheckCircle className="w-4 h-4 text-green-400" />
+                              ) : (
+                                <AlertCircle className="w-4 h-4 text-red-400" />
+                              )}
+                            </div>
+                            <div className="flex-1">
+                              <p className="text-sm text-white">
+                                {activity.action} - {activity.bolNumber || activity.shipmentId || 'Unknown'}
+                              </p>
+                              {activity.error && (
+                                <p className="text-xs text-red-400 mt-1">{activity.error}</p>
+                              )}
+                            </div>
+                            <span className="text-xs text-gray-500">
+                              {formatDateTime(activity.timestamp)}
+                            </span>
+                          </div>
+                        ))}
+                        {webhookActivity.length === 0 && (
+                          <p className="text-gray-500 text-center py-8">No webhook activity yet</p>
+                        )}
                       </div>
                     </CardContent>
                   </Card>
-                </div>
-              ) : (
-                <div className="flex items-center justify-center h-full">
-                  <div className="text-center">
-                    <Ship className="w-16 h-16 text-gray-600 mx-auto mb-4" />
-                    <h3 className="text-lg font-medium text-gray-400 mb-2">Select a shipment</h3>
-                    <p className="text-sm text-gray-500">Choose a shipment from the left to track</p>
-                  </div>
-                </div>
-              )}
-            </div>
-          </>
-        )}
+                </TabsContent>
 
-        {/* API & Logs Section */}
-        {activeSection === "logs" && (
-          <div className="flex-1 p-6 overflow-y-auto">
-            <div className="mb-6">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-2xl font-bold text-white">API & Webhook Logs</h2>
-                <div className="flex gap-2">
-                  <Button
-                    onClick={() => clearDataMutation.mutate()}
-                    disabled={isClearing}
-                    className="bg-red-600 hover:bg-red-700"
-                  >
-                    {isClearing ? (
-                      <>
-                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                        Clearing...
-                      </>
-                    ) : (
-                      <>
-                        <Trash className="w-4 h-4 mr-2" />
-                        Clear Data
-                      </>
-                    )}
-                  </Button>
-                  <Button
-                    onClick={() => importDataMutation.mutate()}
-                    disabled={isImporting}
-                    className="bg-green-600 hover:bg-green-700"
-                  >
-                    {isImporting ? (
-                      <>
-                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                        Importing...
-                      </>
-                    ) : (
-                      <>
-                        <Download className="w-4 h-4 mr-2" />
-                        Import Terminal 49
-                      </>
-                    )}
-                  </Button>
-                  <Button
-                    onClick={() => refetchLogs()}
-                    className="bg-blue-600 hover:bg-blue-700"
-                  >
-                    <RefreshCw className="w-4 h-4 mr-2" />
-                    Refresh Logs
-                  </Button>
-                </div>
-              </div>
-              
-              <Card className="bg-[#1a1f2e] border-gray-800">
-                <CardContent className="p-4">
-                  <div className="grid grid-cols-4 gap-4">
-                    <div>
-                      <div className="text-xs text-gray-400">Total Logs</div>
-                      <div className="text-2xl font-bold text-white">{logs.length}</div>
-                    </div>
-                    <div>
-                      <div className="text-xs text-gray-400">API Calls</div>
-                      <div className="text-2xl font-bold text-blue-400">
-                        {logs.filter((l: any) => l.type === 'api').length}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-xs text-gray-400">Webhooks</div>
-                      <div className="text-2xl font-bold text-purple-400">
-                        {logs.filter((l: any) => l.type === 'webhook').length}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-xs text-gray-400">Errors</div>
-                      <div className="text-2xl font-bold text-red-400">
-                        {logs.filter((l: any) => l.type === 'error').length}
-                      </div>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
-            {/* Logs List */}
-            <Card className="bg-[#1a1f2e] border-gray-800">
-              <CardHeader>
-                <CardTitle className="text-white">Recent Activity</CardTitle>
-                <CardDescription className="text-gray-400">
-                  Real-time API calls, webhooks, and system events
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-2 max-h-[600px] overflow-y-auto">
-                  {loadingLogs ? (
-                    <div className="text-gray-400 text-center py-8">Loading logs...</div>
-                  ) : logs.length === 0 ? (
-                    <div className="text-gray-400 text-center py-8">No logs available</div>
-                  ) : (
-                    logs.map((log: any, idx: number) => (
-                      <div key={idx} className="p-3 bg-[#0f1419] rounded-lg">
-                        <div className="flex items-start justify-between">
-                          <div className="flex items-start space-x-2">
-                            <Badge className={`${getLogTypeColor(log.type)} border-0 text-xs flex items-center gap-1`}>
-                              {getLogIcon(log.type)}
-                              {log.type}
-                            </Badge>
+                <TabsContent value="webhook-status" className="space-y-4">
+                  <Card className="bg-[#1a1f2e]/90 backdrop-blur-xl border-gray-800">
+                    <CardHeader>
+                      <CardTitle className="text-white">Webhook Status</CardTitle>
+                      <CardDescription className="text-gray-400">
+                        Current webhook configuration and health
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-4">
+                        <div className="flex items-center justify-between p-4 bg-gray-800/50 rounded-lg">
+                          <div className="flex items-center gap-3">
+                            <Radio className={`w-5 h-5 ${webhookStatus?.active ? 'text-green-400' : 'text-gray-400'}`} />
                             <div>
-                              <div className="text-sm text-white font-medium">
-                                {log.method && `${log.method} `}
-                                {log.path || log.message}
-                              </div>
-                              {log.status && (
-                                <Badge className={`${
-                                  log.status >= 200 && log.status < 300 ? 'bg-green-400/10 text-green-400' :
-                                  log.status >= 400 ? 'bg-red-400/10 text-red-400' :
-                                  'bg-yellow-400/10 text-yellow-400'
-                                } border-0 text-xs mt-1`}>
-                                  Status: {log.status}
-                                </Badge>
-                              )}
+                              <p className="text-white font-medium">Status</p>
+                              <p className="text-sm text-gray-400">Webhook endpoint state</p>
                             </div>
                           </div>
-                          <div className="text-xs text-gray-500">
-                            {formatDateTime(log.timestamp)}
+                          <Badge className={webhookStatus?.active ? 'bg-green-500/10 text-green-400' : 'bg-gray-500/10 text-gray-400'}>
+                            {webhookStatus?.active ? 'Active' : 'Inactive'}
+                          </Badge>
+                        </div>
+
+                        {webhookStatus?.endpointUrl && (
+                          <div className="p-4 bg-gray-800/50 rounded-lg">
+                            <p className="text-sm text-gray-400 mb-1">Endpoint URL</p>
+                            <p className="text-white font-mono text-sm">{webhookStatus.endpointUrl}</p>
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="p-4 bg-gray-800/50 rounded-lg">
+                            <p className="text-sm text-gray-400 mb-1">Total Deliveries</p>
+                            <p className="text-2xl font-bold text-white">{webhookStatus?.deliveryCount || 0}</p>
+                          </div>
+                          <div className="p-4 bg-gray-800/50 rounded-lg">
+                            <p className="text-sm text-gray-400 mb-1">Total Errors</p>
+                            <p className="text-2xl font-bold text-red-400">{webhookStatus?.errorCount || 0}</p>
                           </div>
                         </div>
+
+                        {webhookStatus?.lastDeliveryAt && (
+                          <div className="p-4 bg-gray-800/50 rounded-lg">
+                            <p className="text-sm text-gray-400 mb-1">Last Delivery</p>
+                            <p className="text-white">{formatDateTime(webhookStatus.lastDeliveryAt)}</p>
+                          </div>
+                        )}
+
+                        {webhookStatus?.lastError && (
+                          <div className="p-4 bg-red-900/20 rounded-lg border border-red-500/20">
+                            <p className="text-sm text-red-400 mb-1">Last Error</p>
+                            <p className="text-white text-sm">{webhookStatus.lastError}</p>
+                          </div>
+                        )}
                       </div>
-                    ))
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        )}
-
-        {/* Dashboard Section */}
-        {activeSection === "dashboard" && (
-          <div className="flex-1 p-6 overflow-y-auto">
-            <h2 className="text-2xl font-bold text-white mb-6">Dashboard Overview</h2>
-            
-            {/* Stats Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-              <Card className="bg-[#1a1f2e] border-gray-800">
-                <CardContent className="p-6">
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="w-12 h-12 rounded-lg bg-purple-600/20 flex items-center justify-center">
-                      <Package className="w-6 h-6 text-purple-400" />
-                    </div>
-                    <TrendingUp className="w-4 h-4 text-green-400" />
-                  </div>
-                  <div className="text-2xl font-bold text-white">{totalContainers}</div>
-                  <div className="text-sm text-gray-400 mt-1">Total Containers</div>
-                </CardContent>
-              </Card>
-
-              <Card className="bg-[#1a1f2e] border-gray-800">
-                <CardContent className="p-6">
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="w-12 h-12 rounded-lg bg-blue-600/20 flex items-center justify-center">
-                      <Ship className="w-6 h-6 text-blue-400" />
-                    </div>
-                    <Activity className="w-4 h-4 text-green-400" />
-                  </div>
-                  <div className="text-2xl font-bold text-white">{shipments.length}</div>
-                  <div className="text-sm text-gray-400 mt-1">Total Shipments</div>
-                </CardContent>
-              </Card>
-
-              <Card className="bg-[#1a1f2e] border-gray-800">
-                <CardContent className="p-6">
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="w-12 h-12 rounded-lg bg-green-600/20 flex items-center justify-center">
-                      <Activity className="w-6 h-6 text-green-400" />
-                    </div>
-                    <Clock className="w-4 h-4 text-yellow-400" />
-                  </div>
-                  <div className="text-2xl font-bold text-white">{activeShipments}</div>
-                  <div className="text-sm text-gray-400 mt-1">Active Shipments</div>
-                </CardContent>
-              </Card>
-
-              <Card className="bg-[#1a1f2e] border-gray-800">
-                <CardContent className="p-6">
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="w-12 h-12 rounded-lg bg-orange-600/20 flex items-center justify-center">
-                      <Users className="w-6 h-6 text-orange-400" />
-                    </div>
-                    <BarChart3 className="w-4 h-4 text-blue-400" />
-                  </div>
-                  <div className="text-2xl font-bold text-white">{uniqueCustomers}</div>
-                  <div className="text-sm text-gray-400 mt-1">Customers</div>
-                </CardContent>
-              </Card>
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+              </Tabs>
             </div>
-
-            {/* Recent Shipments */}
-            <Card className="bg-[#1a1f2e] border-gray-800">
-              <CardHeader>
-                <CardTitle className="text-white">Recent Shipments</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  {shipments.slice(0, 5).map((shipment: any, idx: number) => (
-                    <div key={idx} className="flex items-center justify-between p-4 bg-[#0f1419] rounded-lg">
-                      <div className="flex items-center space-x-3">
-                        <div className="w-10 h-10 rounded bg-orange-600/20 flex items-center justify-center text-orange-400 font-bold">
-                          {idx + 1}
-                        </div>
-                        <div>
-                          <div className="text-white text-sm font-medium">{shipment.bol_number}</div>
-                          <div className="text-gray-400 text-xs">
-                            {shipment.pol_port_name} → {shipment.pod_port_name}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <Badge className={`${getStatusColor(shipment.status)} border-0`}>
-                          {shipment.status || 'pending'}
-                        </Badge>
-                        <Badge className="bg-purple-600/20 text-purple-400 border-0">
-                          {shipment.containers.length} containers
-                        </Badge>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        )}
-
-        {/* Other sections */}
-        {activeSection === "shipments" && (
-          <div className="flex-1 p-6 overflow-y-auto">
-            <h2 className="text-2xl font-bold text-white mb-6">All Shipments</h2>
-            <Card className="bg-[#1a1f2e] border-gray-800">
-              <CardContent className="p-6">
-                <div className="text-gray-400 text-center py-8">
-                  Shipments management view - Under construction
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        )}
-
-        {activeSection === "users" && (
-          <div className="flex-1 p-6 overflow-y-auto">
-            <h2 className="text-2xl font-bold text-white mb-6">User Management</h2>
-            <Card className="bg-[#1a1f2e] border-gray-800">
-              <CardContent className="p-6">
-                <div className="space-y-4">
-                  {users.map((user: any) => (
-                    <div key={user.id} className="flex items-center justify-between p-4 bg-[#0f1419] rounded-lg">
-                      <div>
-                        <div className="text-white font-medium">{user.name || 'Unnamed User'}</div>
-                        <div className="text-gray-400 text-sm">{user.email}</div>
-                      </div>
-                      <Badge className="bg-gray-700 text-gray-300 border-0">
-                        {user.role || 'user'}
-                      </Badge>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        )}
-
-        {activeSection === "settings" && (
-          <div className="flex-1 p-6 overflow-y-auto">
-            <h2 className="text-2xl font-bold text-white mb-6">Settings</h2>
-            <Card className="bg-[#1a1f2e] border-gray-800">
-              <CardContent className="p-6">
-                <div className="text-gray-400 text-center py-8">
-                  Settings panel - Under construction
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        )}
+          )}
+        </div>
       </div>
+    </div>
+  );
+}
+
+// User Tag Manager Component
+function UserTagManager({ userId, allTags, onUpdate }: { 
+  userId: string; 
+  allTags: any[]; 
+  onUpdate: (tagIds: string[]) => void;
+}) {
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Fetch user's current tags
+  useEffect(() => {
+    fetch(`/api/admin/users/${userId}/tags`)
+      .then(res => res.json())
+      .then(userTags => {
+        setSelectedTags(userTags.map((t: any) => t.id));
+        setLoading(false);
+      })
+      .catch(() => setLoading(false));
+  }, [userId]);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-4">
+        <Loader2 className="w-4 h-4 animate-spin text-gray-400" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <h4 className="font-medium text-white">Assign Tags</h4>
+      <p className="text-xs text-gray-400">
+        Select tags to filter shipments for this user
+      </p>
+      
+      <div className="space-y-2 max-h-64 overflow-y-auto">
+        {allTags.map((tag) => (
+          <div key={tag.id} className="flex items-center space-x-2">
+            <Checkbox
+              id={`user-tag-${tag.id}`}
+              checked={selectedTags.includes(tag.id)}
+              onCheckedChange={(checked) => {
+                if (checked) {
+                  setSelectedTags([...selectedTags, tag.id]);
+                } else {
+                  setSelectedTags(selectedTags.filter(t => t !== tag.id));
+                }
+              }}
+              data-testid={`checkbox-user-tag-${tag.id}`}
+            />
+            <label
+              htmlFor={`user-tag-${tag.id}`}
+              className="text-sm font-medium text-gray-300 cursor-pointer flex-1"
+            >
+              {tag.name}
+              {tag.description && (
+                <span className="block text-xs text-gray-500">{tag.description}</span>
+              )}
+            </label>
+          </div>
+        ))}
+      </div>
+      
+      <Button
+        className="w-full bg-gradient-to-r from-blue-500 to-purple-500"
+        onClick={() => onUpdate(selectedTags)}
+        data-testid="button-save-user-tags"
+      >
+        <CheckSquare className="w-4 h-4 mr-2" />
+        Save Tags
+      </Button>
     </div>
   );
 }

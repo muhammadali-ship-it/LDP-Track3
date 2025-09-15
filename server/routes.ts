@@ -134,6 +134,63 @@ interface LogEntry {
 const apiLogs: LogEntry[] = [];
 const MAX_LOGS = 1000;
 
+// Store for webhook activity
+interface WebhookActivity {
+  timestamp: Date;
+  shipmentId?: string;
+  bolNumber?: string;
+  action: 'created' | 'updated' | 'deleted';
+  status: 'success' | 'error';
+  error?: string;
+  payload?: any;
+}
+
+const webhookActivities: WebhookActivity[] = [];
+const MAX_WEBHOOK_ACTIVITIES = 500;
+
+// Webhook status tracking
+interface WebhookStatus {
+  active: boolean;
+  endpointUrl: string;
+  registeredAt?: Date;
+  lastDeliveryAt?: Date;
+  deliveryCount: number;
+  errorCount: number;
+  lastError?: string;
+}
+
+let webhookStatus: WebhookStatus = {
+  active: false,
+  endpointUrl: '',
+  deliveryCount: 0,
+  errorCount: 0
+};
+
+// Helper function to add webhook activity
+function addWebhookActivity(activity: WebhookActivity) {
+  webhookActivities.unshift(activity);
+  if (webhookActivities.length > MAX_WEBHOOK_ACTIVITIES) {
+    webhookActivities.pop();
+  }
+  
+  // Update webhook status
+  webhookStatus.lastDeliveryAt = activity.timestamp;
+  webhookStatus.deliveryCount++;
+  
+  if (activity.status === 'error') {
+    webhookStatus.errorCount++;
+    webhookStatus.lastError = activity.error;
+  }
+  
+  // Add to general logs
+  addLog({
+    timestamp: activity.timestamp,
+    type: 'webhook',
+    message: `Webhook ${activity.action} for shipment ${activity.bolNumber || activity.shipmentId} - ${activity.status}`,
+    data: activity
+  });
+}
+
 // Helper function to add log
 function addLog(entry: LogEntry) {
   apiLogs.unshift(entry);
@@ -200,7 +257,109 @@ export function registerRoutes(app: Express): Server {
   
   // Get API logs
   app.get('/api/admin/logs', requireAdmin, (req, res) => {
-    res.json(apiLogs);
+    const { type } = req.query;
+    if (type) {
+      res.json(apiLogs.filter(log => log.type === type));
+    } else {
+      res.json(apiLogs);
+    }
+  });
+  
+  // Get webhook activities
+  app.get('/api/admin/webhooks/activity', requireAdmin, (req, res) => {
+    const { limit = 100 } = req.query;
+    res.json(webhookActivities.slice(0, parseInt(limit as string)));
+  });
+  
+  // Get webhook status
+  app.get('/api/admin/webhooks/status', requireAdmin, (req, res) => {
+    res.json(webhookStatus);
+  });
+  
+  // Webhook receiver endpoint for Terminal49
+  app.post('/api/webhooks/terminal49', async (req, res) => {
+    try {
+      const { event_type, data } = req.body;
+      
+      // Extract shipment info from webhook payload
+      const shipmentId = data?.id;
+      const bolNumber = data?.attributes?.bill_of_lading_number;
+      
+      // Determine action type
+      let action: 'created' | 'updated' | 'deleted' = 'updated';
+      if (event_type === 'shipment.created') {
+        action = 'created';
+      } else if (event_type === 'shipment.deleted') {
+        action = 'deleted';
+      }
+      
+      // Record webhook activity
+      addWebhookActivity({
+        timestamp: new Date(),
+        shipmentId,
+        bolNumber,
+        action,
+        status: 'success',
+        payload: req.body
+      });
+      
+      // Process the webhook data if needed
+      // TODO: Update database with new shipment data
+      
+      res.status(200).json({ received: true });
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      
+      addWebhookActivity({
+        timestamp: new Date(),
+        action: 'updated',
+        status: 'error',
+        error: errorMessage,
+        payload: req.body
+      });
+      
+      res.status(500).json({ error: 'Failed to process webhook' });
+    }
+  });
+  
+  // Get admin metrics
+  app.get('/api/admin/metrics', requireAdmin, async (req, res) => {
+    try {
+      // Get total containers
+      const totalContainersResult = await db.execute(sql`
+        SELECT COUNT(*) as count FROM containers
+      `);
+      const totalContainers = parseInt(totalContainersResult.rows[0]?.count as string || '0');
+      
+      // Get total unique shipments (by BOL number)
+      const totalShipmentsResult = await db.execute(sql`
+        SELECT COUNT(DISTINCT bol_number) as count FROM containers WHERE bol_number IS NOT NULL
+      `);
+      const totalShipments = parseInt(totalShipmentsResult.rows[0]?.count as string || '0');
+      
+      // Get recent webhook activity summary
+      const recentWebhooks = webhookActivities.slice(0, 10).map(activity => ({
+        timestamp: activity.timestamp,
+        shipment: activity.bolNumber || activity.shipmentId,
+        action: activity.action,
+        status: activity.status
+      }));
+      
+      res.json({
+        totalShipments,
+        totalContainers,
+        webhook: {
+          active: webhookStatus.active,
+          deliveryCount: webhookStatus.deliveryCount,
+          errorCount: webhookStatus.errorCount,
+          lastDeliveryAt: webhookStatus.lastDeliveryAt,
+          recentActivity: recentWebhooks
+        }
+      });
+    } catch (error) {
+      console.error('Error fetching metrics:', error);
+      res.status(500).json({ error: 'Failed to fetch metrics' });
+    }
   });
   
   // Clear all container data
@@ -632,6 +791,54 @@ export function registerRoutes(app: Express): Server {
     }
   });
   
+  // Get all tags
+  app.get('/api/admin/tags', requireAdmin, async (req, res) => {
+    try {
+      const tags = await storage.getAllTags();
+      res.json(tags);
+    } catch (error) {
+      console.error('Error fetching tags:', error);
+      res.status(500).json({ error: 'Failed to fetch tags' });
+    }
+  });
+  
+  // Create a new tag
+  app.post('/api/admin/tags', requireAdmin, async (req, res) => {
+    try {
+      const { name, description } = req.body;
+      const tag = await storage.createTag({ name, description });
+      res.json(tag);
+    } catch (error) {
+      console.error('Error creating tag:', error);
+      res.status(500).json({ error: 'Failed to create tag' });
+    }
+  });
+  
+  // Update tag
+  app.put('/api/admin/tags/:id', requireAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { name, description } = req.body;
+      const tag = await storage.updateTag(id, { name, description });
+      res.json(tag);
+    } catch (error) {
+      console.error('Error updating tag:', error);
+      res.status(500).json({ error: 'Failed to update tag' });
+    }
+  });
+  
+  // Delete tag
+  app.delete('/api/admin/tags/:id', requireAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      await storage.deleteTag(id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Error deleting tag:', error);
+      res.status(500).json({ error: 'Failed to delete tag' });
+    }
+  });
+  
   // Get user tags
   app.get('/api/admin/users/:id/tags', async (req, res) => {
     try {
@@ -660,6 +867,21 @@ export function registerRoutes(app: Express): Server {
   // Get containers filtered by user's tags (only truly active shipments)
   app.get('/api/containers', async (req, res) => {
     try {
+      const { tags: tagFilter } = req.query;
+      
+      // Parse tag filter if provided
+      let tagFilterArray: string[] = [];
+      if (tagFilter) {
+        if (typeof tagFilter === 'string') {
+          tagFilterArray = tagFilter.split(',').map(t => t.trim());
+        } else if (Array.isArray(tagFilter)) {
+          tagFilterArray = tagFilter as string[];
+        }
+      }
+      
+      // TODO: Get current user and their allowed tags for non-admin users
+      // For now, just use the provided tag filter
+      
       // Filter for truly active containers only based on multiple criteria:
       // 1. Not delivered (pod_full_out_at IS NULL)
       // 2. Has recent activity OR future ETA
