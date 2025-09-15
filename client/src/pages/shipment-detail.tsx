@@ -267,7 +267,7 @@ export default function ShipmentDetail() {
                 <div className="text-xl font-bold text-white">
                   {primaryContainer.shipping_line_name ? (
                     <div>
-                      {primaryContainer.shipping_line_scac} {primaryContainer.shipping_line_name}
+                      {primaryContainer.shipping_line_name} {primaryContainer.shipping_line_scac}
                     </div>
                   ) : (
                     <div>-</div>

@@ -39,7 +39,7 @@ export default function AllColumnsTable({ containers }: AllColumnsTableProps) {
   const allColumns = [
     // Core identifiers  
     { key: 'shipmentId', label: 'Shipment ID' },
-    { key: 'bolNumber', label: 'BOL Number' },
+    { key: 'bolNumber', label: 'Shipment Number' },
     { key: 'normalizedNumber', label: 'Normalized Number' },
     
     // Customer and reference info
