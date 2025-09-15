@@ -838,12 +838,36 @@ export function registerRoutes(app: Express): Server {
     try {
       console.log('[EVENTS] Starting event import for all containers...');
       
-      // Get all containers from database
+      // Get count of remaining containers
+      const countResult = await db.execute(sql`
+        SELECT COUNT(*) as remaining_count
+        FROM containers c
+        LEFT JOIN container_events ce ON c.id = ce.container_id
+        WHERE c.id IS NOT NULL 
+        AND ce.container_id IS NULL
+      `);
+      
+      const remainingCount = (countResult.rows[0] as any).remaining_count;
+      console.log(`[EVENTS] ${remainingCount} containers remaining without events`);
+      
+      if (remainingCount === 0) {
+        return res.json({
+          success: true,
+          message: 'All containers already have events imported',
+          containersProcessed: 0,
+          eventsImported: 0,
+          remainingContainers: 0
+        });
+      }
+      
+      // Get all containers from database that don't have events yet
       const containersResult = await db.execute(sql`
-        SELECT id, container_number, shipment_id 
-        FROM containers 
-        WHERE id IS NOT NULL
-        LIMIT 50
+        SELECT c.id, c.container_number, c.shipment_id 
+        FROM containers c
+        LEFT JOIN container_events ce ON c.id = ce.container_id
+        WHERE c.id IS NOT NULL 
+        AND ce.container_id IS NULL
+        LIMIT 100
       `);
       
       const containers = containersResult.rows;
@@ -906,11 +930,25 @@ export function registerRoutes(app: Express): Server {
       
       console.log(`[EVENTS] Event import completed: ${eventsImported} events imported for ${containersProcessed} containers`);
       
+      // Get updated count of remaining containers
+      const finalCountResult = await db.execute(sql`
+        SELECT COUNT(*) as remaining_count
+        FROM containers c
+        LEFT JOIN container_events ce ON c.id = ce.container_id
+        WHERE c.id IS NOT NULL 
+        AND ce.container_id IS NULL
+      `);
+      
+      const finalRemainingCount = (finalCountResult.rows[0] as any).remaining_count;
+      
       res.json({
         success: true,
-        message: 'Event import completed successfully',
+        message: finalRemainingCount > 0 
+          ? `Batch completed. ${finalRemainingCount} containers still need events. Run import again.`
+          : 'All containers now have events imported!',
         eventsImported,
-        containersProcessed
+        containersProcessed,
+        remainingContainers: finalRemainingCount
       });
     } catch (error) {
       console.error('[EVENTS] Error during event import:', error);
