@@ -226,102 +226,91 @@ export default function ShipmentMap({ shipment, route }: ShipmentMapProps) {
     //   maxZoom: 19
     // }).addTo(map);
 
-    // Function to calculate great circle curve points - realistic shipping routes
-    const generateCurvePoints = (start: [number, number], end: [number, number], numPoints: number = 100) => {
-      const points: [number, number][] = [];
-      
-      // Convert to radians
-      const lat1 = (start[0] * Math.PI) / 180;
-      let lon1 = (start[1] * Math.PI) / 180;
-      const lat2 = (end[0] * Math.PI) / 180;
-      let lon2 = (end[1] * Math.PI) / 180;
-      
-      // Handle longitude crossing (e.g., Pacific routes crossing 180°/-180°)
-      const lonDiff = Math.abs(lon2 - lon1);
-      if (lonDiff > Math.PI) {
-        if (lon1 > 0) {
-          lon1 -= 2 * Math.PI;
-        } else {
-          lon2 -= 2 * Math.PI;
-        }
+    // Add arrow decorator to a polyline
+    const addArrowDecorator = (polyline: L.Polyline, map: L.Map) => {
+      const latlngs = polyline.getLatLngs() as L.LatLng[];
+      if (latlngs.length >= 2) {
+        // Add arrows at 25%, 50%, and 75% of the route
+        [0.25, 0.5, 0.75].forEach(offset => {
+          const index = Math.floor((latlngs.length - 1) * offset);
+          if (index < latlngs.length - 1) {
+            const start = latlngs[index];
+            const end = latlngs[index + 1];
+            
+            // Calculate angle for arrow direction
+            const angle = Math.atan2(end.lat - start.lat, end.lng - start.lng) * 180 / Math.PI;
+            
+            // Position arrow between the two points
+            const arrowLat = start.lat + (end.lat - start.lat) * 0.5;
+            const arrowLng = start.lng + (end.lng - start.lng) * 0.5;
+            
+            // Create arrow marker
+            const arrowIcon = L.divIcon({
+              className: 'route-arrow',
+              html: `
+                <div style="
+                  width: 0;
+                  height: 0;
+                  border-left: 5px solid transparent;
+                  border-right: 5px solid transparent;
+                  border-bottom: 10px solid #10b981;
+                  transform: rotate(${angle + 90}deg);
+                  filter: drop-shadow(0 1px 2px rgba(0,0,0,0.2));
+                ">
+                </div>
+              `,
+              iconSize: [10, 10],
+              iconAnchor: [5, 5]
+            });
+            
+            L.marker([arrowLat, arrowLng], { icon: arrowIcon }).addTo(map);
+          }
+        });
       }
-      
-      // Calculate great circle distance with safety check
-      const deltaLon = lon2 - lon1;
-      const cosineDistance = Math.sin(lat1) * Math.sin(lat2) + 
-                             Math.cos(lat1) * Math.cos(lat2) * Math.cos(deltaLon);
-      
-      // Clamp to avoid numerical errors with acos
-      const clampedCosine = Math.max(-1, Math.min(1, cosineDistance));
-      const greatCircleDistance = Math.acos(clampedCosine);
-      
-      // If the points are very close, use a simple curved path
-      if (greatCircleDistance < 0.01 || isNaN(greatCircleDistance)) {
-        for (let i = 0; i <= numPoints; i++) {
-          const t = i / numPoints;
-          const lat = start[0] + (end[0] - start[0]) * t;
-          let lng = start[1] + (end[1] - start[1]) * t;
-          
-          // Add slight curve for short distances
-          const curveOffset = Math.sin(t * Math.PI) * 1;
-          points.push([lat + curveOffset, lng]);
-        }
-        return points;
-      }
-      
-      // Generate points along the great circle
-      for (let i = 0; i <= numPoints; i++) {
-        const fraction = i / numPoints;
-        
-        // Spherical interpolation
-        const a = Math.sin((1 - fraction) * greatCircleDistance) / Math.sin(greatCircleDistance);
-        const b = Math.sin(fraction * greatCircleDistance) / Math.sin(greatCircleDistance);
-        
-        const x = a * Math.cos(lat1) * Math.cos(lon1) + b * Math.cos(lat2) * Math.cos(lon2);
-        const y = a * Math.cos(lat1) * Math.sin(lon1) + b * Math.cos(lat2) * Math.sin(lon2);
-        const z = a * Math.sin(lat1) + b * Math.sin(lat2);
-        
-        const lat = Math.atan2(z, Math.sqrt(x * x + y * y));
-        let lon = Math.atan2(y, x);
-        
-        // Convert back to degrees
-        const latDeg = (lat * 180) / Math.PI;
-        let lonDeg = (lon * 180) / Math.PI;
-        
-        // Ensure longitude is in proper range
-        if (lonDeg < -180) lonDeg += 360;
-        if (lonDeg > 180) lonDeg -= 360;
-        
-        points.push([latDeg, lonDeg]);
-      }
-      
-      return points;
     };
 
-    // Helper function to create port icons
-    function createPortIcon(color: string, text: string): L.DivIcon {
+    // Helper function to create port icons with labels
+    function createPortIcon(color: string, text: string, portName?: string): L.DivIcon {
       return L.divIcon({
         className: 'custom-port-icon',
         html: `
-          <div style="
-            background: ${color};
-            color: white;
-            width: 24px;
-            height: 24px;
-            border-radius: 50%;
-            border: 2px solid white;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 8px;
-            font-weight: bold;
-            font-family: Arial, sans-serif;
-            transform: translate(-12px, -12px);
-          ">${text}</div>
+          <div style="position: relative;">
+            <div style="
+              background: ${color};
+              color: white;
+              width: 32px;
+              height: 32px;
+              border-radius: 50%;
+              border: 3px solid white;
+              box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              font-size: 10px;
+              font-weight: bold;
+              font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+            ">${text}</div>
+            ${portName ? `
+              <div style="
+                position: absolute;
+                top: -22px;
+                left: 50%;
+                transform: translateX(-50%);
+                background: rgba(255, 255, 255, 0.95);
+                padding: 2px 6px;
+                border-radius: 3px;
+                font-size: 11px;
+                font-weight: 600;
+                color: #1f2937;
+                white-space: nowrap;
+                box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+                border: 1px solid rgba(0,0,0,0.1);
+              ">${text}</div>
+            ` : ''}
+          </div>
         `,
-        iconSize: [24, 24],
-        iconAnchor: [12, 12]
+        iconSize: [32, 32],
+        iconAnchor: [16, 16]
       });
     }
 
@@ -337,16 +326,16 @@ export default function ShipmentMap({ shipment, route }: ShipmentMapProps) {
         let label = '';
         
         if (port.type === 'origin') {
-          icon = createPortIcon('#10b981', 'POL');
+          icon = createPortIcon('#3b82f6', 'POL', port.name);
           label = `<strong>Origin (POL):</strong><br>${port.name}`;
         } else if (port.type === 'destination') {
-          icon = createPortIcon('#ef4444', 'POD');
+          icon = createPortIcon('#ef4444', 'POD', port.name);
           label = `<strong>Destination (POD):</strong><br>${port.name}`;
         } else {
-          // Transshipment port
-          const tsNumber = index; // Will be 1, 2, 3, etc for intermediate ports
-          icon = createPortIcon('#f59e0b', `TS${tsNumber}`);
-          label = `<strong>Transshipment Port (TS${tsNumber}):</strong><br>${port.name}`;
+          // Transshipment port - count only TS ports
+          const tsCount = route.ports.slice(0, index).filter(p => p.type === 'transshipment').length + 1;
+          icon = createPortIcon('#f59e0b', `TS${tsCount}`, port.name);
+          label = `<strong>Transshipment ${tsCount}:</strong><br>${port.name}`;
         }
         
         const marker = L.marker(coords, { icon })
@@ -354,20 +343,23 @@ export default function ShipmentMap({ shipment, route }: ShipmentMapProps) {
           .bindPopup(label);
         markers.push(marker);
         
-        // Create route segment to next port
+        // Create STRAIGHT route segment to next port
         if (index < route.ports.length - 1) {
           const nextCoords = getPortCoordinates(route.ports[index + 1].name);
-          const segmentPoints = generateCurvePoints(coords, nextCoords);
-          const segment = L.polyline(segmentPoints, {
+          // Use only start and end points for straight line
+          const segment = L.polyline([coords, nextCoords], {
             color: '#10b981',
             weight: 3,
             opacity: 0.9,
-            smoothFactor: 1,
+            smoothFactor: 0, // Ensures straight lines
             className: 'shipping-route-segment',
             lineCap: 'round',
             lineJoin: 'round'
           }).addTo(map);
           routeSegments.push(segment);
+          
+          // Add directional arrows
+          addArrowDecorator(segment, map);
         }
       });
     } else {
@@ -375,8 +367,8 @@ export default function ShipmentMap({ shipment, route }: ShipmentMapProps) {
       const originCoords = getPortCoordinates(shipment.pol_port_name || shipment.pol || '');
       const destCoords = getPortCoordinates(shipment.pod_port_name || shipment.pod || '');
       
-      const originIcon = createPortIcon('#10b981', 'POL');
-      const destIcon = createPortIcon('#ef4444', 'POD');
+      const originIcon = createPortIcon('#3b82f6', 'POL', shipment.pol_port_name || shipment.pol || 'Origin');
+      const destIcon = createPortIcon('#ef4444', 'POD', shipment.pod_port_name || shipment.pod || 'Destination');
       
       const originMarker = L.marker(originCoords, { icon: originIcon })
         .addTo(map)
@@ -388,76 +380,51 @@ export default function ShipmentMap({ shipment, route }: ShipmentMapProps) {
       
       markers.push(originMarker, destMarker);
       
-      // Create single route segment
-      const routePoints = generateCurvePoints(originCoords, destCoords);
-      const routeLine = L.polyline(routePoints, {
+      // Create single STRAIGHT route segment
+      const routeLine = L.polyline([originCoords, destCoords], {
         color: '#10b981',
         weight: 3,
         opacity: 0.9,
-        smoothFactor: 1,
+        smoothFactor: 0, // Ensures straight line
         className: 'shipping-route',
         lineCap: 'round',
         lineJoin: 'round'
       }).addTo(map);
       routeSegments.push(routeLine);
+      
+      // Add directional arrows
+      addArrowDecorator(routeLine, map);
     }
-    // Add ship icon moving along the route
-    const shipProgress = shipment.pod_ata_at ? 1.0 : 
-                        shipment.pod_eta_at ? 0.7 : 0.5;
+    // Add warning overlay if routing data is incomplete
+    const hasIncompleteData = !useMultiLegRoute && 
+                              (!shipment.pol_port_name || !shipment.pod_port_name);
     
-    // Calculate ship position across all route segments
-    let shipPosition: [number, number] = [0, 0];
-    if (routeSegments.length > 0) {
-      if (useMultiLegRoute) {
-        // For multi-leg routes, calculate position across all segments
-        const totalSegments = routeSegments.length;
-        const segmentProgress = shipProgress * totalSegments;
-        const currentSegmentIndex = Math.floor(segmentProgress);
-        const segmentLocalProgress = segmentProgress - currentSegmentIndex;
-        
-        if (currentSegmentIndex < routeSegments.length) {
-          const currentSegment = routeSegments[currentSegmentIndex];
-          const segmentPoints = currentSegment.getLatLngs() as L.LatLng[];
-          const pointIndex = Math.floor(segmentLocalProgress * (segmentPoints.length - 1));
-          const point = segmentPoints[pointIndex] || segmentPoints[0];
-          shipPosition = [point.lat, point.lng];
-        } else {
-          // Ship has arrived - use last point of last segment
-          const lastSegment = routeSegments[routeSegments.length - 1];
-          const lastPoints = lastSegment.getLatLngs() as L.LatLng[];
-          const lastPoint = lastPoints[lastPoints.length - 1];
-          shipPosition = [lastPoint.lat, lastPoint.lng];
-        }
-      } else {
-        // For simple routes, use the existing logic
-        const routePoints = routeSegments[0].getLatLngs() as L.LatLng[];
-        const pointIndex = Math.floor(shipProgress * (routePoints.length - 1));
-        const point = routePoints[pointIndex] || routePoints[Math.floor(routePoints.length / 2)];
-        shipPosition = [point.lat, point.lng];
-      }
+    if (hasIncompleteData) {
+      const overlayControl = L.control({ position: 'topright' });
+      overlayControl.onAdd = function() {
+        const div = L.DomUtil.create('div', 'routing-incomplete-overlay');
+        div.innerHTML = `
+          <div style="
+            background: rgba(255, 255, 255, 0.95);
+            padding: 12px 16px;
+            border-radius: 6px;
+            border-left: 4px solid #f59e0b;
+            font-size: 13px;
+            font-weight: 500;
+            color: #92400e;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+          ">
+            <span style="font-size: 16px;">⚠️</span>
+            <span>Routing data is incomplete</span>
+          </div>
+        `;
+        return div;
+      };
+      overlayControl.addTo(map);
     }
-    
-    const [lat, lng] = shipPosition;
-    
-    const shipIcon = L.divIcon({
-      className: 'custom-div-icon',
-      html: `<div style="
-        background: #3b82f6;
-        color: white;
-        width: 12px;
-        height: 12px;
-        border-radius: 50%;
-        border: 2px solid white;
-        box-shadow: 0 2px 6px rgba(59, 130, 246, 0.6);
-        transform: translate(-6px, -6px);
-      "></div>`,
-      iconSize: [12, 12],
-      iconAnchor: [6, 6]
-    });
-
-    L.marker([lat, lng], { icon: shipIcon })
-      .addTo(map)
-      .bindPopup(`<strong>Vessel Location</strong><br>Progress: ${Math.round(shipProgress * 100)}%`);
 
     // Fit map to show all markers and route
     if (allCoordinates.length > 0) {
@@ -474,5 +441,11 @@ export default function ShipmentMap({ shipment, route }: ShipmentMapProps) {
     };
   }, [shipment, route]);
 
-  return <div ref={mapRef} className="w-full h-full" />;
+  return (
+    <div 
+      ref={mapRef} 
+      className="w-full h-full min-h-[400px] rounded-lg overflow-hidden"
+      style={{ backgroundColor: '#f8fafc' }}
+    />
+  );
 }

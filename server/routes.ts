@@ -32,90 +32,92 @@ const LOCODE_TO_PORT: { [key: string]: string } = {
   'USPHL': 'Philadelphia, USA'
 };
 
-// Route analysis function
+// Route analysis function - extracts clean POL → TS → POD route from Terminal49 events
 function analyzeShipmentRoute(events: any[]): { ports: Array<{ name: string, type: 'origin' | 'transshipment' | 'destination', locode?: string }> } {
   if (!events || events.length === 0) {
     return { ports: [] };
   }
   
   const ports: Array<{ name: string, type: 'origin' | 'transshipment' | 'destination', locode?: string }> = [];
-  const visitedPorts = new Set<string>();
+  const portSequence = new Map<string, { name: string, type: string, firstEventTime: number }>();
   
   // Sort events by timestamp
   const sortedEvents = events.sort((a: any, b: any) => 
     new Date(a.timestamp || 0).getTime() - new Date(b.timestamp || 0).getTime()
   );
   
+  // Process each event to build port sequence
   for (const event of sortedEvents) {
     try {
-      let locationLocode = '';
-      let portName = '';
+      if (!event.raw_data) continue;
       
-      // Extract location from raw_data if available
-      if (event.raw_data) {
-        const rawData = typeof event.raw_data === 'string' ? JSON.parse(event.raw_data) : event.raw_data;
-        if (rawData.location_locode) {
-          locationLocode = rawData.location_locode;
-          portName = LOCODE_TO_PORT[locationLocode] || locationLocode;
-        }
-      }
+      const rawData = typeof event.raw_data === 'string' ? JSON.parse(event.raw_data) : event.raw_data;
+      const locationLocode = rawData.location_locode;
+      const eventType = event.event_type || '';
+      const timestamp = new Date(event.timestamp || 0).getTime();
       
-      // Skip if no location data or already visited
-      if (!locationLocode || visitedPorts.has(locationLocode)) {
-        continue;
-      }
+      if (!locationLocode) continue;
       
-      // Determine port type based on event type and sequence
-      let portType: 'origin' | 'transshipment' | 'destination' = 'transshipment';
+      const portName = LOCODE_TO_PORT[locationLocode] || locationLocode;
       
-      if (event.event_type?.includes('vessel_loaded') || 
-          event.event_type?.includes('vessel_departed')) {
-        // First port with vessel departure is likely origin
-        if (ports.length === 0) {
-          portType = 'origin';
-        }
-      } else if (event.event_type?.includes('vessel_discharged') ||
-                 event.event_type?.includes('vessel_arrived')) {
-        // Check if this is a final destination (no more transshipment after)
-        const hasMoreTransshipments = sortedEvents.some((e: any, index: number) => {
-          const eventIndex = sortedEvents.indexOf(event);
-          return index > eventIndex && e.event_type?.includes('transshipment');
-        });
+      // Track the first occurrence of each port with its event type
+      if (!portSequence.has(locationLocode)) {
+        let portType = 'transshipment';
         
-        if (!hasMoreTransshipments) {
-          portType = 'destination';
+        // Determine port type based on event type
+        if (eventType.includes('vessel_loaded') || eventType.includes('vessel_departed')) {
+          portType = 'origin';
+        } else if (eventType.includes('transshipment')) {
+          portType = 'transshipment';
+        } else if (eventType.includes('vessel_discharged') || eventType.includes('vessel_arrived')) {
+          // Check if this is the final discharge (no transshipments after)
+          const hasLaterTransshipments = sortedEvents.some((e: any) => {
+            const eTimestamp = new Date(e.timestamp || 0).getTime();
+            return eTimestamp > timestamp && e.event_type?.includes('transshipment');
+          });
+          
+          if (!hasLaterTransshipments) {
+            portType = 'destination';
+          }
         }
+        
+        portSequence.set(locationLocode, {
+          name: portName,
+          type: portType,
+          firstEventTime: timestamp
+        });
       }
-      
-      ports.push({
-        name: portName,
-        type: portType,
-        locode: locationLocode
-      });
-      
-      visitedPorts.add(locationLocode);
     } catch (error) {
       console.error('Error parsing event raw_data:', error);
     }
   }
   
-  // Ensure we have proper origin and destination
-  if (ports.length > 0) {
-    // First port should be origin
-    if (ports[0].type !== 'origin') {
-      ports[0].type = 'origin';
+  // Convert map to array and sort by first event time
+  const sortedPorts = Array.from(portSequence.entries())
+    .sort((a, b) => a[1].firstEventTime - b[1].firstEventTime)
+    .map(([locode, data]) => ({
+      name: data.name,
+      type: data.type as 'origin' | 'transshipment' | 'destination',
+      locode: locode
+    }));
+  
+  // Ensure proper port types
+  if (sortedPorts.length > 0) {
+    // First port is always origin
+    sortedPorts[0].type = 'origin';
+    
+    // Last port is always destination if we have more than one port
+    if (sortedPorts.length > 1) {
+      sortedPorts[sortedPorts.length - 1].type = 'destination';
     }
-    // Last port should be destination
-    if (ports.length > 1 && ports[ports.length - 1].type !== 'destination') {
-      ports[ports.length - 1].type = 'destination';
-    }
+    
     // Middle ports are transshipments
-    for (let i = 1; i < ports.length - 1; i++) {
-      ports[i].type = 'transshipment';
+    for (let i = 1; i < sortedPorts.length - 1; i++) {
+      sortedPorts[i].type = 'transshipment';
     }
   }
   
-  return { ports };
+  return { ports: sortedPorts };
 }
 
 // Store for API logs
