@@ -136,6 +136,7 @@ export default function ShipmentDetail() {
     enabled: !!id,
   });
 
+  const shipment = data?.shipment || null;
   const containers = data?.containers || [];
   const events = data?.events || [];
   const primaryContainer = containers[0] || {};
@@ -426,27 +427,42 @@ export default function ShipmentDetail() {
                 <span className="font-semibold">Reference Numbers</span>
               </div>
               <div className="flex flex-wrap gap-3">
-                {primaryContainer.ref_numbers ? (
-                  (() => {
+                {(() => {
+                  // Combine reference numbers from shipment and container
+                  let allRefs: string[] = [];
+                  
+                  // Get reference numbers from shipment
+                  if (shipment?.reference_numbers && Array.isArray(shipment.reference_numbers)) {
+                    allRefs = [...allRefs, ...shipment.reference_numbers];
+                  }
+                  
+                  // Get reference numbers from container
+                  if (primaryContainer.ref_numbers) {
                     try {
-                      const refs = JSON.parse(primaryContainer.ref_numbers);
-                      const refsArray = Array.isArray(refs) ? refs : [primaryContainer.ref_numbers];
-                      return refsArray.map((ref: string, idx: number) => (
-                        <Badge key={idx} className="bg-gray-800 text-white border-gray-700 text-base px-4 py-2" data-testid={`badge-ref-${idx}`}>
-                          {ref}
-                        </Badge>
-                      ));
+                      const containerRefs = JSON.parse(primaryContainer.ref_numbers);
+                      if (Array.isArray(containerRefs)) {
+                        allRefs = [...allRefs, ...containerRefs];
+                      } else {
+                        allRefs.push(primaryContainer.ref_numbers);
+                      }
                     } catch {
-                      return (
-                        <Badge className="bg-gray-800 text-white border-gray-700 text-base px-4 py-2" data-testid="badge-ref-single">
-                          {primaryContainer.ref_numbers}
-                        </Badge>
-                      );
+                      allRefs.push(primaryContainer.ref_numbers);
                     }
-                  })()
-                ) : (
-                  <span className="text-gray-500">No reference numbers</span>
-                )}
+                  }
+                  
+                  // Remove duplicates
+                  const uniqueRefs = Array.from(new Set(allRefs)).filter(ref => ref && ref.trim());
+                  
+                  return uniqueRefs.length > 0 ? (
+                    uniqueRefs.map((ref: string, idx: number) => (
+                      <Badge key={idx} className="bg-gray-800 text-white border-gray-700 text-base px-4 py-2" data-testid={`badge-ref-${idx}`}>
+                        {ref}
+                      </Badge>
+                    ))
+                  ) : (
+                    <span className="text-gray-500">No reference numbers</span>
+                  );
+                })()}
               </div>
             </div>
             

@@ -405,13 +405,19 @@ export function registerRoutes(app: Express): Server {
     try {
       const { id } = req.params;
       
+      // First try to get the shipment data from the shipments table
+      let shipmentResult = await db.execute(sql`
+        SELECT * FROM shipments 
+        WHERE id = ${id} OR mbl = ${id}
+      `);
+      
       // Get all containers for this shipment
       const containersResult = await db.execute(sql`
         SELECT * FROM containers 
         WHERE shipment_id = ${id} OR bol_number = ${id}
       `);
       
-      if (containersResult.rows.length === 0) {
+      if (containersResult.rows.length === 0 && shipmentResult.rows.length === 0) {
         return res.status(404).json({ error: 'Shipment not found' });
       }
       
@@ -430,6 +436,7 @@ export function registerRoutes(app: Express): Server {
       const route = analyzeShipmentRoute(eventsResult.rows);
       
       res.json({
+        shipment: shipmentResult.rows[0] || null,
         containers: containersResult.rows,
         events: eventsResult.rows,
         route: route
