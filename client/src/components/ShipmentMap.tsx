@@ -246,35 +246,73 @@ export default function ShipmentMap({ shipment }: ShipmentMapProps) {
       .addTo(map)
       .bindPopup(`<strong>Destination:</strong><br>${shipment.pod_port_name || shipment.pod || 'Unknown'}`);
 
-    // Function to calculate great circle curve points
-    const generateCurvePoints = (start: [number, number], end: [number, number], numPoints: number = 50) => {
+    // Function to calculate great circle curve points - realistic shipping routes
+    const generateCurvePoints = (start: [number, number], end: [number, number], numPoints: number = 100) => {
       const points: [number, number][] = [];
       
-      // Calculate the midpoint and curve height based on distance
-      const distance = Math.sqrt(
-        Math.pow(end[0] - start[0], 2) + 
-        Math.pow(end[1] - start[1], 2)
-      );
+      // Convert to radians
+      const lat1 = (start[0] * Math.PI) / 180;
+      let lon1 = (start[1] * Math.PI) / 180;
+      const lat2 = (end[0] * Math.PI) / 180;
+      let lon2 = (end[1] * Math.PI) / 180;
       
-      // Adjust curve height based on distance (more curve for longer distances)
-      const curveHeight = Math.min(distance * 0.15, 15);
+      // Handle longitude crossing (e.g., Pacific routes crossing 180°/-180°)
+      const lonDiff = Math.abs(lon2 - lon1);
+      if (lonDiff > Math.PI) {
+        if (lon1 > 0) {
+          lon1 -= 2 * Math.PI;
+        } else {
+          lon2 -= 2 * Math.PI;
+        }
+      }
       
+      // Calculate great circle distance with safety check
+      const deltaLon = lon2 - lon1;
+      const cosineDistance = Math.sin(lat1) * Math.sin(lat2) + 
+                             Math.cos(lat1) * Math.cos(lat2) * Math.cos(deltaLon);
+      
+      // Clamp to avoid numerical errors with acos
+      const clampedCosine = Math.max(-1, Math.min(1, cosineDistance));
+      const greatCircleDistance = Math.acos(clampedCosine);
+      
+      // If the points are very close, use a simple curved path
+      if (greatCircleDistance < 0.01 || isNaN(greatCircleDistance)) {
+        for (let i = 0; i <= numPoints; i++) {
+          const t = i / numPoints;
+          const lat = start[0] + (end[0] - start[0]) * t;
+          let lng = start[1] + (end[1] - start[1]) * t;
+          
+          // Add slight curve for short distances
+          const curveOffset = Math.sin(t * Math.PI) * 1;
+          points.push([lat + curveOffset, lng]);
+        }
+        return points;
+      }
+      
+      // Generate points along the great circle
       for (let i = 0; i <= numPoints; i++) {
-        const t = i / numPoints;
+        const fraction = i / numPoints;
         
-        // Linear interpolation for base path
-        const lat = start[0] + (end[0] - start[0]) * t;
-        const lng = start[1] + (end[1] - start[1]) * t;
+        // Spherical interpolation
+        const a = Math.sin((1 - fraction) * greatCircleDistance) / Math.sin(greatCircleDistance);
+        const b = Math.sin(fraction * greatCircleDistance) / Math.sin(greatCircleDistance);
         
-        // Add curve using a sine function for smooth arc
-        const curveOffset = Math.sin(t * Math.PI) * curveHeight;
+        const x = a * Math.cos(lat1) * Math.cos(lon1) + b * Math.cos(lat2) * Math.cos(lon2);
+        const y = a * Math.cos(lat1) * Math.sin(lon1) + b * Math.cos(lat2) * Math.sin(lon2);
+        const z = a * Math.sin(lat1) + b * Math.sin(lat2);
         
-        // Apply the curve perpendicular to the line direction
-        const angle = Math.atan2(end[1] - start[1], end[0] - start[0]);
-        const offsetLat = lat + curveOffset * Math.sin(angle + Math.PI / 2);
-        const offsetLng = lng + curveOffset * Math.cos(angle + Math.PI / 2);
+        const lat = Math.atan2(z, Math.sqrt(x * x + y * y));
+        let lon = Math.atan2(y, x);
         
-        points.push([offsetLat, offsetLng]);
+        // Convert back to degrees
+        const latDeg = (lat * 180) / Math.PI;
+        let lonDeg = (lon * 180) / Math.PI;
+        
+        // Ensure longitude is in proper range
+        if (lonDeg < -180) lonDeg += 360;
+        if (lonDeg > 180) lonDeg -= 360;
+        
+        points.push([latDeg, lonDeg]);
       }
       
       return points;
@@ -283,13 +321,15 @@ export default function ShipmentMap({ shipment }: ShipmentMapProps) {
     // Generate curved path points
     const curvePoints = generateCurvePoints(originCoords, destCoords);
     
-    // Draw curved shipping route - Terminal49 style
+    // Draw curved shipping route - Terminal49 style with green color
     const routeLine = L.polyline(curvePoints, {
-      color: '#3b82f6',
-      weight: 2,
-      opacity: 0.8,
+      color: '#10b981',
+      weight: 3,
+      opacity: 0.9,
       smoothFactor: 1,
-      className: 'shipping-route'
+      className: 'shipping-route',
+      lineCap: 'round',
+      lineJoin: 'round'
     }).addTo(map);
 
     // Add ship icon moving along the curved route
