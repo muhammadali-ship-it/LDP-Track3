@@ -49,10 +49,10 @@ export default function ContainerTracking() {
     },
   });
 
-  // Create a mapping of shipments by MBL for quick lookup
-  const shipmentsByMbl = (shipmentsData as any[]).reduce((acc: any, shipment: any) => {
-    if (shipment.mbl) {
-      acc[shipment.mbl] = shipment;
+  // Create a mapping of shipments by ID for quick lookup
+  const shipmentsById = (shipmentsData as any[]).reduce((acc: any, shipment: any) => {
+    if (shipment.id) {
+      acc[shipment.id] = shipment;
     }
     return acc;
   }, {});
@@ -73,8 +73,8 @@ export default function ContainerTracking() {
         }
       }
       
-      // Get shipment data for reference numbers and ETA
-      const shipmentData = shipmentsByMbl[bol] || {};
+      // Get shipment data for reference numbers and ETA by shipment_id
+      const shipmentData = shipmentsById[container.shipment_id] || {};
       
       acc[bol] = {
         bol_number: bol,
@@ -84,7 +84,7 @@ export default function ContainerTracking() {
         destination_name: container.destination_name,
         pol_port_name: container.pol_port_name,
         pod_port_name: container.pod_port_name,
-        pod_eta_at: container.pod_eta_at || shipmentData.eta || null, // Use shipment ETA as fallback
+        pod_eta_at: shipmentData.eta || container.pod_eta_at || null, // Use shipment ETA first, container as fallback
         status: container.status,
         shipping_line_name: container.shipping_line_name,
         equipment_type: container.equipment_type,

@@ -83,12 +83,17 @@ export default function AllEvents({ shipmentId, containerNumber }: AllEventsProp
     enabled: !!shipmentId,
   });
 
+  // Extract events with fallback for different response shapes
+  const responseData = eventsData as any;
+  const allEvents = responseData?.events || responseData?.containerEvents || responseData?.shipment?.events || [];
+  const allContainers = responseData?.containers || responseData?.shipment?.containers || [];
+
   // Filter events by container if containerNumber is provided
-  const events = eventsData?.events?.filter((event: ContainerEvent) => 
-    !containerNumber || eventsData?.containers?.find(
+  const events = allEvents.filter((event: ContainerEvent) => 
+    !containerNumber || allContainers.find(
       (c: Container) => c.id === event.container_id && c.container_number === containerNumber
     )
-  ) || [];
+  );
 
   // Sort events by timestamp (newest first)
   const sortedEvents = [...events].sort((a: ContainerEvent, b: ContainerEvent) => 
@@ -372,6 +377,21 @@ export default function AllEvents({ shipmentId, containerNumber }: AllEventsProp
                             {/* Event details */}
                             <div className="space-y-1 text-sm">
                               {(() => {
+                                // Extract terminal info with fallbacks
+                                const getTerminalInfo = (event: any) => {
+                                  if (event.terminal) return event.terminal;
+                                  if (event.raw_data) {
+                                    try {
+                                      const rawData = typeof event.raw_data === 'string' ? JSON.parse(event.raw_data) : event.raw_data;
+                                      return rawData?.facility_name || rawData?.pod_terminal_name || rawData?.terminal?.name || null;
+                                    } catch {
+                                      return null;
+                                    }
+                                  }
+                                  return null;
+                                };
+                                
+                                const terminalInfo = getTerminalInfo(event);
                                 // Parse raw_data for detailed information
                                 let rawData: any = {};
                                 try {
@@ -404,8 +424,8 @@ export default function AllEvents({ shipmentId, containerNumber }: AllEventsProp
                                       <div className="flex items-center space-x-2 text-gray-600">
                                         <MapPin className="w-3 h-3 text-gray-400" />
                                         <span className="text-xs font-medium">{fullLocation}</span>
-                                        {event.terminal && (
-                                          <span className="text-gray-500 text-xs">• {event.terminal}</span>
+                                        {terminalInfo && (
+                                          <span className="text-gray-500 text-xs">• {terminalInfo}</span>
                                         )}
                                       </div>
                                     )}
