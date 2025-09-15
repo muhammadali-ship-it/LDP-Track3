@@ -324,37 +324,38 @@ export default function AllEvents({ shipmentId, containerNumber }: AllEventsProp
                 </CardContent>
               </Card>
             ) : (
-              // Timeline with events
+              // Horizontal scrollable timeline with events
               <div className="relative">
-                {/* Green vertical line */}
-                <div className="absolute left-4 top-6 bottom-0 w-0.5 bg-green-500"></div>
-            
-                {/* Events */}
-                <div className="space-y-4">
-                  {sortedEvents.map((event: ContainerEvent, index: number) => {
-                  const badge = getEventBadge(event.event_type, event.description);
-                  const isFirst = index === 0;
-                  const isLast = index === sortedEvents.length - 1;
-                  
-                  return (
-                    <div key={event.id} className="relative flex">
-                      {/* Timeline dot - Terminal49 style */}
-                      <div className="absolute left-4 -translate-x-1/2">
-                        {isFirst ? (
-                          // Latest event - larger green circle with checkmark
-                          <div className="w-8 h-8 rounded-full bg-green-500 flex items-center justify-center shadow-lg">
-                            <Check className="w-5 h-5 text-white" />
-                          </div>
-                        ) : (
-                          // Regular event - smaller green dot
-                          <div className="w-3 h-3 rounded-full bg-green-500 mt-2.5" />
-                        )}
-                      </div>
-                  
-                      {/* Event content - Terminal49 style card */}
-                      <div className="ml-12 flex-1">
-                        <Card className="bg-white border-gray-200 shadow-sm hover:shadow-md transition-shadow">
-                          <CardContent className="p-4">
+                {/* Horizontal scrollable container */}
+                <div className="overflow-x-auto pb-4">
+                  <div className="flex space-x-4 min-w-max">
+                    {/* Green horizontal line connecting events */}
+                    <div className="absolute top-8 left-8 right-8 h-0.5 bg-green-500" style={{ width: `${(sortedEvents.length - 1) * 300 + 60}px` }}></div>
+                    
+                    {sortedEvents.map((event: ContainerEvent, index: number) => {
+                    const badge = getEventBadge(event.event_type, event.description);
+                    const isFirst = index === 0;
+                    const isLast = index === sortedEvents.length - 1;
+                    
+                    return (
+                      <div key={event.id} className="relative flex-shrink-0 w-72">
+                        {/* Timeline dot - Terminal49 style */}
+                        <div className="absolute left-8 -translate-x-1/2 z-10">
+                          {isFirst ? (
+                            // Latest event - larger green circle with checkmark
+                            <div className="w-8 h-8 rounded-full bg-green-500 flex items-center justify-center shadow-lg">
+                              <Check className="w-5 h-5 text-white" />
+                            </div>
+                          ) : (
+                            // Regular event - smaller green dot
+                            <div className="w-3 h-3 rounded-full bg-green-500 mt-2.5 bg-white border-2 border-green-500" />
+                          )}
+                        </div>
+                    
+                        {/* Event content - Terminal49 style card */}
+                        <div className="mt-12 w-full">
+                          <Card className="bg-white border-gray-200 shadow-sm hover:shadow-md transition-shadow h-auto">
+                            <CardContent className="p-4">
                             {/* Event header with badge */}
                             <div className="flex items-start gap-3 mb-2">
                               {badge && (
@@ -404,8 +405,9 @@ export default function AllEvents({ shipmentId, containerNumber }: AllEventsProp
                     </div>
                   );
                 })}
+                  </div>
+                </div>
               </div>
-            </div>
             )}
           </div>
         </TabsContent>
