@@ -536,7 +536,7 @@ export default function ContainerTracking() {
                     <p className="text-gray-400 text-xs mb-1">Steamship Line</p>
                     <p className="text-white text-sm font-medium">
                       {selectedShipment.shipping_line_name ? (
-                        `${selectedShipment.containers.length > 0 && selectedShipment.containers[0]?.shipping_line_scac || 'OOCL'} ${selectedShipment.shipping_line_name}`
+                        `${selectedShipment.shipping_line_name} ${selectedShipment.containers.length > 0 && selectedShipment.containers[0]?.shipping_line_scac || 'OOCL'}`
                       ) : 'N/A'}
                     </p>
                   </div>
