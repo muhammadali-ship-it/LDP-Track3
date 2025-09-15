@@ -493,16 +493,28 @@ export class Terminal49Client {
           ? `ARRAY[${tagsArray.map(tag => `'${tag.replace(/'/g, "''")}'`).join(',')}]`
           : 'ARRAY[]::text[]';
 
+        // Format reference numbers as PostgreSQL array literal
+        let referenceNumbersArray: string[] = [];
+        if (attributes.reference_numbers && Array.isArray(attributes.reference_numbers)) {
+          referenceNumbersArray = attributes.reference_numbers
+            .filter((ref: any) => ref && String(ref).trim().length > 0)
+            .map((ref: any) => String(ref).trim());
+        }
+        const referenceNumbersLiteral = referenceNumbersArray.length > 0
+          ? `ARRAY[${referenceNumbersArray.map(ref => `'${ref.replace(/'/g, "''")}'`).join(',')}]`
+          : 'ARRAY[]::text[]';
+
         // Insert or update shipment in the shipments table with correct fields
         await db.execute(sql`
           INSERT INTO shipments (
-            id, mbl, tags, origin, destination, status, eta,
+            id, mbl, tags, reference_numbers, origin, destination, status, eta,
             vessel_name, voyage_number, customer_reference,
             created_at, updated_at
           ) VALUES (
             ${shipment.id},
             ${attributes.bill_of_lading_number || shipment.id},
             ${sql.raw(tagsLiteral)},
+            ${sql.raw(referenceNumbersLiteral)},
             ${attributes.port_of_lading_name || attributes.pol_port_name || ''},
             ${attributes.port_of_discharge_name || attributes.pod_port_name || ''},
             ${attributes.status || 'active'},
@@ -515,6 +527,7 @@ export class Terminal49Client {
           ) ON CONFLICT (id) DO UPDATE SET
             mbl = EXCLUDED.mbl,
             tags = ${sql.raw(tagsLiteral)},
+            reference_numbers = ${sql.raw(referenceNumbersLiteral)},
             origin = EXCLUDED.origin,
             destination = EXCLUDED.destination,
             status = EXCLUDED.status,
