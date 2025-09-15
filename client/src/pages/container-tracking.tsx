@@ -39,7 +39,7 @@ export default function ContainerTracking() {
 
   // Remove shipment events API call since we simplified the view
 
-  // Group containers by BOL number for nested view
+  // Group containers by Shipment number for nested view
   const groupedContainers = (containers as any[]).reduce((acc: any, container: any) => {
     const bol = container.bol_number || 'Unknown';
     if (!acc[bol]) {
@@ -383,7 +383,7 @@ export default function ContainerTracking() {
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
               <Input
                 type="text"
-                placeholder="Search by BOL, customer..."
+                placeholder="Search by shipment, customer..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="pl-10 bg-[#0f1419] border-gray-700 text-white placeholder-gray-500 h-9 text-sm"
@@ -484,7 +484,7 @@ export default function ContainerTracking() {
                     {selectedShipment.status || 'pending'}
                   </Badge>
                 </div>
-                <p className="text-gray-400 text-sm mb-2">BOL: {selectedShipment.bol_number}</p>
+                <p className="text-gray-400 text-sm mb-2">Shipment: {selectedShipment.bol_number}</p>
                 <p className="text-gray-400 text-sm">{selectedShipment.customer_name}</p>
                 
                 {/* Reference Numbers */}

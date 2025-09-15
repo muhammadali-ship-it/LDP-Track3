@@ -712,7 +712,7 @@ export default function ShipmentDetail() {
                         <p className="font-medium text-white">{containers.length}</p>
                       </div>
                       <div>
-                        <p className="text-sm text-gray-400">Bill of Lading</p>
+                        <p className="text-sm text-gray-400">Shipment Number</p>
                         <p className="font-medium text-white">{primaryContainer.bol_number || 'N/A'}</p>
                       </div>
                       {primaryContainer.ref_numbers && (

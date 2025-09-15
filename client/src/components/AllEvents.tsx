@@ -628,7 +628,7 @@ export default function AllEvents({ shipmentId, containerNumber }: AllEventsProp
                         </p>
                       </div>
                       <div>
-                        <span className="text-gray-500">BOL Number:</span>
+                        <span className="text-gray-500">Shipment Number:</span>
                         <p className="font-medium text-gray-900" data-testid={`text-bol-${idx}`}>
                           {container.bol_number || 'N/A'}
                         </p>
