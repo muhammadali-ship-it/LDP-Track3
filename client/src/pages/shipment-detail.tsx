@@ -36,6 +36,76 @@ const getPortNameFromLocode = (locode: string) => {
   return portMapping[locode] || locode;
 };
 
+// Steamship line formatter - formats carrier name with SCAC code
+const formatSteamshipLine = (shippingLineName: string | null, scacCode: string | null) => {
+  // Carrier name to proper display name mapping
+  const carrierDisplayNames: { [key: string]: string } = {
+    'COSCO': 'Cosco Line',
+    'OOCL': 'OOCL',
+    'Evergreen': 'Evergreen Line',
+    'Maersk': 'Maersk Line',
+    'MSC': 'MSC',
+    'CMA CGM': 'CMA CGM',
+    'ONE': 'Ocean Network Express',
+    'Yang Ming': 'Yang Ming Line',
+    'Hapag-Lloyd': 'Hapag-Lloyd',
+    'HMM': 'HMM',
+    'ZIM': 'Zim Line',
+    'PIL': 'PIL',
+    'Wan Hai': 'Wan Hai Lines',
+    'IRISL': 'IRISL'
+  };
+
+  // If we have a shipping line name, check if it needs formatting
+  if (shippingLineName) {
+    // Clean the shipping line name
+    const cleanName = shippingLineName.trim();
+    
+    // Find the proper display name
+    let displayName = cleanName;
+    for (const [key, value] of Object.entries(carrierDisplayNames)) {
+      if (cleanName.toUpperCase().includes(key.toUpperCase())) {
+        displayName = value;
+        break;
+      }
+    }
+    
+    // If we have a SCAC code, append it
+    if (scacCode && scacCode.trim()) {
+      return `${displayName} ${scacCode.toUpperCase()}`;
+    }
+    return displayName;
+  }
+  
+  // If we only have SCAC code
+  if (scacCode) {
+    // Map SCAC to carrier name
+    const scacToCarrier: { [key: string]: string } = {
+      'COSU': 'Cosco Line',
+      'OOIL': 'OOCL',
+      'OOLU': 'OOCL',
+      'EGLV': 'Evergreen Line',
+      'MAEU': 'Maersk Line',
+      'MSCU': 'MSC',
+      'CMDU': 'CMA CGM',
+      'ONEY': 'Ocean Network Express',
+      'YMLU': 'Yang Ming Line',
+      'HLCU': 'Hapag-Lloyd',
+      'HDMU': 'HMM',
+      'ZIMU': 'Zim Line',
+      'PILU': 'PIL',
+      'WHLU': 'Wan Hai Lines',
+      'IRSL': 'IRISL'
+    };
+    
+    const scacUpper = scacCode.toUpperCase();
+    const carrierName = scacToCarrier[scacUpper] || scacCode;
+    return `${carrierName} ${scacUpper}`;
+  }
+  
+  return '-';
+};
+
 // Equipment type formatter
 const formatEquipmentType = (equipmentType: string) => {
   const typeMapping: { [key: string]: string } = {
@@ -287,11 +357,27 @@ export default function ShipmentDetail() {
               {parsedTags.length > 0 && (
                 <div className="mb-6">
                   <div className="flex flex-wrap gap-2">
-                    {parsedTags.map((tag: string, idx: number) => (
-                      <Badge key={idx} className="bg-blue-600/20 text-blue-400 border-blue-600/30 text-sm px-3 py-1">
-                        {tag.replace(/"/g, '').replace(/^(CUS|SR|CR|OF)-/, '').trim()}
-                      </Badge>
-                    ))}
+                    {parsedTags.map((tag: string, idx: number) => {
+                      // Clean up the tag but keep the prefix
+                      const cleanTag = tag.replace(/"/g, '').trim();
+                      // Determine the badge style based on prefix
+                      let badgeStyle = "bg-blue-600/20 text-blue-400 border-blue-600/30";
+                      if (cleanTag.startsWith('CVX-')) {
+                        badgeStyle = "bg-purple-600/20 text-purple-400 border-purple-600/30";
+                      } else if (cleanTag.startsWith('SR-')) {
+                        badgeStyle = "bg-green-600/20 text-green-400 border-green-600/30";
+                      } else if (cleanTag.startsWith('CUS-')) {
+                        badgeStyle = "bg-orange-600/20 text-orange-400 border-orange-600/30";
+                      } else if (cleanTag.startsWith('CR-')) {
+                        badgeStyle = "bg-red-600/20 text-red-400 border-red-600/30";
+                      }
+                      
+                      return (
+                        <Badge key={idx} className={`${badgeStyle} text-sm px-3 py-1`} data-testid={`badge-tag-${idx}`}>
+                          {cleanTag}
+                        </Badge>
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -329,28 +415,107 @@ export default function ShipmentDetail() {
             
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               
-              {/* Steamship Line */}
+              {/* Steamship Line and Vessel Info */}
               <div className="col-span-1">
                 <div className="flex items-center gap-2 text-sm text-gray-400 mb-2">Steamship Line</div>
                 <div className="text-xl font-bold text-white">
-                  {primaryContainer.shipping_line_name ? (
-                    <div>
-                      {primaryContainer.shipping_line_name} {primaryContainer.shipping_line_scac}
-                    </div>
-                  ) : (
-                    <div>-</div>
-                  )}
+                  {formatSteamshipLine(primaryContainer.shipping_line_name, primaryContainer.shipping_line_scac)}
                 </div>
+                
+                {/* Vessel/Voyage Info */}
+                {(primaryContainer.pod_vessel_name || primaryContainer.pod_voyage_number) && (
+                  <div className="mt-4">
+                    <div className="flex items-center gap-2 text-sm text-gray-400 mb-2">Vessel / Voyage</div>
+                    <div className="text-lg font-bold text-white">
+                      {primaryContainer.pod_vessel_name || '-'} / {primaryContainer.pod_voyage_number || '-'}
+                    </div>
+                  </div>
+                )}
+                
                 <div className="mt-4">
                   <div className="flex items-center gap-2 text-sm text-gray-400 mb-2">Rail Carrier</div>
-                  <div className="text-xl font-bold text-white">
+                  <div className="text-lg font-bold text-white">
                     {primaryContainer.rail_carrier_name || '-'}
                   </div>
                 </div>
               </div>
               
+              {/* Schedule Info */}
+              <div className="col-span-1">
+                {/* Departure Date */}
+                <div>
+                  <div className="flex items-center gap-2 text-sm text-gray-400 mb-2">Departure Date</div>
+                  <div className="text-lg font-bold text-white">
+                    {(() => {
+                      const departureDate = primaryContainer.pol_atd_at || primaryContainer.pol_etd_at;
+                      if (departureDate) {
+                        const date = new Date(departureDate);
+                        const formatted = date.toLocaleDateString('en-US', {
+                          month: 'long',
+                          day: 'numeric',
+                          year: 'numeric'
+                        });
+                        const timezone = primaryContainer.pol_timezone || date.toLocaleTimeString('en-US', {
+                          timeZoneName: 'short'
+                        }).split(' ').pop() || '+07';
+                        return `${formatted} ${timezone}`;
+                      }
+                      return '-';
+                    })()}
+                  </div>
+                </div>
+                
+                {/* Arrival Time */}
+                <div className="mt-4">
+                  <div className="flex items-center gap-2 text-sm text-gray-400 mb-2">Arrival Time</div>
+                  <div className="text-lg font-bold text-white">
+                    {(() => {
+                      const arrivalDate = primaryContainer.pod_ata_at || primaryContainer.pod_eta_at;
+                      if (arrivalDate) {
+                        const date = new Date(arrivalDate);
+                        const formatted = date.toLocaleDateString('en-US', {
+                          month: 'long',
+                          day: 'numeric',
+                          year: 'numeric'
+                        });
+                        const timezone = primaryContainer.pod_timezone || date.toLocaleTimeString('en-US', {
+                          timeZoneName: 'short'
+                        }).split(' ').pop() || 'PDT';
+                        return `${formatted} ${timezone}`;
+                      }
+                      return '-';
+                    })()}
+                  </div>
+                </div>
+                
+                {/* International Transportation Service */}
+                {(() => {
+                  let itsCode = null;
+                  if (primaryContainer.ref_numbers) {
+                    try {
+                      const refs = JSON.parse(primaryContainer.ref_numbers);
+                      const refsArray = Array.isArray(refs) ? refs : [primaryContainer.ref_numbers];
+                      // Look for ITS code pattern (e.g., "PRMS Y309")
+                      itsCode = refsArray.find((ref: string) => 
+                        ref && (ref.includes('PRMS') || ref.includes('ITS') || /^[A-Z]{4}\s+[A-Z0-9]+$/i.test(ref.trim()))
+                      );
+                    } catch {}
+                  }
+                  if (itsCode) {
+                    return (
+                      <div className="mt-4">
+                        <div className="flex items-center gap-2 text-sm text-gray-400 mb-1">International Transportation Service</div>
+                        <div className="flex items-center gap-2 text-sm text-gray-400 mb-2">ITS Code</div>
+                        <div className="text-lg font-bold text-white">{itsCode}</div>
+                      </div>
+                    );
+                  }
+                  return null;
+                })()}
+              </div>
+              
               {/* Status with Last Update */}
-              <div className="flex flex-col items-end justify-between">
+              <div className="col-span-1 flex flex-col items-end justify-between">
                 <div className="mb-2">
                   <Badge className="bg-blue-600 text-white text-lg px-4 py-2" data-testid="badge-status">
                     {primaryContainer.status || 'completed'}
@@ -438,7 +603,7 @@ export default function ShipmentDetail() {
                 </div>
                 <div className="bg-black/50 backdrop-blur-sm rounded-lg px-3 py-2">
                   <p className="text-xs text-gray-300">
-                    {primaryContainer.shipping_line_name ? `${primaryContainer.shipping_line_scac} ${primaryContainer.shipping_line_name}` : 'Shipping Line'}
+                    {formatSteamshipLine(primaryContainer.shipping_line_name, primaryContainer.shipping_line_scac)}
                   </p>
                 </div>
               </div>

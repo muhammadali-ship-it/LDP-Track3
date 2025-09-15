@@ -152,6 +152,76 @@ export default function ContainerTracking() {
     };
   };
 
+  // Steamship line formatter - formats carrier name with SCAC code
+  const formatSteamshipLine = (shippingLineName: string | null, scacCode: string | null) => {
+    // Carrier name to proper display name mapping
+    const carrierDisplayNames: { [key: string]: string } = {
+      'COSCO': 'Cosco Line',
+      'OOCL': 'OOCL',
+      'Evergreen': 'Evergreen Line',
+      'Maersk': 'Maersk Line',
+      'MSC': 'MSC',
+      'CMA CGM': 'CMA CGM',
+      'ONE': 'Ocean Network Express',
+      'Yang Ming': 'Yang Ming Line',
+      'Hapag-Lloyd': 'Hapag-Lloyd',
+      'HMM': 'HMM',
+      'ZIM': 'Zim Line',
+      'PIL': 'PIL',
+      'Wan Hai': 'Wan Hai Lines',
+      'IRISL': 'IRISL'
+    };
+
+    // If we have a shipping line name, check if it needs formatting
+    if (shippingLineName) {
+      // Clean the shipping line name
+      const cleanName = shippingLineName.trim();
+      
+      // Find the proper display name
+      let displayName = cleanName;
+      for (const [key, value] of Object.entries(carrierDisplayNames)) {
+        if (cleanName.toUpperCase().includes(key.toUpperCase())) {
+          displayName = value;
+          break;
+        }
+      }
+      
+      // If we have a SCAC code, append it
+      if (scacCode && scacCode.trim()) {
+        return `${displayName} ${scacCode.toUpperCase()}`;
+      }
+      return displayName;
+    }
+    
+    // If we only have SCAC code
+    if (scacCode) {
+      // Map SCAC to carrier name
+      const scacToCarrier: { [key: string]: string } = {
+        'COSU': 'Cosco Line',
+        'OOIL': 'OOCL',
+        'OOLU': 'OOCL',
+        'EGLV': 'Evergreen Line',
+        'MAEU': 'Maersk Line',
+        'MSCU': 'MSC',
+        'CMDU': 'CMA CGM',
+        'ONEY': 'Ocean Network Express',
+        'YMLU': 'Yang Ming Line',
+        'HLCU': 'Hapag-Lloyd',
+        'HDMU': 'HMM',
+        'ZIMU': 'Zim Line',
+        'PILU': 'PIL',
+        'WHLU': 'Wan Hai Lines',
+        'IRSL': 'IRISL'
+      };
+      
+      const scacUpper = scacCode.toUpperCase();
+      const carrierName = scacToCarrier[scacUpper] || scacCode;
+      return `${carrierName} ${scacUpper}`;
+    }
+    
+    return '-';
+  };
+
   const getEventIcon = (eventType: string) => {
     const type = eventType?.toLowerCase() || '';
     if (type.includes('vessel') && type.includes('depart')) return '🚢';
@@ -535,9 +605,10 @@ export default function ContainerTracking() {
                   <div>
                     <p className="text-gray-400 text-xs mb-1">Steamship Line</p>
                     <p className="text-white text-sm font-medium">
-                      {selectedShipment.shipping_line_name ? (
-                        `${selectedShipment.shipping_line_name} ${selectedShipment.containers.length > 0 && selectedShipment.containers[0]?.shipping_line_scac || 'OOCL'}`
-                      ) : 'N/A'}
+                      {formatSteamshipLine(
+                        selectedShipment.shipping_line_name, 
+                        selectedShipment.containers.length > 0 ? selectedShipment.containers[0]?.shipping_line_scac : null
+                      )}
                     </p>
                   </div>
                   <div>
