@@ -37,25 +37,7 @@ export default function ContainerTracking() {
     queryKey: ['/api/containers'],
   });
 
-  // Fetch shipments data to get reference numbers
-  const { data: shipmentsData = [] } = useQuery({
-    queryKey: ['/api/shipments-data'],
-    queryFn: async () => {
-      const response = await fetch('/api/admin/shipments');
-      if (!response.ok) {
-        throw new Error('Failed to fetch shipments');
-      }
-      return response.json();
-    },
-  });
-
-  // Create a mapping of shipments by ID for quick lookup
-  const shipmentsById = (shipmentsData as any[]).reduce((acc: any, shipment: any) => {
-    if (shipment.id) {
-      acc[shipment.id] = shipment;
-    }
-    return acc;
-  }, {});
+  // No need to fetch separate shipments data - containers already have reference_numbers
 
   // Group containers by Shipment number for nested view
   const groupedContainers = (containers as any[]).reduce((acc: any, container: any) => {
@@ -73,9 +55,6 @@ export default function ContainerTracking() {
         }
       }
       
-      // Get shipment data for reference numbers and ETA by shipment_id
-      const shipmentData = shipmentsById[container.shipment_id] || {};
-      
       acc[bol] = {
         bol_number: bol,
         shipment_id: container.shipment_id,
@@ -84,14 +63,14 @@ export default function ContainerTracking() {
         destination_name: container.destination_name,
         pol_port_name: container.pol_port_name,
         pod_port_name: container.pod_port_name,
-        pod_eta_at: shipmentData.eta || container.pod_eta_at || null, // Use shipment ETA first, container as fallback
+        pod_eta_at: container.pod_eta_at || null,
         status: container.status,
         shipping_line_name: container.shipping_line_name,
         equipment_type: container.equipment_type,
         last_free_day_on: container.last_free_day_on,
         pickup_appointment_at: container.pickup_appointment_at,
         available_for_pickup: container.available_for_pickup,
-        reference_numbers: shipmentData.reference_numbers || [], // Add shipment-level reference numbers
+        reference_numbers: container.reference_numbers || [], // Use reference numbers from container API
         containers: []
       };
     }
