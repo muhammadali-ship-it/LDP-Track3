@@ -419,7 +419,44 @@ export function registerRoutes(app: Express): Server {
 
   // Get API logs
   app.get('/api/admin/logs', requireAdmin, (req, res) => {
-    res.json(apiLogs);
+    try {
+      // Safely serialize logs by limiting data size and handling potential errors
+      const safeLogs = apiLogs.map(log => {
+        const safeLog = { ...log };
+        
+        // If there's data, truncate or summarize it to prevent JSON.stringify errors
+        if (safeLog.data) {
+          try {
+            const dataStr = JSON.stringify(safeLog.data);
+            if (dataStr.length > 10000) { // If data is too large (>10KB)
+              safeLog.data = {
+                _truncated: true,
+                _originalSize: dataStr.length,
+                _summary: typeof safeLog.data === 'object' && safeLog.data !== null 
+                  ? `Object with ${Object.keys(safeLog.data).length} keys`
+                  : `Large ${typeof safeLog.data} (${dataStr.length} chars)`
+              };
+            }
+          } catch (err) {
+            // If the data can't be stringified, replace it with a safe summary
+            safeLog.data = {
+              _error: 'Data could not be serialized',
+              _type: typeof safeLog.data
+            };
+          }
+        }
+        
+        return safeLog;
+      });
+      
+      res.json(safeLogs);
+    } catch (error) {
+      console.error('Error serializing logs:', error);
+      res.status(500).json({ 
+        error: 'Failed to retrieve logs', 
+        message: 'Log data is too large or contains circular references' 
+      });
+    }
   });
   
   // Clear all container data
