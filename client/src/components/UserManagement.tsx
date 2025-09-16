@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -157,18 +157,6 @@ export default function UserManagement() {
     }
   });
 
-  // Fetch user tags when editing
-  const { data: userTags = [] } = useQuery({
-    queryKey: editingUserTags ? [`/api/admin/users/${editingUserTags.id}/tags`] : ['no-user'],
-    enabled: !!editingUserTags,
-  });
-
-  // Set selected tags when user tags are loaded
-  useState(() => {
-    if (userTags && userTags.length > 0) {
-      setSelectedTags(userTags.map((tag: any) => tag.id));
-    }
-  });
 
   const handleAddUser = () => {
     createUserMutation.mutate(formData);
@@ -195,12 +183,21 @@ export default function UserManagement() {
     });
   };
 
-  const handleEditUserTags = async (user: any) => {
+  // Fetch user tags query
+  const { data: currentUserTags, isLoading: isLoadingUserTags } = useQuery({
+    queryKey: ['/api/admin/users', editingUserTags?.id, 'tags'],
+    enabled: !!editingUserTags,
+  });
+
+  // Update selectedTags when currentUserTags changes
+  useEffect(() => {
+    if (currentUserTags) {
+      setSelectedTags(currentUserTags.map((tag: any) => tag.id));
+    }
+  }, [currentUserTags]);
+
+  const handleEditUserTags = (user: any) => {
     setEditingUserTags(user);
-    // Fetch current user tags
-    const response = await fetch(`/api/admin/users/${user.id}/tags`);
-    const tags = await response.json();
-    setSelectedTags(tags.map((tag: any) => tag.id));
   };
 
   const handleSaveUserTags = () => {

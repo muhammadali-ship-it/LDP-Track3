@@ -143,18 +143,73 @@ function addLog(entry: LogEntry) {
   console.log(`[${entry.type.toUpperCase()}] ${entry.message}`);
 }
 
+// Simple session storage (in production, use proper sessions with express-session)
+const sessions: Map<string, { userId: string; expiresAt: Date }> = new Map();
+
+// Extend Request type to include user
+declare global {
+  namespace Express {
+    interface Request {
+      user?: { id: string; role: string; email: string };
+    }
+  }
+}
+
+// Helper to get user from session
+async function getUserFromSession(sessionId: string) {
+  const session = sessions.get(sessionId);
+  if (!session || session.expiresAt < new Date()) {
+    sessions.delete(sessionId);
+    return null;
+  }
+  const user = await storage.getUser(session.userId);
+  return user;
+}
+
 // Middleware to check if user is authenticated
-const requireAuth = (req: Request, res: Response, next: Function) => {
-  // For now, we'll allow all requests since auth is not set up
-  // You can add proper authentication later
-  next();
+const requireAuth = async (req: Request, res: Response, next: Function) => {
+  try {
+    const sessionId = req.headers['x-session-id'] as string || req.headers.authorization?.replace('Bearer ', '');
+    if (!sessionId) {
+      return res.status(401).json({ error: 'Authentication required' });
+    }
+    
+    const user = await getUserFromSession(sessionId);
+    if (!user) {
+      return res.status(401).json({ error: 'Invalid or expired session' });
+    }
+    
+    req.user = { id: user.id, role: user.role, email: user.email };
+    next();
+  } catch (error) {
+    console.error('Auth middleware error:', error);
+    res.status(500).json({ error: 'Authentication error' });
+  }
 };
 
 // Middleware to check if user is admin
-const requireAdmin = (req: Request, res: Response, next: Function) => {
-  // For now, we'll allow all requests
-  // You can add proper admin check later
-  next();
+const requireAdmin = async (req: Request, res: Response, next: Function) => {
+  try {
+    const sessionId = req.headers['x-session-id'] as string || req.headers.authorization?.replace('Bearer ', '');
+    if (!sessionId) {
+      return res.status(401).json({ error: 'Authentication required' });
+    }
+    
+    const user = await getUserFromSession(sessionId);
+    if (!user) {
+      return res.status(401).json({ error: 'Invalid or expired session' });
+    }
+    
+    if (user.role !== 'admin') {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+    
+    req.user = { id: user.id, role: user.role, email: user.email };
+    next();
+  } catch (error) {
+    console.error('Admin middleware error:', error);
+    res.status(500).json({ error: 'Authentication error' });
+  }
 };
 
 // Middleware to log API requests
@@ -197,6 +252,98 @@ export function registerRoutes(app: Express): Server {
   app.use(logApiRequest);
   
   // API Routes
+  
+  // Authentication endpoints
+  
+  // Login endpoint (for testing - in production use proper OAuth)
+  app.post('/api/auth/login', async (req, res) => {
+    try {
+      const { email, password } = req.body;
+      
+      // Basic test credentials for development
+      // In production, use proper password hashing and database storage
+      const testCredentials: { [email: string]: { password: string; role?: string } } = {
+        'admin@ldplogistic.com': { password: 'admin123', role: 'admin' },
+        'kundan@ldplogistic.com': { password: 'admin123', role: 'admin' },
+        'user@test.com': { password: 'user123' },
+        'demo@test.com': { password: 'demo123' }
+      };
+      
+      // Check if email exists in test credentials
+      const testUser = testCredentials[email];
+      if (!testUser || testUser.password !== password) {
+        return res.status(401).json({ error: 'Invalid email or password' });
+      }
+      
+      // Get or create user in database
+      let user = await storage.getUserByEmail(email);
+      
+      if (!user) {
+        // Create user with predetermined role
+        user = await storage.createUser({
+          name: email.split('@')[0],
+          email,
+          role: testUser.role || 'user'
+        });
+      } else if (testUser.role && user.role !== testUser.role) {
+        // Update role if it doesn't match test credentials
+        user = await storage.updateUser(user.id, { role: testUser.role });
+      }
+      
+      // Create session
+      const sessionId = Math.random().toString(36).substring(2) + Date.now().toString(36);
+      const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
+      sessions.set(sessionId, { userId: user.id, expiresAt });
+      
+      res.json({ 
+        sessionId,
+        user: {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          role: user.role
+        }
+      });
+    } catch (error) {
+      console.error('Login error:', error);
+      res.status(500).json({ error: 'Login failed' });
+    }
+  });
+  
+  // Logout endpoint
+  app.post('/api/auth/logout', (req, res) => {
+    const sessionId = req.headers['x-session-id'] as string || req.headers.authorization?.replace('Bearer ', '');
+    if (sessionId) {
+      sessions.delete(sessionId);
+    }
+    res.json({ success: true });
+  });
+  
+  // Get current user
+  app.get('/api/user/me', async (req, res) => {
+    try {
+      const sessionId = req.headers['x-session-id'] as string || req.headers.authorization?.replace('Bearer ', '');
+      
+      if (!sessionId) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+      
+      const user = await getUserFromSession(sessionId);
+      if (!user) {
+        return res.status(401).json({ error: 'Session expired' });
+      }
+      
+      res.json({
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role
+      });
+    } catch (error) {
+      console.error('Get user error:', error);
+      res.status(500).json({ error: 'Failed to get user' });
+    }
+  });
   
   // Get API logs
   app.get('/api/admin/logs', requireAdmin, (req, res) => {
@@ -369,7 +516,7 @@ export function registerRoutes(app: Express): Server {
   });
   
   // Get all containers (shipments) - Admin only
-  app.get('/api/admin/containers', async (req, res) => {
+  app.get('/api/admin/containers', requireAdmin, async (req, res) => {
     try {
       const result = await db.execute(sql`
         SELECT DISTINCT 
@@ -693,28 +840,25 @@ export function registerRoutes(app: Express): Server {
   });
   
   // Get containers filtered by user's tags (only truly active shipments)
-  app.get('/api/containers', async (req, res) => {
+  app.get('/api/containers', requireAuth, async (req, res) => {
     try {
-      // Get user ID from query params (in production, this would come from session/auth)
-      const { userId } = req.query;
+      // Use authenticated user from middleware
+      const user = req.user;
       let userTags: string[] = [];
       
-      // If user is specified, get their tags
-      if (userId && typeof userId === 'string') {
-        const user = await storage.getUser(userId);
-        if (user && user.role !== 'admin') {
-          // Get user's assigned tags
-          const tags = await storage.getUserTags(userId);
-          userTags = tags.map(tag => tag.name);
-          
-          // If user has no tags assigned, return empty array
-          if (userTags.length === 0) {
-            console.log(`[API] User ${userId} has no tags assigned, returning empty results`);
-            return res.json([]);
-          }
+      // Apply tag filtering for non-admin users
+      if (user && user.role !== 'admin') {
+        // Get user's assigned tags for non-admin users
+        const tags = await storage.getUserTags(user.id);
+        userTags = tags.map(tag => tag.name);
+        
+        // If user has no tags assigned, return empty array
+        if (userTags.length === 0) {
+          console.log(`[API] User ${user.email} has no tags assigned, returning empty results`);
+          return res.json([]);
         }
-        // Admin users see all containers
       }
+      // Admin users see all containers (userTags remains empty)
       
       // Filter for truly active containers only based on multiple criteria:
       // 1. Not delivered (pod_full_out_at IS NULL)

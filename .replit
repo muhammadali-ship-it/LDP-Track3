@@ -64,10 +64,6 @@ localPort = 40119
 externalPort = 3000
 
 [[ports]]
-localPort = 41525
-externalPort = 6000
-
-[[ports]]
 localPort = 41867
 externalPort = 3003
 
