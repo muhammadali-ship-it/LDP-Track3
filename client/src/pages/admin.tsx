@@ -79,6 +79,13 @@ export default function AdminPanel() {
     refetchInterval: activeSection === 'logs' ? 2000 : false, // Auto-refresh logs every 2 seconds when viewing
   });
 
+  // Fetch dashboard metrics
+  const { data: metrics, isLoading: loadingMetrics } = useQuery({
+    queryKey: ['/api/admin/metrics'],
+    refetchInterval: activeSection === 'dashboard' ? 5000 : false, // Auto-refresh metrics every 5 seconds when viewing dashboard
+    enabled: activeSection === 'dashboard'
+  });
+
   // Clear data mutation
   const clearDataMutation = useMutation({
     mutationFn: async () => {
@@ -414,7 +421,8 @@ export default function AdminPanel() {
   const activeShipments = statusCounts.in_transit || 0;
   const deliveredShipments = statusCounts.delivered || 0;
   const overdueShipments = statusCounts.overdue || 0;
-  const totalContainers = containers.length;
+  const totalContainers = metrics?.totalContainers || containers.length;
+  const totalShipmentsMetric = metrics?.totalShipments || shipments.length;
   const availablePickups = containers.filter((c: any) => c.available_for_pickup).length;
   const uniqueCustomers = [...new Set(containers.map((c: any) => c.customer_name))].length;
 
@@ -938,6 +946,55 @@ export default function AdminPanel() {
           <div className="flex-1 p-6 overflow-y-auto">
             <h2 className="text-2xl font-bold text-white mb-6">Dashboard Overview</h2>
             
+            {/* Webhook Activity Card */}
+            {metrics?.webhookActivity && (
+              <Card className="bg-[#1a1f2e] border-gray-800 mb-6">
+                <CardHeader>
+                  <CardTitle className="text-white flex items-center justify-between">
+                    <span className="flex items-center">
+                      <Activity className="w-5 h-5 mr-2 text-orange-400" />
+                      Webhook Activity (Last 24 Hours)
+                    </span>
+                    <Badge className="bg-orange-600/20 text-orange-400 border-0">
+                      {metrics.webhookActivity.total} events
+                    </Badge>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-3 gap-4 mb-4">
+                    <div className="bg-gray-900/50 p-3 rounded-lg">
+                      <div className="text-2xl font-bold text-green-400">{metrics.webhookActivity.creates}</div>
+                      <div className="text-xs text-gray-400">Created</div>
+                    </div>
+                    <div className="bg-gray-900/50 p-3 rounded-lg">
+                      <div className="text-2xl font-bold text-blue-400">{metrics.webhookActivity.updates}</div>
+                      <div className="text-xs text-gray-400">Updated</div>
+                    </div>
+                    <div className="bg-gray-900/50 p-3 rounded-lg">
+                      <div className="text-2xl font-bold text-purple-400">{metrics.webhookActivity.statusChanges}</div>
+                      <div className="text-xs text-gray-400">Status Changes</div>
+                    </div>
+                  </div>
+                  
+                  {metrics.recentWebhooks && metrics.recentWebhooks.length > 0 && (
+                    <div>
+                      <h4 className="text-sm font-medium text-gray-400 mb-2">Recent Updates</h4>
+                      <div className="space-y-2 max-h-40 overflow-y-auto">
+                        {metrics.recentWebhooks.map((webhook: any, idx: number) => (
+                          <div key={idx} className="flex items-center justify-between p-2 bg-gray-900/30 rounded text-xs">
+                            <span className="text-gray-300">{webhook.message}</span>
+                            <span className="text-gray-500">
+                              {new Date(webhook.timestamp).toLocaleTimeString()}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+
             {/* Stats Cards */}
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
               <Card className="bg-[#1a1f2e] border-gray-800">
@@ -961,7 +1018,7 @@ export default function AdminPanel() {
                     </div>
                     <Activity className="w-4 h-4 text-green-400" />
                   </div>
-                  <div className="text-2xl font-bold text-white">{shipments.length}</div>
+                  <div className="text-2xl font-bold text-white">{totalShipmentsMetric}</div>
                   <div className="text-sm text-gray-400 mt-1">Total Shipments</div>
                 </CardContent>
               </Card>
@@ -983,12 +1040,12 @@ export default function AdminPanel() {
                 <CardContent className="p-6">
                   <div className="flex items-center justify-between mb-4">
                     <div className="w-12 h-12 rounded-lg bg-orange-600/20 flex items-center justify-center">
-                      <Users className="w-6 h-6 text-orange-400" />
+                      <RefreshCw className="w-6 h-6 text-orange-400" />
                     </div>
                     <BarChart3 className="w-4 h-4 text-blue-400" />
                   </div>
-                  <div className="text-2xl font-bold text-white">{uniqueCustomers}</div>
-                  <div className="text-sm text-gray-400 mt-1">Customers</div>
+                  <div className="text-2xl font-bold text-white">{metrics?.recentlyUpdatedShipments || 0}</div>
+                  <div className="text-sm text-gray-400 mt-1">Recently Updated</div>
                 </CardContent>
               </Card>
             </div>
