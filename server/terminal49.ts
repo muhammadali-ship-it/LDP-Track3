@@ -830,7 +830,7 @@ export class Terminal49Client {
                 status, equipment_type, available_for_pickup,
                 last_free_day_on, pickup_appointment_at, pod_discharged_at,
                 pod_full_out_at, empty_terminated_at, pod_eta_at, pod_ata_at,
-                created_at_original, updated_at_original
+                created_at_original
               ) VALUES (
                 ${containerId},
                 ${shipmentId},
@@ -899,7 +899,7 @@ export class Terminal49Client {
               
               await db.execute(sql`
                 UPDATE containers 
-                SET ${sql.join(setClauses, sql`, `)}, updated_at_original = NOW()
+                SET ${sql.join(setClauses, sql`, `)}
                 WHERE id = ${containerId}
               `);
               
@@ -967,7 +967,7 @@ export class Terminal49Client {
             if (vesselStatus) {
               await db.execute(sql`
                 UPDATE containers 
-                SET status = ${vesselStatus}, updated_at_original = NOW()
+                SET status = ${vesselStatus}
                 WHERE id = ${containerId}
               `);
               console.log(`Updated container ${containerId} status to: ${vesselStatus}`);
