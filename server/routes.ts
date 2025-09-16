@@ -695,83 +695,174 @@ export function registerRoutes(app: Express): Server {
   // Get containers filtered by user's tags (only truly active shipments)
   app.get('/api/containers', async (req, res) => {
     try {
+      // Get user ID from query params (in production, this would come from session/auth)
+      const { userId } = req.query;
+      let userTags: string[] = [];
+      
+      // If user is specified, get their tags
+      if (userId && typeof userId === 'string') {
+        const user = await storage.getUser(userId);
+        if (user && user.role !== 'admin') {
+          // Get user's assigned tags
+          const tags = await storage.getUserTags(userId);
+          userTags = tags.map(tag => tag.name);
+          
+          // If user has no tags assigned, return empty array
+          if (userTags.length === 0) {
+            console.log(`[API] User ${userId} has no tags assigned, returning empty results`);
+            return res.json([]);
+          }
+        }
+        // Admin users see all containers
+      }
+      
       // Filter for truly active containers only based on multiple criteria:
       // 1. Not delivered (pod_full_out_at IS NULL)
       // 2. Has recent activity OR future ETA
       // 3. Exclude old arrivals (more than 14 days ago)
-      const result = await db.execute(sql`
-        WITH active_containers AS (
-          SELECT DISTINCT 
-            c.id,
-            c.shipment_id,
-            c.bol_number,
-            c.container_number,
-            c.customer_name,
-            c.tags,
-            c.shipping_line_name,
-            c.pol_port_name,
-            c.pod_port_name,
-            c.destination_name,
-            c.pod_eta_at,
-            c.status,
-            c.equipment_type,
-            c.last_free_day_on,
-            c.pickup_appointment_at,
-            c.available_for_pickup,
-            c.pod_ata_at,
-            c.holds_at_pod_terminal,
-            s.reference_numbers,
-            MAX(ce.timestamp) as last_event
-          FROM containers c
-          LEFT JOIN container_events ce ON ce.container_id = c.id
-          LEFT JOIN shipments s ON c.shipment_id = s.id
-          WHERE c.tags IS NOT NULL
-            AND c.pod_full_out_at IS NULL
-            AND c.empty_terminated_at IS NULL
-          GROUP BY c.id, c.shipment_id, c.bol_number, c.container_number, c.customer_name,
-                   c.tags, c.shipping_line_name, c.pol_port_name, c.pod_port_name,
-                   c.destination_name, c.pod_eta_at, c.status, c.equipment_type,
-                   c.last_free_day_on, c.pickup_appointment_at, c.available_for_pickup, c.pod_ata_at,
-                   c.holds_at_pod_terminal, s.reference_numbers
-        )
-        SELECT 
-          id,
-          shipment_id,
-          bol_number,
-          container_number,
-          customer_name,
-          tags,
-          shipping_line_name,
-          pol_port_name,
-          pod_port_name,
-          destination_name,
-          pod_eta_at,
-          status,
-          equipment_type,
-          last_free_day_on,
-          pickup_appointment_at,
-          available_for_pickup,
-          holds_at_pod_terminal,
-          reference_numbers
-        FROM active_containers
-        WHERE (
-          -- Not yet arrived at destination
-          pod_ata_at IS NULL
-          OR
-          -- Arrived within last 30 days (more lenient to match Terminal49)
-          (pod_ata_at IS NOT NULL AND pod_ata_at::timestamp > NOW() - INTERVAL '30 days')
-          OR
-          -- Has future ETA (still expected)
-          (pod_eta_at IS NOT NULL AND pod_eta_at::timestamp > NOW())
-          OR
-          -- Has recent events (within 60 days - more lenient)
-          (last_event IS NOT NULL AND last_event::timestamp > NOW() - INTERVAL '60 days')
-        )
-        ORDER BY pod_eta_at DESC
-        LIMIT 200
-      `);
+      // 4. Filter by user tags if applicable
+      let query;
       
-      console.log(`[API] Returning ${result.rows.length} truly active containers`);
+      if (userTags.length > 0) {
+        // Build tag filter conditions for user-specific query
+        const tagConditions = userTags.map(tag => `c.tags LIKE '%${tag}%'`).join(' OR ');
+        
+        query = `
+          WITH active_containers AS (
+            SELECT DISTINCT 
+              c.id,
+              c.shipment_id,
+              c.bol_number,
+              c.container_number,
+              c.customer_name,
+              c.tags,
+              c.shipping_line_name,
+              c.pol_port_name,
+              c.pod_port_name,
+              c.destination_name,
+              c.pod_eta_at,
+              c.status,
+              c.equipment_type,
+              c.last_free_day_on,
+              c.pickup_appointment_at,
+              c.available_for_pickup,
+              c.pod_ata_at,
+              c.holds_at_pod_terminal,
+              s.reference_numbers,
+              MAX(ce.timestamp) as last_event
+            FROM containers c
+            LEFT JOIN container_events ce ON ce.container_id = c.id
+            LEFT JOIN shipments s ON c.shipment_id = s.id
+            WHERE c.tags IS NOT NULL
+              AND c.pod_full_out_at IS NULL
+              AND c.empty_terminated_at IS NULL
+              AND (${tagConditions})
+            GROUP BY c.id, c.shipment_id, c.bol_number, c.container_number, c.customer_name,
+                     c.tags, c.shipping_line_name, c.pol_port_name, c.pod_port_name,
+                     c.destination_name, c.pod_eta_at, c.status, c.equipment_type,
+                     c.last_free_day_on, c.pickup_appointment_at, c.available_for_pickup, c.pod_ata_at,
+                     c.holds_at_pod_terminal, s.reference_numbers
+          )
+          SELECT 
+            id,
+            shipment_id,
+            bol_number,
+            container_number,
+            customer_name,
+            tags,
+            shipping_line_name,
+            pol_port_name,
+            pod_port_name,
+            destination_name,
+            pod_eta_at,
+            status,
+            equipment_type,
+            last_free_day_on,
+            pickup_appointment_at,
+            available_for_pickup,
+            holds_at_pod_terminal,
+            reference_numbers
+          FROM active_containers
+          WHERE (
+            pod_ata_at IS NULL
+            OR (pod_ata_at IS NOT NULL AND pod_ata_at::timestamp > NOW() - INTERVAL '30 days')
+            OR (pod_eta_at IS NOT NULL AND pod_eta_at::timestamp > NOW())
+            OR (last_event IS NOT NULL AND last_event::timestamp > NOW() - INTERVAL '60 days')
+          )
+          ORDER BY pod_eta_at DESC
+          LIMIT 200
+        `;
+      } else {
+        // No tag filtering needed (admin or no user specified)
+        query = `
+          WITH active_containers AS (
+            SELECT DISTINCT 
+              c.id,
+              c.shipment_id,
+              c.bol_number,
+              c.container_number,
+              c.customer_name,
+              c.tags,
+              c.shipping_line_name,
+              c.pol_port_name,
+              c.pod_port_name,
+              c.destination_name,
+              c.pod_eta_at,
+              c.status,
+              c.equipment_type,
+              c.last_free_day_on,
+              c.pickup_appointment_at,
+              c.available_for_pickup,
+              c.pod_ata_at,
+              c.holds_at_pod_terminal,
+              s.reference_numbers,
+              MAX(ce.timestamp) as last_event
+            FROM containers c
+            LEFT JOIN container_events ce ON ce.container_id = c.id
+            LEFT JOIN shipments s ON c.shipment_id = s.id
+            WHERE c.tags IS NOT NULL
+              AND c.pod_full_out_at IS NULL
+              AND c.empty_terminated_at IS NULL
+            GROUP BY c.id, c.shipment_id, c.bol_number, c.container_number, c.customer_name,
+                     c.tags, c.shipping_line_name, c.pol_port_name, c.pod_port_name,
+                     c.destination_name, c.pod_eta_at, c.status, c.equipment_type,
+                     c.last_free_day_on, c.pickup_appointment_at, c.available_for_pickup, c.pod_ata_at,
+                     c.holds_at_pod_terminal, s.reference_numbers
+          )
+          SELECT 
+            id,
+            shipment_id,
+            bol_number,
+            container_number,
+            customer_name,
+            tags,
+            shipping_line_name,
+            pol_port_name,
+            pod_port_name,
+            destination_name,
+            pod_eta_at,
+            status,
+            equipment_type,
+            last_free_day_on,
+            pickup_appointment_at,
+            available_for_pickup,
+            holds_at_pod_terminal,
+            reference_numbers
+          FROM active_containers
+          WHERE (
+            pod_ata_at IS NULL
+            OR (pod_ata_at IS NOT NULL AND pod_ata_at::timestamp > NOW() - INTERVAL '30 days')
+            OR (pod_eta_at IS NOT NULL AND pod_eta_at::timestamp > NOW())
+            OR (last_event IS NOT NULL AND last_event::timestamp > NOW() - INTERVAL '60 days')
+          )
+          ORDER BY pod_eta_at DESC
+          LIMIT 200
+        `;
+      }
+      
+      const result = await db.execute(sql.raw(query));
+      
+      console.log(`[API] Returning ${result.rows.length} containers${userTags.length > 0 ? ' (filtered by user tags)' : ''}`);
       res.json(result.rows);
     } catch (error) {
       console.error('Error fetching containers:', error);
