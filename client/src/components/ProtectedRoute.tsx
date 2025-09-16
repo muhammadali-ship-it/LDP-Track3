@@ -5,10 +5,9 @@ import { useLocation } from "wouter";
 interface ProtectedRouteProps {
   children: React.ReactNode;
   requireAdmin?: boolean;
-  excludeAdmin?: boolean;
 }
 
-export default function ProtectedRoute({ children, requireAdmin = false, excludeAdmin = false }: ProtectedRouteProps) {
+export default function ProtectedRoute({ children, requireAdmin = false }: ProtectedRouteProps) {
   const { isAuthenticated, isAdmin, isLoading } = useAuth();
   const [, setLocation] = useLocation();
 
@@ -20,16 +19,16 @@ export default function ProtectedRoute({ children, requireAdmin = false, exclude
       }
       
       if (requireAdmin && !isAdmin) {
+        // Show a toast message before redirecting non-admin users
+        if (window.location.pathname.includes('/admin')) {
+          // Store a message in localStorage to show on login page
+          localStorage.setItem('access_denied_message', 'Admin access required. Please contact your administrator.');
+        }
         setLocation('/login');
         return;
       }
-      
-      if (excludeAdmin && isAdmin) {
-        setLocation('/admin');
-        return;
-      }
     }
-  }, [isLoading, isAuthenticated, isAdmin, requireAdmin, excludeAdmin, setLocation]);
+  }, [isLoading, isAuthenticated, isAdmin, requireAdmin, setLocation]);
 
   // Show loading state while checking authentication
   if (isLoading) {
@@ -43,9 +42,9 @@ export default function ProtectedRoute({ children, requireAdmin = false, exclude
     );
   }
 
-  // Don't render anything if user is not authenticated or not admin (when required) or admin (when excluded)
+  // Don't render anything if user is not authenticated or not admin (when required)
   // The useEffect will handle the redirect
-  if (!isAuthenticated || (requireAdmin && !isAdmin) || (excludeAdmin && isAdmin)) {
+  if (!isAuthenticated || (requireAdmin && !isAdmin)) {
     return null;
   }
 

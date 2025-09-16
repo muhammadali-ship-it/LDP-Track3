@@ -55,7 +55,7 @@ export default function AdminPanel() {
   const [selectedShipment, setSelectedShipment] = useState<any>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
-  const [activeSection, setActiveSection] = useState<"dashboard" | "shipments" | "users" | "logs" | "settings">("dashboard");
+  const [activeSection, setActiveSection] = useState<"dashboard" | "containers" | "shipments" | "users" | "logs" | "settings">("dashboard");
   const [isImporting, setIsImporting] = useState(false);
   const [isClearing, setIsClearing] = useState(false);
   const [filterStatus, setFilterStatus] = useState("all");
@@ -94,6 +94,7 @@ export default function AdminPanel() {
     refetchInterval: activeSection === 'dashboard' ? 5000 : false, // Auto-refresh metrics every 5 seconds when viewing dashboard
     enabled: isAuthenticated && activeSection === 'dashboard', // Only fetch when authenticated and viewing dashboard
   });
+
 
   // Clear data mutation
   const clearDataMutation = useMutation({
@@ -433,7 +434,7 @@ export default function AdminPanel() {
   const totalContainers = metrics?.totalContainers || containers.length;
   const totalShipmentsMetric = metrics?.totalShipments || shipments.length;
   const availablePickups = containers.filter((c: any) => c.available_for_pickup).length;
-  const uniqueCustomers = [...new Set(containers.map((c: any) => c.customer_name))].length;
+  const uniqueCustomers = Array.from(new Set(containers.map((c: any) => c.customer_name))).length;
 
   // Login handler
   const handleLogin = async () => {
@@ -577,6 +578,18 @@ export default function AdminPanel() {
               <span>Dashboard</span>
             </button>
             
+            
+            <button
+              onClick={() => setActiveSection("containers")}
+              className={`w-full flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors ${
+                activeSection === "containers" 
+                  ? "bg-orange-600/20 text-orange-400" 
+                  : "text-gray-400 hover:bg-gray-800 hover:text-white"
+              }`}
+            >
+              <ContainerIcon className="w-5 h-5" />
+              <span>Container Tracking</span>
+            </button>
             
             <button
               onClick={() => setActiveSection("shipments")}
@@ -1402,9 +1415,19 @@ export default function AdminPanel() {
                       {/* Map */}
                       <div className="mb-6">
                         <ShipmentMap
-                          origin={{ lat: 0, lng: 0, name: selectedShipment.pol_port_name || "Origin" }}
-                          destination={{ lat: 0, lng: 0, name: selectedShipment.pod_port_name || "Destination" }}
-                          currentLocation={{ lat: 0, lng: 0 }}
+                          shipment={selectedShipment}
+                          route={{
+                            ports: [
+                              {
+                                name: selectedShipment.pol_port_name || "Origin",
+                                type: 'origin'
+                              },
+                              {
+                                name: selectedShipment.pod_port_name || "Destination",
+                                type: 'destination'
+                              }
+                            ]
+                          }}
                         />
                       </div>
 
