@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
   Package, 
   ChevronRight,
@@ -14,30 +16,41 @@ import {
   Filter,
   RefreshCw,
   Eye,
-  TrendingUp,
   Activity,
   Clock,
   Truck,
   Container as ContainerIcon,
-  BarChart3,
-  Anchor,
-  Navigation,
-  Download
+  Download,
+  ArrowLeft
 } from "lucide-react";
 import ShipmentMap from "@/components/ShipmentMap";
 import AllEvents from "@/components/AllEvents";
+import { 
+  formatSteamshipLine, 
+  getStatusColor, 
+  formatDate, 
+  formatETADate,
+  getLastUpdateInfo 
+} from "@/lib/shipment-utils";
 
 export default function ContainerTracking() {
   const [selectedShipment, setSelectedShipment] = useState<any>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState("all");
+  const [activeTab, setActiveTab] = useState('events');
 
   // Fetch containers data (authentication is handled by ProtectedRoute wrapper)
   const { data: containers = [], isLoading, refetch } = useQuery({
     queryKey: ['/api/containers'],
   });
 
-  // No need to fetch separate shipments data - containers already have reference_numbers
+  // Fetch events for selected shipment
+  const { data: eventsData } = useQuery({
+    queryKey: ['/api/shipments', selectedShipment?.shipment_id],
+    enabled: !!selectedShipment?.shipment_id,
+  });
+  
+  const events = (eventsData as any)?.events || [];
 
   // Group containers by Shipment number for nested view
   const groupedContainers = (containers as any[]).reduce((acc: any, container: any) => {
@@ -127,14 +140,6 @@ export default function ContainerTracking() {
   const totalContainers = (containers as any[]).length;
   const availablePickups = (containers as any[]).filter((c: any) => c.available_for_pickup).length;
 
-  const formatDate = (dateString: string | null) => {
-    if (!dateString) return 'N/A';
-    return new Date(dateString).toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric'
-    });
-  };
 
   const formatEventDate = (dateString: string | null) => {
     if (!dateString) return 'N/A';
@@ -153,75 +158,6 @@ export default function ContainerTracking() {
     };
   };
 
-  // Steamship line formatter - formats carrier name with SCAC code
-  const formatSteamshipLine = (shippingLineName: string | null, scacCode: string | null) => {
-    // Carrier name to proper display name mapping
-    const carrierDisplayNames: { [key: string]: string } = {
-      'COSCO': 'Cosco Line',
-      'OOCL': 'OOCL',
-      'Evergreen': 'Evergreen Line',
-      'Maersk': 'Maersk Line',
-      'MSC': 'MSC',
-      'CMA CGM': 'CMA CGM',
-      'ONE': 'Ocean Network Express',
-      'Yang Ming': 'Yang Ming Line',
-      'Hapag-Lloyd': 'Hapag-Lloyd',
-      'HMM': 'HMM',
-      'ZIM': 'Zim Line',
-      'PIL': 'PIL',
-      'Wan Hai': 'Wan Hai Lines',
-      'IRISL': 'IRISL'
-    };
-
-    // If we have a shipping line name, check if it needs formatting
-    if (shippingLineName) {
-      // Clean the shipping line name
-      const cleanName = shippingLineName.trim();
-      
-      // Find the proper display name
-      let displayName = cleanName;
-      for (const [key, value] of Object.entries(carrierDisplayNames)) {
-        if (cleanName.toUpperCase().includes(key.toUpperCase())) {
-          displayName = value;
-          break;
-        }
-      }
-      
-      // If we have a SCAC code, append it
-      if (scacCode && scacCode.trim()) {
-        return `${displayName} ${scacCode.toUpperCase()}`;
-      }
-      return displayName;
-    }
-    
-    // If we only have SCAC code
-    if (scacCode) {
-      // Map SCAC to carrier name
-      const scacToCarrier: { [key: string]: string } = {
-        'COSU': 'Cosco Line',
-        'OOIL': 'OOCL',
-        'OOLU': 'OOCL',
-        'EGLV': 'Evergreen Line',
-        'MAEU': 'Maersk Line',
-        'MSCU': 'MSC',
-        'CMDU': 'CMA CGM',
-        'ONEY': 'Ocean Network Express',
-        'YMLU': 'Yang Ming Line',
-        'HLCU': 'Hapag-Lloyd',
-        'HDMU': 'HMM',
-        'ZIMU': 'Zim Line',
-        'PILU': 'PIL',
-        'WHLU': 'Wan Hai Lines',
-        'IRSL': 'IRISL'
-      };
-      
-      const scacUpper = scacCode.toUpperCase();
-      const carrierName = scacToCarrier[scacUpper] || scacCode;
-      return `${carrierName} ${scacUpper}`;
-    }
-    
-    return '-';
-  };
 
   const getEventIcon = (eventType: string) => {
     const type = eventType?.toLowerCase() || '';
@@ -232,22 +168,6 @@ export default function ContainerTracking() {
     return '📦';
   };
 
-  const getStatusColor = (status: string | null) => {
-    switch(status?.toLowerCase()) {
-      case 'active': 
-      case 'in transit':
-      case 'on ship': return 'text-green-400 bg-green-400/10';
-      case 'completed': 
-      case 'delivered':
-      case 'discharged': return 'text-blue-400 bg-blue-400/10';
-      case 'hold': 
-      case 'on hold': return 'text-yellow-400 bg-yellow-400/10';
-      case 'cancelled': return 'text-red-400 bg-red-400/10';
-      case 'available':
-      case 'ready for pickup': return 'text-purple-400 bg-purple-400/10';
-      default: return 'text-gray-400 bg-gray-400/10';
-    }
-  };
 
   const getStatusIcon = (status: string | null) => {
     switch(status?.toLowerCase()) {
@@ -330,116 +250,69 @@ export default function ContainerTracking() {
   return (
     <div className="min-h-screen bg-[#0f1419]">
       {/* Header */}
-      <div className="bg-[#1a1f2e] border-b border-gray-800">
-        <div className="px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-3">
-              <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-blue-600 to-purple-600 flex items-center justify-center">
-                <ContainerIcon className="w-6 h-6 text-white" />
+      <div className="bg-[#0f1419] border-b border-gray-800">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="py-6">
+            <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center space-x-3">
+                <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-blue-600 to-purple-600 flex items-center justify-center">
+                  <ContainerIcon className="w-6 h-6 text-white" />
+                </div>
+                <div>
+                  <h1 className="text-xl font-bold text-white">Container Tracking</h1>
+                  <p className="text-xs text-gray-400">Live shipment monitoring</p>
+                </div>
               </div>
-              <div>
-                <h1 className="text-xl font-bold text-white">Container Tracking</h1>
-                <p className="text-xs text-gray-400">Live shipment monitoring</p>
+              <div className="flex items-center space-x-4">
+                <Button 
+                  onClick={handleExportCSV} 
+                  disabled={isExporting}
+                  size="sm"
+                  className="bg-gray-800 hover:bg-gray-700 text-gray-400 hover:text-white border border-gray-700 disabled:opacity-50"
+                >
+                  {isExporting ? (
+                    <>
+                      <RefreshCw className="w-3 h-3 mr-2 animate-spin" />
+                      Exporting...
+                    </>
+                  ) : (
+                    <>
+                      <Download className="w-3 h-3 mr-2" />
+                      Export CSV
+                    </>
+                  )}
+                </Button>
+                <Button 
+                  onClick={() => refetch()} 
+                  size="sm"
+                  className="bg-gray-800 hover:bg-gray-700 text-gray-400 hover:text-white border border-gray-700"
+                >
+                  <RefreshCw className="w-3 h-3 mr-2" />
+                  Refresh
+                </Button>
               </div>
             </div>
-            <div className="flex items-center space-x-4">
-              <Button 
-                onClick={handleExportCSV} 
-                disabled={isExporting}
-                size="sm"
-                className="bg-[#0f1419] hover:bg-gray-900 text-gray-400 hover:text-white border border-gray-700 disabled:opacity-50"
-              >
-                {isExporting ? (
-                  <>
-                    <RefreshCw className="w-3 h-3 mr-2 animate-spin" />
-                    Exporting...
-                  </>
-                ) : (
-                  <>
-                    <Download className="w-3 h-3 mr-2" />
-                    Export CSV
-                  </>
-                )}
-              </Button>
-              <Button 
-                onClick={() => refetch()} 
-                size="sm"
-                className="bg-[#0f1419] hover:bg-gray-900 text-gray-400 hover:text-white border border-gray-700"
-              >
-                <RefreshCw className="w-3 h-3 mr-2" />
-                Refresh
-              </Button>
-              <a href="/admin" className="text-gray-400 hover:text-white transition-colors text-sm">
-                Admin
-              </a>
-              <a href="/" className="text-gray-400 hover:text-white transition-colors text-sm">
-                Home
-              </a>
-            </div>
-          </div>
-        </div>
-      </div>
 
-      {/* Stats Bar */}
-      <div className="bg-[#1a1f2e] border-b border-gray-800 px-6 py-4">
-        <div className="grid grid-cols-6 gap-4">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-lg bg-purple-600/20 flex items-center justify-center">
-              <Package className="w-5 h-5 text-purple-400" />
-            </div>
-            <div>
-              <div className="text-lg font-bold text-white">{totalContainers}</div>
-              <div className="text-xs text-gray-400">Total Containers</div>
-            </div>
-          </div>
-          
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-lg bg-gray-600/20 flex items-center justify-center">
-              <Ship className="w-5 h-5 text-gray-400" />
-            </div>
-            <div>
-              <div className="text-lg font-bold text-white">{shipments.length}</div>
-              <div className="text-xs text-gray-400">Total Shipments</div>
-            </div>
-          </div>
-          
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-lg bg-green-600/20 flex items-center justify-center">
-              <Activity className="w-5 h-5 text-green-400" />
-            </div>
-            <div>
-              <div className="text-lg font-bold text-white">{activeShipments}</div>
-              <div className="text-xs text-gray-400">In Transit</div>
-            </div>
-          </div>
-          
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-lg bg-blue-600/20 flex items-center justify-center">
-              <Package className="w-5 h-5 text-blue-400" />
-            </div>
-            <div>
-              <div className="text-lg font-bold text-white">{deliveredShipments}</div>
-              <div className="text-xs text-gray-400">Delivered</div>
-            </div>
-          </div>
-          
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-lg bg-red-600/20 flex items-center justify-center">
-              <Clock className="w-5 h-5 text-red-400" />
-            </div>
-            <div>
-              <div className="text-lg font-bold text-white">{overdueShipments}</div>
-              <div className="text-xs text-gray-400">Overdue</div>
-            </div>
-          </div>
-          
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-lg bg-orange-600/20 flex items-center justify-center">
-              <Truck className="w-5 h-5 text-orange-400" />
-            </div>
-            <div>
-              <div className="text-lg font-bold text-white">{availablePickups}</div>
-              <div className="text-xs text-gray-400">Available for Pickup</div>
+            {/* KPI Chips - Replace stats bar with compact chips */}
+            <div className="flex flex-wrap gap-3 mb-6">
+              <Badge className="bg-purple-600/20 text-purple-400 border-purple-600/30 px-3 py-1">
+                {totalContainers} Containers
+              </Badge>
+              <Badge className="bg-gray-600/20 text-gray-400 border-gray-600/30 px-3 py-1">
+                {shipments.length} Shipments
+              </Badge>
+              <Badge className="bg-green-600/20 text-green-400 border-green-600/30 px-3 py-1">
+                {activeShipments} In Transit
+              </Badge>
+              <Badge className="bg-blue-600/20 text-blue-400 border-blue-600/30 px-3 py-1">
+                {deliveredShipments} Delivered
+              </Badge>
+              <Badge className="bg-red-600/20 text-red-400 border-red-600/30 px-3 py-1">
+                {overdueShipments} Overdue
+              </Badge>
+              <Badge className="bg-orange-600/20 text-orange-400 border-orange-600/30 px-3 py-1">
+                {availablePickups} Available
+              </Badge>
             </div>
           </div>
         </div>
@@ -553,125 +426,102 @@ export default function ContainerTracking() {
         {/* Main Content Area */}
         <div className="flex-1 bg-[#0f1419] overflow-y-auto">
           {selectedShipment ? (
-            <div className="p-6">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+              
               {/* Terminal49 Style Shipment Header */}
               <div className="mb-6">
-                <div className="flex items-center justify-between mb-4">
-                  <h2 className="text-2xl font-bold text-white">Shipment Details</h2>
-                  <Badge className={`${getStatusColor(selectedShipment.status)} border-0`}>
-                    {selectedShipment.status || 'pending'}
-                  </Badge>
-                </div>
-                <div className="text-gray-400 text-sm mb-2">
-                  <span>Shipment: {selectedShipment.bol_number}</span>
-                  {(() => {
-                    // Get reference numbers for display after shipment number
-                    let allRefs: string[] = [];
-                    
-                    // Get shipment-level reference numbers
-                    if (selectedShipment.reference_numbers && Array.isArray(selectedShipment.reference_numbers)) {
-                      allRefs = [...allRefs, ...selectedShipment.reference_numbers];
-                    }
-                    
-                    // Get container-level reference numbers
-                    selectedShipment.containers.forEach((container: any) => {
-                      if (container.ref_numbers) {
-                        try {
-                          const containerRefs = JSON.parse(container.ref_numbers);
-                          if (Array.isArray(containerRefs)) {
-                            allRefs = [...allRefs, ...containerRefs];
-                          } else if (container.ref_numbers !== '[]') {
-                            allRefs.push(container.ref_numbers);
-                          }
-                        } catch {
-                          if (container.ref_numbers && container.ref_numbers !== '[]') {
-                            allRefs.push(container.ref_numbers);
-                          }
-                        }
-                      }
-                    });
-                    
-                    // Remove duplicates and filter out empty values
-                    const uniqueRefs = Array.from(new Set(allRefs)).filter(ref => ref && ref.trim() && ref !== '[]');
-                    
-                    return uniqueRefs.length > 0 ? (
-                      <span className="ml-2 text-blue-400">
-                        - Ref: {uniqueRefs.join(', ')}
-                      </span>
-                    ) : null;
-                  })()}
-                </div>
-                <p className="text-gray-400 text-sm">{selectedShipment.customer_name}</p>
-                
-                {/* Reference Numbers */}
-                {(() => {
-                  // Combine reference numbers from shipment and containers
-                  let allRefs: string[] = [];
-                  
-                  // Get shipment-level reference numbers
-                  if (selectedShipment.reference_numbers && Array.isArray(selectedShipment.reference_numbers)) {
-                    allRefs = [...allRefs, ...selectedShipment.reference_numbers];
-                  }
-                  
-                  // Get container-level reference numbers
-                  selectedShipment.containers.forEach((container: any) => {
-                    if (container.ref_numbers) {
-                      try {
-                        const containerRefs = JSON.parse(container.ref_numbers);
-                        if (Array.isArray(containerRefs)) {
-                          allRefs = [...allRefs, ...containerRefs];
-                        } else if (container.ref_numbers !== '[]') {
-                          allRefs.push(container.ref_numbers);
-                        }
-                      } catch {
-                        if (container.ref_numbers && container.ref_numbers !== '[]') {
-                          allRefs.push(container.ref_numbers);
-                        }
-                      }
-                    }
-                  });
-                  
-                  // Remove duplicates and filter out empty values
-                  const uniqueRefs = Array.from(new Set(allRefs)).filter(ref => ref && ref.trim() && ref !== '[]');
-                  
-                  return uniqueRefs.length > 0 ? (
-                    <div className="mt-4">
-                      <p className="text-gray-400 text-xs mb-2">Reference Numbers</p>
-                      <div className="flex flex-wrap gap-1">
-                        {uniqueRefs.map((ref: string, idx: number) => (
-                          <Badge key={idx} variant="outline" className="text-blue-400 border-blue-400/30 text-xs" data-testid={`badge-ref-${idx}`}>
-                            {ref}
-                          </Badge>
-                        ))}
-                      </div>
-                    </div>
-                  ) : null;
-                })()}
+                <div className="flex items-center gap-2 text-sm text-gray-400 mb-1">Shipment</div>
+                <h1 className="text-4xl font-bold text-white mb-4" data-testid="text-shipment-title">
+                  {selectedShipment.bol_number}
+                </h1>
+                <p className="text-gray-400 text-lg mb-4">{selectedShipment.customer_name || 'LDP Logistics'}</p>
                 
                 {/* Tags */}
                 {selectedShipment.tags && selectedShipment.tags.length > 0 && (
-                  <div className="mt-3">
-                    <p className="text-gray-400 text-xs mb-2">Tags</p>
-                    <div className="flex flex-wrap gap-1">
-                      {selectedShipment.tags.map((tag: string, idx: number) => (
-                        <Badge key={idx} className="bg-blue-600/20 text-blue-400 border-blue-600/30 text-xs">
-                          {tag.replace(/^(CUS|SR|CR|OF)-/, '').replace(/"/g, '').trim()}
+                  <div className="mb-6">
+                    <div className="flex flex-wrap gap-2">
+                      {selectedShipment.tags.map((tag: string, idx: number) => {
+                        // Clean up the tag but keep the prefix
+                        const cleanTag = tag.replace(/"/g, '').trim();
+                        // Determine the badge style based on prefix
+                        let badgeStyle = "bg-blue-600/20 text-blue-400 border-blue-600/30";
+                        if (cleanTag.startsWith('CVX-')) {
+                          badgeStyle = "bg-purple-600/20 text-purple-400 border-purple-600/30";
+                        } else if (cleanTag.startsWith('SR-')) {
+                          badgeStyle = "bg-green-600/20 text-green-400 border-green-600/30";
+                        } else if (cleanTag.startsWith('CUS-')) {
+                          badgeStyle = "bg-orange-600/20 text-orange-400 border-orange-600/30";
+                        } else if (cleanTag.startsWith('CR-')) {
+                          badgeStyle = "bg-red-600/20 text-red-400 border-red-600/30";
+                        }
+                        
+                        return (
+                          <Badge key={idx} className={`${badgeStyle} text-sm px-3 py-1`} data-testid={`badge-tag-${idx}`}>
+                            {cleanTag}
+                          </Badge>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+              
+              {/* Reference Numbers - Enhanced Display */}
+              {(() => {
+                // Combine reference numbers from shipment and containers
+                let allRefs: string[] = [];
+                
+                // Get shipment-level reference numbers
+                if (selectedShipment.reference_numbers && Array.isArray(selectedShipment.reference_numbers)) {
+                  allRefs = [...allRefs, ...selectedShipment.reference_numbers];
+                }
+                
+                // Get container-level reference numbers
+                selectedShipment.containers.forEach((container: any) => {
+                  if (container.ref_numbers) {
+                    try {
+                      const containerRefs = JSON.parse(container.ref_numbers);
+                      if (Array.isArray(containerRefs)) {
+                        allRefs = [...allRefs, ...containerRefs];
+                      } else if (container.ref_numbers !== '[]') {
+                        allRefs.push(container.ref_numbers);
+                      }
+                    } catch {
+                      if (container.ref_numbers && container.ref_numbers !== '[]') {
+                        allRefs.push(container.ref_numbers);
+                      }
+                    }
+                  }
+                });
+                
+                // Remove duplicates and filter out empty values
+                const uniqueRefs = Array.from(new Set(allRefs)).filter(ref => ref && ref.trim() && ref !== '[]');
+                
+                return uniqueRefs.length > 0 ? (
+                  <div className="mb-6 p-4 bg-[#1a1f2e] rounded-lg border border-gray-800">
+                    <div className="flex items-center gap-2 text-sm text-gray-400 mb-3">
+                      <span className="font-semibold">Reference Numbers</span>
+                    </div>
+                    <div className="flex flex-wrap gap-3">
+                      {uniqueRefs.map((ref: string, idx: number) => (
+                        <Badge key={idx} className="bg-gray-800 text-white border-gray-700 text-base px-4 py-2" data-testid={`badge-ref-${idx}`}>
+                          {ref}
                         </Badge>
                       ))}
                     </div>
                   </div>
-                )}
-                
-                {/* Steamship Line and Rail Carrier */}
-                <div className="grid grid-cols-2 gap-4 mt-4">
-                  <div>
-                    <p className="text-gray-400 text-xs mb-1">Steamship Line</p>
-                    <p className="text-white text-sm font-medium">
-                      {formatSteamshipLine(
-                        selectedShipment.shipping_line_name, 
+                ) : null;
+              })()}
+              
+              {/* Carrier and Schedule Info */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+                {/* Steamship Line and Vessel Info */}
+                <div className="col-span-1">
+                  <div className="flex items-center gap-2 text-sm text-gray-400 mb-2">Steamship Line</div>
+                  <div className="text-xl font-bold text-white">
+                    {formatSteamshipLine(selectedShipment.shipping_line_name, 
                         selectedShipment.containers.length > 0 ? selectedShipment.containers[0]?.shipping_line_scac : null
                       )}
-                    </p>
                   </div>
                   <div>
                     <p className="text-gray-400 text-xs mb-1">Rail Carrier</p>
