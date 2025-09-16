@@ -5,9 +5,10 @@ import { useLocation } from "wouter";
 interface ProtectedRouteProps {
   children: React.ReactNode;
   requireAdmin?: boolean;
+  excludeAdmin?: boolean;
 }
 
-export default function ProtectedRoute({ children, requireAdmin = false }: ProtectedRouteProps) {
+export default function ProtectedRoute({ children, requireAdmin = false, excludeAdmin = false }: ProtectedRouteProps) {
   const { isAuthenticated, isAdmin, isLoading } = useAuth();
   const [, setLocation] = useLocation();
 
@@ -22,8 +23,13 @@ export default function ProtectedRoute({ children, requireAdmin = false }: Prote
         setLocation('/login');
         return;
       }
+      
+      if (excludeAdmin && isAdmin) {
+        setLocation('/admin');
+        return;
+      }
     }
-  }, [isLoading, isAuthenticated, isAdmin, requireAdmin, setLocation]);
+  }, [isLoading, isAuthenticated, isAdmin, requireAdmin, excludeAdmin, setLocation]);
 
   // Show loading state while checking authentication
   if (isLoading) {
@@ -37,9 +43,9 @@ export default function ProtectedRoute({ children, requireAdmin = false }: Prote
     );
   }
 
-  // Don't render anything if user is not authenticated or not admin (when required)
+  // Don't render anything if user is not authenticated or not admin (when required) or admin (when excluded)
   // The useEffect will handle the redirect
-  if (!isAuthenticated || (requireAdmin && !isAdmin)) {
+  if (!isAuthenticated || (requireAdmin && !isAdmin) || (excludeAdmin && isAdmin)) {
     return null;
   }
 

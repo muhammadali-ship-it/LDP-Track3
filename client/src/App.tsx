@@ -33,14 +33,14 @@ function Router() {
       </Route>
       <Route path="/container-tracking">
         {() => (
-          <ProtectedRoute>
+          <ProtectedRoute excludeAdmin={true}>
             <ContainerTracking />
           </ProtectedRoute>
         )}
       </Route>
       <Route path="/shipments/:id">
         {(params) => (
-          <ProtectedRoute>
+          <ProtectedRoute excludeAdmin={true}>
             <ShipmentDetail />
           </ProtectedRoute>
         )}
