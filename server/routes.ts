@@ -358,12 +358,11 @@ export function registerRoutes(app: Express): Server {
         SELECT COUNT(DISTINCT shipment_id) as count FROM containers WHERE shipment_id IS NOT NULL
       `);
       
-      // Get active containers (in transit/not delivered)
+      // Get active containers (in transit/not delivered) - based on actual status values
       const activeContainersResult = await db.execute(sql`
         SELECT COUNT(*) as count FROM containers 
-        WHERE pod_full_out_at IS NULL 
-        AND empty_terminated_at IS NULL
-        AND status NOT IN ('delivered', 'empty_returned')
+        WHERE status IN ('active', 'available', 'in_transit', 'loaded', 'on_vessel', 'at_port')
+        AND status NOT IN ('delivered', 'empty_terminated')
       `);
       
       // Get webhook activity in last 24 hours
@@ -375,14 +374,16 @@ export function registerRoutes(app: Express): Server {
           return logTime > oneDayAgo;
         });
       
-      // Get shipments updated/created in last 24 hours (using pod_ata_at as proxy for recent activity)
+      // Get shipments updated/created in last 24 hours (using text date comparison)
       const recentShipmentsResult = await db.execute(sql`
         SELECT COUNT(DISTINCT shipment_id) as count 
         FROM containers 
-        WHERE (pod_ata_at > NOW() - INTERVAL '24 hours' 
-           OR pod_eta_at > NOW() - INTERVAL '24 hours'
-           OR pickup_appointment_at > NOW() - INTERVAL '24 hours')
-           AND shipment_id IS NOT NULL
+        WHERE (
+          (pod_ata_at IS NOT NULL AND pod_ata_at != '' AND pod_ata_at::timestamp > NOW() - INTERVAL '24 hours')
+          OR (pod_eta_at IS NOT NULL AND pod_eta_at != '' AND pod_eta_at::timestamp > NOW() - INTERVAL '7 days')
+          OR (pickup_appointment_at IS NOT NULL AND pickup_appointment_at != '' AND pickup_appointment_at::timestamp > NOW() - INTERVAL '7 days')
+        )
+        AND shipment_id IS NOT NULL
       `);
       
       // Count webhook events by type
