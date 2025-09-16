@@ -434,7 +434,7 @@ export default function AdminPanel() {
   const totalContainers = metrics?.totalContainers || containers.length;
   const totalShipmentsMetric = metrics?.totalShipments || shipments.length;
   const availablePickups = containers.filter((c: any) => c.available_for_pickup).length;
-  const uniqueCustomers = [...new Set(containers.map((c: any) => c.customer_name))].length;
+  const uniqueCustomers = Array.from(new Set(containers.map((c: any) => c.customer_name))).length;
 
   // Login handler
   const handleLogin = async () => {
@@ -1415,9 +1415,19 @@ export default function AdminPanel() {
                       {/* Map */}
                       <div className="mb-6">
                         <ShipmentMap
-                          origin={{ lat: 0, lng: 0, name: selectedShipment.pol_port_name || "Origin" }}
-                          destination={{ lat: 0, lng: 0, name: selectedShipment.pod_port_name || "Destination" }}
-                          currentLocation={{ lat: 0, lng: 0 }}
+                          shipment={selectedShipment}
+                          route={{
+                            ports: [
+                              {
+                                name: selectedShipment.pol_port_name || "Origin",
+                                type: 'origin'
+                              },
+                              {
+                                name: selectedShipment.pod_port_name || "Destination",
+                                type: 'destination'
+                              }
+                            ]
+                          }}
                         />
                       </div>
 
