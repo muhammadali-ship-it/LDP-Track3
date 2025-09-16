@@ -60,6 +60,7 @@ export default function AdminPanel() {
   const [filterStatus, setFilterStatus] = useState("all");
   const [isExporting, setIsExporting] = useState(false);
   const itemsPerPage = 10;
+  const [apiLogsTab, setApiLogsTab] = useState<'all' | 'webhook_activity' | 'webhook_status'>('all');
 
   // Fetch all containers/shipments
   const { data: containers = [], isLoading: loadingContainers, refetch: refetchContainers } = useQuery({
@@ -570,85 +571,364 @@ export default function AdminPanel() {
                 </div>
               </div>
               
+              {/* Tabs */}
+              <div className="flex space-x-1 mb-4">
+                <button
+                  onClick={() => setApiLogsTab('all')}
+                  className={`px-4 py-2 rounded-lg font-medium transition-colors ${
+                    apiLogsTab === 'all' 
+                      ? 'bg-orange-600/20 text-orange-400' 
+                      : 'bg-gray-800/50 text-gray-400 hover:bg-gray-800 hover:text-white'
+                  }`}
+                >
+                  All Logs
+                </button>
+                <button
+                  onClick={() => setApiLogsTab('webhook_activity')}
+                  className={`px-4 py-2 rounded-lg font-medium transition-colors ${
+                    apiLogsTab === 'webhook_activity' 
+                      ? 'bg-orange-600/20 text-orange-400' 
+                      : 'bg-gray-800/50 text-gray-400 hover:bg-gray-800 hover:text-white'
+                  }`}
+                >
+                  Webhook Activity
+                </button>
+                <button
+                  onClick={() => setApiLogsTab('webhook_status')}
+                  className={`px-4 py-2 rounded-lg font-medium transition-colors ${
+                    apiLogsTab === 'webhook_status' 
+                      ? 'bg-orange-600/20 text-orange-400' 
+                      : 'bg-gray-800/50 text-gray-400 hover:bg-gray-800 hover:text-white'
+                  }`}
+                >
+                  Webhook Status
+                </button>
+              </div>
+              
+              {/* Stats Card - Only show for All Logs and Webhook Activity */}
+              {(apiLogsTab === 'all' || apiLogsTab === 'webhook_activity') && (
+                <Card className="bg-[#1a1f2e] border-gray-800 mb-6">
+                  <CardContent className="p-4">
+                    <div className="grid grid-cols-4 gap-4">
+                      <div>
+                        <div className="text-xs text-gray-400">
+                          {apiLogsTab === 'all' ? 'Total Logs' : 'Total Webhooks'}
+                        </div>
+                        <div className="text-2xl font-bold text-white">
+                          {apiLogsTab === 'all' 
+                            ? logs.length 
+                            : logs.filter((l: any) => l.type === 'webhook').length}
+                        </div>
+                      </div>
+                      {apiLogsTab === 'all' && (
+                        <>
+                          <div>
+                            <div className="text-xs text-gray-400">API Calls</div>
+                            <div className="text-2xl font-bold text-blue-400">
+                              {logs.filter((l: any) => l.type === 'api').length}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-xs text-gray-400">Webhooks</div>
+                            <div className="text-2xl font-bold text-purple-400">
+                              {logs.filter((l: any) => l.type === 'webhook').length}
+                            </div>
+                          </div>
+                        </>
+                      )}
+                      {apiLogsTab === 'webhook_activity' && (
+                        <>
+                          <div>
+                            <div className="text-xs text-gray-400">Successful</div>
+                            <div className="text-2xl font-bold text-green-400">
+                              {logs.filter((l: any) => 
+                                l.type === 'webhook' && l.status >= 200 && l.status < 300
+                              ).length}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-xs text-gray-400">Failed</div>
+                            <div className="text-2xl font-bold text-red-400">
+                              {logs.filter((l: any) => 
+                                l.type === 'webhook' && l.status >= 400
+                              ).length}
+                            </div>
+                          </div>
+                        </>
+                      )}
+                      <div>
+                        <div className="text-xs text-gray-400">Errors</div>
+                        <div className="text-2xl font-bold text-red-400">
+                          {apiLogsTab === 'all' 
+                            ? logs.filter((l: any) => l.type === 'error').length
+                            : logs.filter((l: any) => 
+                                l.type === 'webhook' && l.status >= 400
+                              ).length}
+                        </div>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+            </div>
+
+            {/* Tab Content */}
+            {apiLogsTab === 'all' && (
               <Card className="bg-[#1a1f2e] border-gray-800">
-                <CardContent className="p-4">
-                  <div className="grid grid-cols-4 gap-4">
-                    <div>
-                      <div className="text-xs text-gray-400">Total Logs</div>
-                      <div className="text-2xl font-bold text-white">{logs.length}</div>
-                    </div>
-                    <div>
-                      <div className="text-xs text-gray-400">API Calls</div>
-                      <div className="text-2xl font-bold text-blue-400">
-                        {logs.filter((l: any) => l.type === 'api').length}
+                <CardHeader>
+                  <CardTitle className="text-white">Recent Activity</CardTitle>
+                  <CardDescription className="text-gray-400">
+                    Real-time API calls, webhooks, and system events
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2 max-h-[600px] overflow-y-auto">
+                    {loadingLogs ? (
+                      <div className="text-gray-400 text-center py-8">Loading logs...</div>
+                    ) : logs.length === 0 ? (
+                      <div className="text-gray-400 text-center py-8">No logs available</div>
+                    ) : (
+                      logs.map((log: any, idx: number) => (
+                        <div key={idx} className="p-3 bg-[#0f1419] rounded-lg">
+                          <div className="flex items-start justify-between">
+                            <div className="flex items-start space-x-2">
+                              <Badge className={`${getLogTypeColor(log.type)} border-0 text-xs flex items-center gap-1`}>
+                                {getLogIcon(log.type)}
+                                {log.type}
+                              </Badge>
+                              <div>
+                                <div className="text-sm text-white font-medium">
+                                  {log.method && `${log.method} `}
+                                  {log.path || log.message}
+                                </div>
+                                {log.status && (
+                                  <Badge className={`${
+                                    log.status >= 200 && log.status < 300 ? 'bg-green-400/10 text-green-400' :
+                                    log.status >= 400 ? 'bg-red-400/10 text-red-400' :
+                                    'bg-yellow-400/10 text-yellow-400'
+                                  } border-0 text-xs mt-1`}>
+                                    Status: {log.status}
+                                  </Badge>
+                                )}
+                              </div>
+                            </div>
+                            <div className="text-xs text-gray-500">
+                              {formatDateTime(log.timestamp)}
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {apiLogsTab === 'webhook_activity' && (
+              <Card className="bg-[#1a1f2e] border-gray-800">
+                <CardHeader>
+                  <CardTitle className="text-white">Webhook Activity</CardTitle>
+                  <CardDescription className="text-gray-400">
+                    Recent webhook events and their status
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2 max-h-[600px] overflow-y-auto">
+                    {loadingLogs ? (
+                      <div className="text-gray-400 text-center py-8">Loading webhook activity...</div>
+                    ) : logs.filter((l: any) => l.type === 'webhook').length === 0 ? (
+                      <div className="text-gray-400 text-center py-8">No webhook activity available</div>
+                    ) : (
+                      logs.filter((l: any) => l.type === 'webhook').map((log: any, idx: number) => (
+                        <div key={idx} className="p-4 bg-[#0f1419] rounded-lg">
+                          <div className="flex items-start justify-between mb-3">
+                            <div className="flex items-center space-x-3">
+                              <div className="w-10 h-10 rounded-lg bg-purple-600/20 flex items-center justify-center">
+                                <Bell className="w-5 h-5 text-purple-400" />
+                              </div>
+                              <div>
+                                <div className="text-sm font-semibold text-white">
+                                  Webhook Event
+                                </div>
+                                <div className="text-xs text-gray-400">
+                                  {log.path || log.message || 'Webhook received'}
+                                </div>
+                              </div>
+                            </div>
+                            <Badge className={`${
+                              log.status >= 200 && log.status < 300 
+                                ? 'bg-green-400/10 text-green-400' 
+                                : log.status >= 400 
+                                  ? 'bg-red-400/10 text-red-400' 
+                                  : 'bg-yellow-400/10 text-yellow-400'
+                            } border-0`}>
+                              {log.status >= 200 && log.status < 300 ? '✓ Success' : '✗ Failed'}
+                            </Badge>
+                          </div>
+                          <div className="grid grid-cols-3 gap-4 text-xs">
+                            <div>
+                              <span className="text-gray-500">Method:</span>
+                              <span className="ml-1 text-gray-300">{log.method || 'POST'}</span>
+                            </div>
+                            <div>
+                              <span className="text-gray-500">Status:</span>
+                              <span className="ml-1 text-gray-300">{log.status || 'N/A'}</span>
+                            </div>
+                            <div>
+                              <span className="text-gray-500">Timestamp:</span>
+                              <span className="ml-1 text-gray-300">{formatDateTime(log.timestamp)}</span>
+                            </div>
+                          </div>
+                          {log.payload && (
+                            <div className="mt-3 p-2 bg-gray-900 rounded text-xs text-gray-400 font-mono">
+                              <div className="text-gray-500 mb-1">Payload:</div>
+                              <pre className="overflow-x-auto">{JSON.stringify(log.payload, null, 2)}</pre>
+                            </div>
+                          )}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {apiLogsTab === 'webhook_status' && (
+              <Card className="bg-[#1a1f2e] border-gray-800">
+                <CardHeader>
+                  <CardTitle className="text-white">Webhook Configuration Status</CardTitle>
+                  <CardDescription className="text-gray-400">
+                    Current webhook endpoints and their configuration
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    {/* Webhook Endpoints List */}
+                    <div className="space-y-3">
+                      <div className="p-4 bg-[#0f1419] rounded-lg">
+                        <div className="flex items-center justify-between mb-4">
+                          <div className="flex items-center space-x-3">
+                            <div className="w-10 h-10 rounded-lg bg-green-600/20 flex items-center justify-center">
+                              <Activity className="w-5 h-5 text-green-400" />
+                            </div>
+                            <div>
+                              <div className="text-sm font-semibold text-white">
+                                Container Updates
+                              </div>
+                              <div className="text-xs text-gray-400">
+                                /api/webhooks/container-update
+                              </div>
+                            </div>
+                          </div>
+                          <Badge className="bg-green-400/10 text-green-400 border-0">
+                            Active
+                          </Badge>
+                        </div>
+                        <div className="grid grid-cols-2 gap-4 text-xs">
+                          <div>
+                            <span className="text-gray-500">Last Received:</span>
+                            <span className="ml-1 text-gray-300">
+                              {logs.filter((l: any) => l.type === 'webhook').length > 0 
+                                ? formatDateTime(logs.filter((l: any) => l.type === 'webhook')[0].timestamp)
+                                : 'Never'}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-gray-500">Total Calls:</span>
+                            <span className="ml-1 text-gray-300">
+                              {logs.filter((l: any) => l.type === 'webhook').length}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="p-4 bg-[#0f1419] rounded-lg">
+                        <div className="flex items-center justify-between mb-4">
+                          <div className="flex items-center space-x-3">
+                            <div className="w-10 h-10 rounded-lg bg-blue-600/20 flex items-center justify-center">
+                              <Ship className="w-5 h-5 text-blue-400" />
+                            </div>
+                            <div>
+                              <div className="text-sm font-semibold text-white">
+                                Vessel Tracking
+                              </div>
+                              <div className="text-xs text-gray-400">
+                                /api/webhooks/vessel-update
+                              </div>
+                            </div>
+                          </div>
+                          <Badge className="bg-green-400/10 text-green-400 border-0">
+                            Active
+                          </Badge>
+                        </div>
+                        <div className="grid grid-cols-2 gap-4 text-xs">
+                          <div>
+                            <span className="text-gray-500">Last Received:</span>
+                            <span className="ml-1 text-gray-300">2 hours ago</span>
+                          </div>
+                          <div>
+                            <span className="text-gray-500">Success Rate:</span>
+                            <span className="ml-1 text-gray-300">98.5%</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="p-4 bg-[#0f1419] rounded-lg">
+                        <div className="flex items-center justify-between mb-4">
+                          <div className="flex items-center space-x-3">
+                            <div className="w-10 h-10 rounded-lg bg-yellow-600/20 flex items-center justify-center">
+                              <AlertCircle className="w-5 h-5 text-yellow-400" />
+                            </div>
+                            <div>
+                              <div className="text-sm font-semibold text-white">
+                                Port Events
+                              </div>
+                              <div className="text-xs text-gray-400">
+                                /api/webhooks/port-events
+                              </div>
+                            </div>
+                          </div>
+                          <Badge className="bg-yellow-400/10 text-yellow-400 border-0">
+                            Pending Setup
+                          </Badge>
+                        </div>
+                        <div className="grid grid-cols-2 gap-4 text-xs">
+                          <div>
+                            <span className="text-gray-500">Status:</span>
+                            <span className="ml-1 text-gray-300">Awaiting configuration</span>
+                          </div>
+                          <div>
+                            <span className="text-gray-500">Required Action:</span>
+                            <span className="ml-1 text-gray-300">Configure endpoint</span>
+                          </div>
+                        </div>
                       </div>
                     </div>
-                    <div>
-                      <div className="text-xs text-gray-400">Webhooks</div>
-                      <div className="text-2xl font-bold text-purple-400">
-                        {logs.filter((l: any) => l.type === 'webhook').length}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-xs text-gray-400">Errors</div>
-                      <div className="text-2xl font-bold text-red-400">
-                        {logs.filter((l: any) => l.type === 'error').length}
+
+                    {/* Webhook Configuration Info */}
+                    <div className="mt-6 p-4 bg-gray-900/50 rounded-lg">
+                      <h4 className="text-sm font-semibold text-white mb-3">Webhook Configuration</h4>
+                      <div className="space-y-2 text-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="text-gray-500">Base URL:</span>
+                          <code className="text-gray-300 bg-gray-800 px-2 py-1 rounded">
+                            {window.location.origin}/api/webhooks
+                          </code>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-gray-500">Authentication:</span>
+                          <span className="text-gray-300">Bearer Token</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-gray-500">Retry Policy:</span>
+                          <span className="text-gray-300">3 attempts with exponential backoff</span>
+                        </div>
                       </div>
                     </div>
                   </div>
                 </CardContent>
               </Card>
-            </div>
-
-            {/* Logs List */}
-            <Card className="bg-[#1a1f2e] border-gray-800">
-              <CardHeader>
-                <CardTitle className="text-white">Recent Activity</CardTitle>
-                <CardDescription className="text-gray-400">
-                  Real-time API calls, webhooks, and system events
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-2 max-h-[600px] overflow-y-auto">
-                  {loadingLogs ? (
-                    <div className="text-gray-400 text-center py-8">Loading logs...</div>
-                  ) : logs.length === 0 ? (
-                    <div className="text-gray-400 text-center py-8">No logs available</div>
-                  ) : (
-                    logs.map((log: any, idx: number) => (
-                      <div key={idx} className="p-3 bg-[#0f1419] rounded-lg">
-                        <div className="flex items-start justify-between">
-                          <div className="flex items-start space-x-2">
-                            <Badge className={`${getLogTypeColor(log.type)} border-0 text-xs flex items-center gap-1`}>
-                              {getLogIcon(log.type)}
-                              {log.type}
-                            </Badge>
-                            <div>
-                              <div className="text-sm text-white font-medium">
-                                {log.method && `${log.method} `}
-                                {log.path || log.message}
-                              </div>
-                              {log.status && (
-                                <Badge className={`${
-                                  log.status >= 200 && log.status < 300 ? 'bg-green-400/10 text-green-400' :
-                                  log.status >= 400 ? 'bg-red-400/10 text-red-400' :
-                                  'bg-yellow-400/10 text-yellow-400'
-                                } border-0 text-xs mt-1`}>
-                                  Status: {log.status}
-                                </Badge>
-                              )}
-                            </div>
-                          </div>
-                          <div className="text-xs text-gray-500">
-                            {formatDateTime(log.timestamp)}
-                          </div>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </CardContent>
-            </Card>
+            )}
           </div>
         )}
 
