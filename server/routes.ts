@@ -583,6 +583,41 @@ export function registerRoutes(app: Express): Server {
       res.status(500).json({ error: 'Failed to fetch tags' });
     }
   });
+
+  // Get all tags from tags table
+  app.get('/api/admin/all-tags', async (req, res) => {
+    try {
+      const tags = await storage.getAllTags();
+      res.json(tags);
+    } catch (error) {
+      console.error('Error fetching tags:', error);
+      res.status(500).json({ error: 'Failed to fetch tags' });
+    }
+  });
+
+  // Create a new tag
+  app.post('/api/admin/tags', async (req, res) => {
+    try {
+      const { name, description } = req.body;
+      const tag = await storage.createTag({ name, description });
+      res.json(tag);
+    } catch (error) {
+      console.error('Error creating tag:', error);
+      res.status(500).json({ error: 'Failed to create tag' });
+    }
+  });
+
+  // Delete tag
+  app.delete('/api/admin/tags/:id', async (req, res) => {
+    try {
+      const { id } = req.params;
+      await storage.deleteTag(id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Error deleting tag:', error);
+      res.status(500).json({ error: 'Failed to delete tag' });
+    }
+  });
   
   // Get all users
   app.get('/api/admin/users', async (req, res) => {

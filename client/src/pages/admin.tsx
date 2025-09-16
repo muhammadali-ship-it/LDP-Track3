@@ -9,6 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import ShipmentMap from "@/components/ShipmentMap";
 import AllEvents from "@/components/AllEvents";
+import UserManagement from "@/components/UserManagement";
 import { 
   Package, 
   Users, 
@@ -1327,24 +1328,7 @@ export default function AdminPanel() {
 
         {activeSection === "users" && (
           <div className="flex-1 p-6 overflow-y-auto">
-            <h2 className="text-2xl font-bold text-white mb-6">User Management</h2>
-            <Card className="bg-[#1a1f2e] border-gray-800">
-              <CardContent className="p-6">
-                <div className="space-y-4">
-                  {users.map((user: any) => (
-                    <div key={user.id} className="flex items-center justify-between p-4 bg-[#0f1419] rounded-lg">
-                      <div>
-                        <div className="text-white font-medium">{user.name || 'Unnamed User'}</div>
-                        <div className="text-gray-400 text-sm">{user.email}</div>
-                      </div>
-                      <Badge className="bg-gray-700 text-gray-300 border-0">
-                        {user.role || 'user'}
-                      </Badge>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
+            <UserManagement />
           </div>
         )}
 
