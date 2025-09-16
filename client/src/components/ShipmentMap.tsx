@@ -176,20 +176,13 @@ export default function ShipmentMap({ shipment, route }: ShipmentMapProps) {
   useEffect(() => {
     if (!mapRef.current || !shipment) return;
 
-    const initializeMap = () => {
-      try {
-        // Clean up previous map instance
-        if (mapInstanceRef.current) {
-          mapInstanceRef.current.remove();
-          mapInstanceRef.current = null;
-        }
+    // Clean up previous map instance
+    if (mapInstanceRef.current) {
+      mapInstanceRef.current.remove();
+      mapInstanceRef.current = null;
+    }
 
-        // Ensure the container has dimensions before creating the map
-        if (!mapRef.current || mapRef.current.offsetWidth === 0 || mapRef.current.offsetHeight === 0) {
-          return;
-        }
-
-        // Determine if we have route data to use multi-leg routing
+    // Determine if we have route data to use multi-leg routing
     const useMultiLegRoute = route && route.ports && route.ports.length > 1;
     
     let allCoordinates: [number, number][] = [];
@@ -277,7 +270,7 @@ export default function ShipmentMap({ shipment, route }: ShipmentMapProps) {
     };
 
     // Helper function to create port icons with labels
-    const createPortIcon = (color: string, text: string, portName?: string): L.DivIcon => {
+    function createPortIcon(color: string, text: string, portName?: string): L.DivIcon {
       return L.divIcon({
         className: 'custom-port-icon',
         html: `
@@ -404,22 +397,14 @@ export default function ShipmentMap({ shipment, route }: ShipmentMapProps) {
     }
     // Skip warning overlay for now to avoid TypeScript issues
 
-        // Fit map to show all markers and route
-        if (allCoordinates.length > 0) {
-          const bounds = L.latLngBounds(allCoordinates);
-          map.fitBounds(bounds, { padding: [50, 50] });
-        }
-      } catch (error) {
-        console.error('Error initializing map:', error);
-      }
-    };
-
-    // Use a small timeout to ensure DOM is ready
-    const timeoutId = setTimeout(initializeMap, 50);
+    // Fit map to show all markers and route
+    if (allCoordinates.length > 0) {
+      const bounds = L.latLngBounds(allCoordinates);
+      map.fitBounds(bounds, { padding: [50, 50] });
+    }
 
     // Cleanup on unmount
     return () => {
-      clearTimeout(timeoutId);
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;

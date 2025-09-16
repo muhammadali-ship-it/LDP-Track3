@@ -715,23 +715,8 @@ export function registerRoutes(app: Express): Server {
         }
       }
       
-      // Process shipment to ensure reference_numbers is properly formatted
-      let processedShipment = shipmentResult.rows[0] || null;
-      if (processedShipment) {
-        processedShipment = { ...processedShipment };
-        // Ensure reference_numbers is a proper array
-        // PostgreSQL arrays come in different formats, handle them
-        if (processedShipment.reference_numbers) {
-          if (!Array.isArray(processedShipment.reference_numbers)) {
-            processedShipment.reference_numbers = [];
-          }
-        } else {
-          processedShipment.reference_numbers = [];
-        }
-      }
-      
       res.json({
-        shipment: processedShipment,
+        shipment: shipmentResult.rows[0] || null,
         containers: containersResult.rows,
         events: eventsResult.rows,
         route: route,

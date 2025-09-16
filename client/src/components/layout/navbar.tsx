@@ -47,13 +47,13 @@ export default function Navbar({ title = "SecureGateway", showBackButton, onBack
               <>
                 <div className="bg-gray-50 backdrop-blur-sm rounded-xl px-4 py-2 flex items-center space-x-3 border border-gray-200">
                   <img
-                    src={`https://ui-avatars.com/api/?name=${encodeURIComponent(user.name || user.email)}&background=0ea5e9&color=ffffff`}
+                    src={user.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=0ea5e9&color=ffffff`}
                     alt="User profile"
                     className="w-8 h-8 rounded-full ring-2 ring-cyan-400/50"
                     data-testid="img-avatar"
                   />
                   <div className="text-sm">
-                    <div className="font-medium text-gray-900" data-testid="text-username">{user.name || 'User'}</div>
+                    <div className="font-medium text-gray-900" data-testid="text-username">{user.name}</div>
                     <div className="text-gray-500 text-xs" data-testid="text-email">{user.email}</div>
                   </div>
                 </div>
