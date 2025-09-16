@@ -87,7 +87,7 @@ export default function LoginPage() {
       });
       
       // Redirect to container tracking page
-      setLocation('/container-tracking');
+      setLocation('/admin');
     } catch (error: any) {
       console.error('Login error:', error);
       toast({

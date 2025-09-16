@@ -144,21 +144,7 @@ export default function LandingPage() {
               
               {/* CSV feature removed - data now managed via API */}
               
-              {/* Container Tracking Link */}
-              <a
-                href="/container-tracking"
-                className="inline-flex items-center justify-center w-full bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-500 hover:to-red-500 text-white font-semibold py-3 px-6 rounded-xl shadow-lg hover:shadow-orange-500/25 transition-all duration-300 space-x-2 group"
-                data-testid="link-container-tracking"
-              >
-                <i className="fas fa-shipping-fast text-xl group-hover:scale-110 transition-transform"></i>
-                <span>Container Tracking Dashboard</span>
-                <i className="fas fa-external-link-alt ml-auto group-hover:translate-x-1 transition-transform"></i>
-              </a>
-              <p className="text-gray-400 text-xs mb-3">
-                View and track your containers
-              </p>
-              
-              {/* Admin Panel Link */}
+              {/* Admin Panel Link - Contains Container Tracking */}
               <a
                 href="/admin"
                 className="inline-flex items-center justify-center w-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-semibold py-3 px-6 rounded-xl shadow-lg hover:shadow-purple-500/25 transition-all duration-300 space-x-2 group"
@@ -169,7 +155,7 @@ export default function LandingPage() {
                 <i className="fas fa-external-link-alt ml-auto group-hover:translate-x-1 transition-transform"></i>
               </a>
               <p className="text-gray-400 text-xs">
-                Manage users and shipment access
+                Container tracking, user management & admin controls
               </p>
             </div>
           </div>
