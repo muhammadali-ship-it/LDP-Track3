@@ -651,6 +651,7 @@ export function registerRoutes(app: Express): Server {
       const containersWithoutEventsResult = await db.execute(sql`
         SELECT 
           c.id,
+          c.shipment_id,
           c.container_number,
           c.bol_number,
           c.customer_name,
@@ -700,15 +701,26 @@ export function registerRoutes(app: Express): Server {
         LIMIT 10
       `);
       
+      // Parse numeric values safely
+      const totalContainers = parseInt((totalResult.rows[0] as any).total_containers) || 0;
+      const containersWithEvents = parseInt((withEventsResult.rows[0] as any).containers_with_events) || 0;
+      const containersWithoutEvents = parseInt((countResult.rows[0] as any).count_without_events) || 0;
+      const percentageWithoutEvents = totalContainers > 0 
+        ? Math.round((containersWithoutEvents / totalContainers) * 100)
+        : 0;
+
       res.json({
         containersWithoutEvents: containersWithoutEventsResult.rows,
         statistics: {
-          totalContainers: (totalResult.rows[0] as any).total_containers,
-          containersWithEvents: (withEventsResult.rows[0] as any).containers_with_events,
-          containersWithoutEvents: (countResult.rows[0] as any).count_without_events,
-          percentageWithoutEvents: Math.round(((countResult.rows[0] as any).count_without_events / (totalResult.rows[0] as any).total_containers) * 100)
+          totalContainers,
+          containersWithEvents,
+          containersWithoutEvents,
+          percentageWithoutEvents
         },
-        shippingLineBreakdown: shippingLineBreakdownResult.rows
+        shippingLineBreakdown: shippingLineBreakdownResult.rows.map((line: any) => ({
+          ...line,
+          containers_without_events: parseInt(line.containers_without_events) || 0
+        }))
       });
     } catch (error) {
       console.error('Error fetching debug info:', error);

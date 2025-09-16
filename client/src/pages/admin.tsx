@@ -96,7 +96,7 @@ export default function AdminPanel() {
   });
 
   // Fetch debug info about containers without events
-  const { data: debugInfo = {}, isLoading: loadingDebugInfo, refetch: refetchDebugInfo } = useQuery<any>({
+  const { data: debugInfo = {}, isLoading: loadingDebugInfo, error: debugError, refetch: refetchDebugInfo } = useQuery<any>({
     queryKey: ['/api/admin/containers/debug'],
     refetchInterval: activeSection === 'debug' ? 10000 : false, // Auto-refresh debug info every 10 seconds when viewing debug
     enabled: isAuthenticated && activeSection === 'debug', // Only fetch when authenticated and viewing debug
@@ -1588,6 +1588,25 @@ export default function AdminPanel() {
                   <Loader2 className="w-8 h-8 animate-spin text-orange-400" />
                   <span className="ml-2 text-gray-400">Loading debug information...</span>
                 </div>
+              ) : debugError ? (
+                <Card className="bg-[#1a1f2e] border-red-800">
+                  <CardContent className="p-6">
+                    <div className="text-center">
+                      <AlertCircle className="w-12 h-12 text-red-400 mx-auto mb-3" />
+                      <p className="text-red-400 font-medium">Failed to load debug information</p>
+                      <p className="text-sm text-gray-400 mt-2">
+                        {debugError instanceof Error ? debugError.message : 'An error occurred while fetching debug data'}
+                      </p>
+                      <Button
+                        onClick={() => refetchDebugInfo()}
+                        className="bg-red-600 hover:bg-red-700 mt-4"
+                        data-testid="button-retry-debug"
+                      >
+                        Try Again
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
               ) : (
                 <>
                   {/* Statistics Cards */}
