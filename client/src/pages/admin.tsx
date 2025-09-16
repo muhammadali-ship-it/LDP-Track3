@@ -161,12 +161,18 @@ export default function AdminPanel() {
 
   const shipments = Object.values(groupedContainers);
   
-  // Filter shipments
-  const filteredShipments = shipments.filter((shipment: any) => 
-    searchTerm === "" || 
-    shipment.bol_number?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    shipment.customer_name?.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  // Filter shipments based on search and status
+  const filteredShipments = shipments.filter((shipment: any) => {
+    const matchesSearch = searchTerm === "" || 
+      shipment.bol_number?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      shipment.customer_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      shipment.destination_name?.toLowerCase().includes(searchTerm.toLowerCase());
+    
+    const shipmentStatus = getShipmentStatus(shipment);
+    const matchesStatus = filterStatus === "all" || shipmentStatus === filterStatus;
+    
+    return matchesSearch && matchesStatus;
+  });
 
   // Pagination
   const totalPages = Math.ceil(filteredShipments.length / itemsPerPage);
@@ -175,9 +181,18 @@ export default function AdminPanel() {
     currentPage * itemsPerPage
   );
 
-  // Calculate stats
-  const activeShipments = shipments.filter((s: any) => s.status === 'active').length;
+  // Calculate stats with accurate status detection
+  const statusCounts = shipments.reduce((acc: Record<string, number>, shipment: any) => {
+    const status = getShipmentStatus(shipment);
+    acc[status] = (acc[status] || 0) + 1;
+    return acc;
+  }, {} as Record<string, number>);
+
+  const activeShipments = statusCounts.in_transit || 0;
+  const deliveredShipments = statusCounts.delivered || 0;
+  const overdueShipments = statusCounts.overdue || 0;
   const totalContainers = containers.length;
+  const availablePickups = containers.filter((c: any) => c.available_for_pickup).length;
   const uniqueCustomers = [...new Set(containers.map((c: any) => c.customer_name))].length;
 
   const formatDate = (dateString: string | null) => {
@@ -732,18 +747,301 @@ export default function AdminPanel() {
           </div>
         )}
 
-        {/* Other sections */}
+        {/* Shipments Section - Exact Container Tracking Dashboard Layout */}
         {activeSection === "shipments" && (
-          <div className="flex-1 p-6 overflow-y-auto">
-            <h2 className="text-2xl font-bold text-white mb-6">All Shipments</h2>
-            <Card className="bg-[#1a1f2e] border-gray-800">
-              <CardContent className="p-6">
-                <div className="text-gray-400 text-center py-8">
-                  Shipments management view - Under construction
+          <>
+            {/* Stats Bar */}
+            <div className="flex-1 flex flex-col">
+              <div className="bg-[#1a1f2e] border-b border-gray-800 px-6 py-4">
+                <div className="grid grid-cols-6 gap-4">
+                  <div className="flex items-center space-x-3">
+                    <div className="w-10 h-10 rounded-lg bg-purple-600/20 flex items-center justify-center">
+                      <Package className="w-5 h-5 text-purple-400" />
+                    </div>
+                    <div>
+                      <div className="text-lg font-bold text-white">{totalContainers}</div>
+                      <div className="text-xs text-gray-400">Total Containers</div>
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-center space-x-3">
+                    <div className="w-10 h-10 rounded-lg bg-gray-600/20 flex items-center justify-center">
+                      <Ship className="w-5 h-5 text-gray-400" />
+                    </div>
+                    <div>
+                      <div className="text-lg font-bold text-white">{shipments.length}</div>
+                      <div className="text-xs text-gray-400">Total Shipments</div>
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-center space-x-3">
+                    <div className="w-10 h-10 rounded-lg bg-green-600/20 flex items-center justify-center">
+                      <Activity className="w-5 h-5 text-green-400" />
+                    </div>
+                    <div>
+                      <div className="text-lg font-bold text-white">{activeShipments}</div>
+                      <div className="text-xs text-gray-400">In Transit</div>
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-center space-x-3">
+                    <div className="w-10 h-10 rounded-lg bg-blue-600/20 flex items-center justify-center">
+                      <Package className="w-5 h-5 text-blue-400" />
+                    </div>
+                    <div>
+                      <div className="text-lg font-bold text-white">{deliveredShipments}</div>
+                      <div className="text-xs text-gray-400">Delivered</div>
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-center space-x-3">
+                    <div className="w-10 h-10 rounded-lg bg-red-600/20 flex items-center justify-center">
+                      <Clock className="w-5 h-5 text-red-400" />
+                    </div>
+                    <div>
+                      <div className="text-lg font-bold text-white">{overdueShipments}</div>
+                      <div className="text-xs text-gray-400">Overdue</div>
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-center space-x-3">
+                    <div className="w-10 h-10 rounded-lg bg-orange-600/20 flex items-center justify-center">
+                      <Truck className="w-5 h-5 text-orange-400" />
+                    </div>
+                    <div>
+                      <div className="text-lg font-bold text-white">{availablePickups}</div>
+                      <div className="text-xs text-gray-400">Available for Pickup</div>
+                    </div>
+                  </div>
                 </div>
-              </CardContent>
-            </Card>
-          </div>
+              </div>
+
+              {/* Main Content Area */}
+              <div className="flex flex-1">
+                {/* Sidebar - Shipments List */}
+                <div className="w-96 bg-[#1a1f2e] border-r border-gray-800 overflow-y-auto">
+                  <div className="p-4 border-b border-gray-800 space-y-3">
+                    <div className="relative">
+                      <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+                      <Input
+                        type="text"
+                        placeholder="Search by shipment, customer..."
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        className="pl-10 bg-[#0f1419] border-gray-700 text-white placeholder-gray-500 h-9 text-sm"
+                      />
+                    </div>
+                    
+                    <select
+                      value={filterStatus}
+                      onChange={(e) => setFilterStatus(e.target.value)}
+                      className="w-full px-3 py-2 bg-[#0f1419] border border-gray-700 rounded-lg text-white text-sm"
+                      data-testid="select-status-filter"
+                    >
+                      <option value="all">All Status</option>
+                      <option value="in_transit">In Transit</option>
+                      <option value="delivered">Delivered</option>
+                      <option value="overdue">Overdue</option>
+                      <option value="available_pickup">Available for Pickup</option>
+                      <option value="full_out">Full Out</option>
+                      <option value="empty_terminated">Empty Terminated</option>
+                      <option value="unknown">Unknown</option>
+                    </select>
+                  </div>
+
+                  <div className="p-4 space-y-3">
+                    {loadingContainers ? (
+                      <div className="text-gray-400 text-center py-8">Loading shipments...</div>
+                    ) : filteredShipments.length === 0 ? (
+                      <div className="text-gray-400 text-center py-8">No shipments found</div>
+                    ) : (
+                      filteredShipments.map((shipment: any) => (
+                        <Card 
+                          key={shipment.bol_number}
+                          className={`bg-[#0f1419] border-gray-800 cursor-pointer transition-all hover:border-blue-600/50 ${
+                            selectedShipment?.bol_number === shipment.bol_number ? 'border-blue-600' : ''
+                          }`}
+                          onClick={() => setSelectedShipment(shipment)}
+                        >
+                          <CardContent className="p-4">
+                            <div className="flex items-start justify-between mb-3">
+                              <div className="flex-1">
+                                <div className="text-white font-medium text-sm mb-1">
+                                  {shipment.bol_number}
+                                  {shipment.reference_numbers && shipment.reference_numbers.length > 0 && (
+                                    <span className="text-gray-400 text-xs ml-2">
+                                      ({shipment.reference_numbers.join(', ')})
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="text-gray-400 text-xs">{shipment.customer_name || 'Unknown Customer'}</div>
+                              </div>
+                              <Badge className={`${getStatusColor(shipment.status)} border-0 text-xs flex items-center gap-1`}>
+                                {getStatusIcon(shipment.status)}
+                                {shipment.status || 'pending'}
+                              </Badge>
+                            </div>
+
+                            <div className="space-y-2">
+                              <div className="flex items-center text-xs text-gray-400">
+                                <Ship className="w-3 h-3 mr-2 text-blue-400" />
+                                <span className="truncate">{shipment.shipping_line_name || 'N/A'}</span>
+                              </div>
+                              
+                              <div className="flex items-center text-xs text-gray-400">
+                                <MapPin className="w-3 h-3 mr-2 text-green-400" />
+                                <span className="truncate">
+                                  {shipment.pol_port_name || 'N/A'} → {shipment.pod_port_name || 'N/A'}
+                                </span>
+                              </div>
+                              
+                              <div className="flex items-center text-xs text-gray-400">
+                                <Calendar className="w-3 h-3 mr-2 text-orange-400" />
+                                <span>ETA: {formatDate(shipment.pod_eta_at)}</span>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center justify-between mt-3 pt-3 border-t border-gray-800">
+                              <div className="flex items-center text-xs text-gray-400">
+                                <Package className="w-3 h-3 mr-1" />
+                                <span>{shipment.containers.length} containers</span>
+                              </div>
+                              <Button 
+                                size="sm" 
+                                className="h-6 px-2 bg-blue-600 hover:bg-blue-700 text-xs"
+                              >
+                                <Eye className="w-3 h-3 mr-1" />
+                                View
+                              </Button>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      ))
+                    )}
+                  </div>
+                </div>
+
+                {/* Main Content Area */}
+                <div className="flex-1 bg-[#0f1419] overflow-y-auto">
+                  {selectedShipment ? (
+                    <div className="p-6">
+                      {/* Shipment Header */}
+                      <div className="mb-6">
+                        <div className="flex items-center justify-between mb-4">
+                          <h2 className="text-2xl font-bold text-white">Shipment Details</h2>
+                          <Badge className={`${getStatusColor(selectedShipment.status)} border-0`}>
+                            {selectedShipment.status || 'pending'}
+                          </Badge>
+                        </div>
+                        <div className="text-gray-400 text-sm mb-2">
+                          <span>Shipment: {selectedShipment.bol_number}</span>
+                        </div>
+                        <div className="text-gray-400 text-sm">
+                          Customer: {selectedShipment.customer_name || 'Unknown'}
+                        </div>
+                      </div>
+
+                      {/* Map */}
+                      <div className="mb-6">
+                        <ShipmentMap
+                          origin={{ lat: 0, lng: 0, name: selectedShipment.pol_port_name || "Origin" }}
+                          destination={{ lat: 0, lng: 0, name: selectedShipment.pod_port_name || "Destination" }}
+                          currentLocation={{ lat: 0, lng: 0 }}
+                        />
+                      </div>
+
+                      {/* Shipment Info Cards */}
+                      <div className="grid grid-cols-4 gap-4 mb-6">
+                        <Card className="bg-[#1a1f2e] border-gray-800">
+                          <CardContent className="p-4">
+                            <div className="text-xs text-gray-400 mb-1">Origin Port</div>
+                            <div className="text-sm text-white font-medium">{selectedShipment.pol_port_name || 'N/A'}</div>
+                          </CardContent>
+                        </Card>
+                        
+                        <Card className="bg-[#1a1f2e] border-gray-800">
+                          <CardContent className="p-4">
+                            <div className="text-xs text-gray-400 mb-1">Destination Port</div>
+                            <div className="text-sm text-white font-medium">{selectedShipment.pod_port_name || 'N/A'}</div>
+                          </CardContent>
+                        </Card>
+                        
+                        <Card className="bg-[#1a1f2e] border-gray-800">
+                          <CardContent className="p-4">
+                            <div className="text-xs text-gray-400 mb-1">ETA</div>
+                            <div className="text-sm text-white font-medium">{formatDate(selectedShipment.pod_eta_at)}</div>
+                          </CardContent>
+                        </Card>
+                        
+                        <Card className="bg-[#1a1f2e] border-gray-800">
+                          <CardContent className="p-4">
+                            <div className="text-xs text-gray-400 mb-1">Carrier</div>
+                            <div className="text-sm text-white font-medium">{selectedShipment.shipping_line_name || 'N/A'}</div>
+                          </CardContent>
+                        </Card>
+                      </div>
+
+                      {/* Events Component */}
+                      <AllEvents 
+                        shipmentId={selectedShipment.shipment_id || selectedShipment.bol_number}
+                      />
+
+                      {/* Containers Table */}
+                      <Card className="bg-[#1a1f2e] border-gray-800 mt-6">
+                        <CardHeader>
+                          <CardTitle className="text-white text-lg">
+                            Containers ({selectedShipment.containers.length})
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="overflow-x-auto">
+                            <table className="w-full">
+                              <thead>
+                                <tr className="border-b border-gray-800">
+                                  <th className="text-left py-2 text-xs font-medium text-gray-400 uppercase">Container #</th>
+                                  <th className="text-left py-2 text-xs font-medium text-gray-400 uppercase">Type</th>
+                                  <th className="text-left py-2 text-xs font-medium text-gray-400 uppercase">Last Free Day</th>
+                                  <th className="text-left py-2 text-xs font-medium text-gray-400 uppercase">Status</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {selectedShipment.containers.map((container: any) => (
+                                  <tr key={container.id} className="border-b border-gray-800/50">
+                                    <td className="py-2 text-sm text-orange-400 font-mono">
+                                      {container.container_number}
+                                    </td>
+                                    <td className="py-2 text-sm text-gray-300">
+                                      {formatEquipmentType(container.equipment_type) || 'N/A'}
+                                    </td>
+                                    <td className="py-2 text-sm text-gray-300">
+                                      {formatDate(container.last_free_day_on)}
+                                    </td>
+                                    <td className="py-2">
+                                      <Badge className="bg-green-400/10 text-green-400 border-0 text-xs">
+                                        {container.available_for_pickup ? 'Available' : 'In Transit'}
+                                      </Badge>
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-center h-full">
+                      <div className="text-center">
+                        <Ship className="w-16 h-16 text-gray-600 mx-auto mb-4" />
+                        <h3 className="text-lg font-medium text-gray-400 mb-2">Select a shipment</h3>
+                        <p className="text-sm text-gray-500">Choose a shipment from the left sidebar to view details</p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </>
         )}
 
         {activeSection === "users" && (
