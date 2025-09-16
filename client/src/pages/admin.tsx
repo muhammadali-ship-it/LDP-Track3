@@ -51,7 +51,7 @@ export default function AdminPanel() {
   const [selectedShipment, setSelectedShipment] = useState<any>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
-  const [activeSection, setActiveSection] = useState<"dashboard" | "tracking" | "shipments" | "users" | "logs" | "settings">("tracking");
+  const [activeSection, setActiveSection] = useState<"dashboard" | "shipments" | "users" | "logs" | "settings">("shipments");
   const [isImporting, setIsImporting] = useState(false);
   const [isClearing, setIsClearing] = useState(false);
   const itemsPerPage = 10;
@@ -296,17 +296,6 @@ export default function AdminPanel() {
               <span>Dashboard</span>
             </button>
             
-            <button
-              onClick={() => setActiveSection("tracking")}
-              className={`w-full flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors ${
-                activeSection === "tracking" 
-                  ? "bg-orange-600/20 text-orange-400" 
-                  : "text-gray-400 hover:bg-gray-800 hover:text-white"
-              }`}
-            >
-              <ContainerIcon className="w-5 h-5" />
-              <span>Tracking</span>
-            </button>
             
             <button
               onClick={() => setActiveSection("shipments")}
