@@ -1,7 +1,5 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useAuth } from "@/hooks/use-auth";
-import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -33,20 +31,10 @@ export default function ContainerTracking() {
   const [selectedShipment, setSelectedShipment] = useState<any>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState("all");
-  const { isAuthenticated, isLoading: authLoading } = useAuth();
-  const [location, setLocation] = useLocation();
 
-  // Redirect to login if not authenticated
-  useEffect(() => {
-    if (!authLoading && !isAuthenticated) {
-      setLocation('/login');
-    }
-  }, [authLoading, isAuthenticated, setLocation]);
-
-  // Fetch containers data only when authenticated
+  // Fetch containers data (authentication is handled by ProtectedRoute wrapper)
   const { data: containers = [], isLoading, refetch } = useQuery({
     queryKey: ['/api/containers'],
-    enabled: isAuthenticated, // Only fetch when authenticated
   });
 
   // No need to fetch separate shipments data - containers already have reference_numbers

@@ -10,16 +10,33 @@ import ShipmentDetail from "@/pages/shipment-detail";
 import AdminPanel from "@/pages/admin";
 import DatabaseViewer from "@/pages/database-viewer";
 import NotFound from "@/pages/not-found";
+import ProtectedRoute from "@/components/ProtectedRoute";
 
 function Router() {
   return (
     <Switch>
       <Route path="/" component={LandingPage} />
       <Route path="/login" component={LoginPage} />
-      <Route path="/admin" component={AdminPanel} />
-      <Route path="/database" component={DatabaseViewer} />
-      <Route path="/container-tracking" component={ContainerTracking} />
-      <Route path="/shipments/:id" component={ShipmentDetail} />
+      <Route path="/admin">
+        <ProtectedRoute requireAdmin={true}>
+          <AdminPanel />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/database">
+        <ProtectedRoute requireAdmin={true}>
+          <DatabaseViewer />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/container-tracking">
+        <ProtectedRoute>
+          <ContainerTracking />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/shipments/:id">
+        <ProtectedRoute>
+          <ShipmentDetail />
+        </ProtectedRoute>
+      </Route>
       <Route component={NotFound} />
     </Switch>
   );
