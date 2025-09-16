@@ -86,12 +86,8 @@ export default function LoginPage() {
         description: `Welcome back, ${data.user.name}!`,
       });
       
-      // Redirect based on user role
-      if (data.user.role === 'admin') {
-        setLocation('/admin');
-      } else {
-        setLocation('/container-tracking');
-      }
+      // Redirect to container tracking page
+      setLocation('/container-tracking');
     } catch (error: any) {
       console.error('Login error:', error);
       toast({
@@ -238,7 +234,7 @@ export default function LoginPage() {
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         className="mt-1 bg-gray-800 border-gray-600 text-white"
-                        placeholder="admin12"
+                        placeholder="admin123"
                         data-testid="input-password"
                       />
                     </div>
@@ -254,7 +250,7 @@ export default function LoginPage() {
                   
                   <div className="text-xs text-gray-400 space-y-1">
                     <p>Test credentials:</p>
-                    <p>Admin: admin@ldplogistic.com / admin12</p>
+                    <p>Admin: admin@ldplogistic.com / admin123</p>
                     <p>User: user@test.com / user123</p>
                   </div>
                   

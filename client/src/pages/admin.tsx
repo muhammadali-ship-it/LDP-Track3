@@ -1,6 +1,5 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -53,7 +52,6 @@ import {
 export default function AdminPanel() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [, setLocation] = useLocation();
   const [selectedShipment, setSelectedShipment] = useState<any>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
@@ -582,12 +580,15 @@ export default function AdminPanel() {
             
             
             <button
-              onClick={() => setLocation("/container-tracking")}
-              className="w-full flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors text-gray-400 hover:bg-gray-800 hover:text-white"
-              data-testid="button-container-tracking"
+              onClick={() => setActiveSection("containers")}
+              className={`w-full flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors ${
+                activeSection === "containers" 
+                  ? "bg-orange-600/20 text-orange-400" 
+                  : "text-gray-400 hover:bg-gray-800 hover:text-white"
+              }`}
             >
               <ContainerIcon className="w-5 h-5" />
-              <span>Container Tracking Dashboard</span>
+              <span>Container Tracking</span>
             </button>
             
             <button

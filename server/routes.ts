@@ -263,7 +263,7 @@ export function registerRoutes(app: Express): Server {
       // Basic test credentials for development
       // In production, use proper password hashing and database storage
       const testCredentials: { [email: string]: { password: string; role?: string } } = {
-        'admin@ldplogistic.com': { password: 'admin12', role: 'admin' },
+        'admin@ldplogistic.com': { password: 'admin123', role: 'admin' },
         'kundan@ldplogistic.com': { password: 'admin123', role: 'admin' },
         'user@test.com': { password: 'user123' },
         'demo@test.com': { password: 'demo123' }
