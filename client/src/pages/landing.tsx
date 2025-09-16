@@ -1,11 +1,13 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
 import { Download, RefreshCw } from "lucide-react";
 
 export default function LandingPage() {
   const [isDownloading, setIsDownloading] = useState(false);
   const { toast } = useToast();
+  const { user, isAdmin } = useAuth();
 
   useEffect(() => {
     // Initialize GSAP animations with delay for DOM ready
@@ -158,19 +160,23 @@ export default function LandingPage() {
                 View and track your containers
               </p>
               
-              {/* Admin Panel Link */}
-              <a
-                href="/admin"
-                className="inline-flex items-center justify-center w-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-semibold py-3 px-6 rounded-xl shadow-lg hover:shadow-purple-500/25 transition-all duration-300 space-x-2 group"
-                data-testid="link-admin-panel"
-              >
-                <i className="fas fa-user-shield text-xl group-hover:scale-110 transition-transform"></i>
-                <span>Admin Panel</span>
-                <i className="fas fa-external-link-alt ml-auto group-hover:translate-x-1 transition-transform"></i>
-              </a>
-              <p className="text-gray-400 text-xs">
-                Manage users and shipment access
-              </p>
+              {/* Admin Panel Link - Only for admin users */}
+              {user && isAdmin && (
+                <>
+                  <a
+                    href="/admin"
+                    className="inline-flex items-center justify-center w-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-semibold py-3 px-6 rounded-xl shadow-lg hover:shadow-purple-500/25 transition-all duration-300 space-x-2 group"
+                    data-testid="link-admin-panel"
+                  >
+                    <i className="fas fa-user-shield text-xl group-hover:scale-110 transition-transform"></i>
+                    <span>Admin Panel</span>
+                    <i className="fas fa-external-link-alt ml-auto group-hover:translate-x-1 transition-transform"></i>
+                  </a>
+                  <p className="text-gray-400 text-xs">
+                    Manage users and shipment access
+                  </p>
+                </>
+              )}
             </div>
           </div>
 
