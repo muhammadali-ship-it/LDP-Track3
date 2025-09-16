@@ -55,7 +55,7 @@ export default function AdminPanel() {
   const [selectedShipment, setSelectedShipment] = useState<any>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
-  const [activeSection, setActiveSection] = useState<"dashboard" | "shipments" | "users" | "logs" | "settings">("shipments");
+  const [activeSection, setActiveSection] = useState<"dashboard" | "shipments" | "users" | "logs" | "settings">("dashboard");
   const [isImporting, setIsImporting] = useState(false);
   const [isClearing, setIsClearing] = useState(false);
   const [filterStatus, setFilterStatus] = useState("all");
@@ -72,24 +72,27 @@ export default function AdminPanel() {
   // Fetch all containers/shipments
   const { data: containers = [], isLoading: loadingContainers, refetch: refetchContainers } = useQuery({
     queryKey: ['/api/admin/containers'],
+    enabled: isAuthenticated, // Only fetch when authenticated
   });
 
   // Fetch all users
   const { data: users = [], isLoading: loadingUsers } = useQuery({
     queryKey: ['/api/admin/users'],
+    enabled: isAuthenticated, // Only fetch when authenticated
   });
 
   // Fetch API logs
   const { data: logs = [], isLoading: loadingLogs, refetch: refetchLogs } = useQuery({
     queryKey: ['/api/admin/logs'],
     refetchInterval: activeSection === 'logs' ? 2000 : false, // Auto-refresh logs every 2 seconds when viewing
+    enabled: isAuthenticated, // Only fetch when authenticated
   });
 
   // Fetch dashboard metrics
   const { data: metrics, isLoading: loadingMetrics } = useQuery({
     queryKey: ['/api/admin/metrics'],
     refetchInterval: activeSection === 'dashboard' ? 5000 : false, // Auto-refresh metrics every 5 seconds when viewing dashboard
-    enabled: activeSection === 'dashboard'
+    enabled: isAuthenticated && activeSection === 'dashboard', // Only fetch when authenticated and viewing dashboard
   });
 
   // Clear data mutation
