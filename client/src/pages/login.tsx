@@ -76,8 +76,12 @@ export default function LoginPage() {
         description: `Welcome back, ${data.user.name}!`,
       });
       
-      // Redirect to container tracking page
-      setLocation('/container-tracking');
+      // Redirect based on user role
+      if (data.user.role === 'admin') {
+        setLocation('/admin');
+      } else {
+        setLocation('/container-tracking');
+      }
     } catch (error: any) {
       console.error('Login error:', error);
       toast({
