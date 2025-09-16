@@ -19,17 +19,7 @@ export default function LoginPage() {
     const urlParams = new URLSearchParams(window.location.search);
     const error = urlParams.get('error');
     
-    // Check for access denied message from localStorage
-    const accessDeniedMessage = localStorage.getItem('access_denied_message');
-    if (accessDeniedMessage) {
-      toast({
-        variant: "destructive",
-        title: "Access Denied",
-        description: accessDeniedMessage,
-        duration: 8000,
-      });
-      localStorage.removeItem('access_denied_message');
-    } else if (error === 'not_registered') {
+    if (error === 'not_registered') {
       toast({
         variant: "destructive",
         title: "Access Denied",

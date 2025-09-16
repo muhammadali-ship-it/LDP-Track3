@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import LandingPage from "@/pages/landing";
 import LoginPage from "@/pages/login";
+import ContainerTracking from "@/pages/container-tracking";
 import ShipmentDetail from "@/pages/shipment-detail";
 import AdminPanel from "@/pages/admin";
 import DatabaseViewer from "@/pages/database-viewer";
@@ -27,6 +28,13 @@ function Router() {
         {() => (
           <ProtectedRoute requireAdmin={true}>
             <DatabaseViewer />
+          </ProtectedRoute>
+        )}
+      </Route>
+      <Route path="/container-tracking">
+        {() => (
+          <ProtectedRoute>
+            <ContainerTracking />
           </ProtectedRoute>
         )}
       </Route>

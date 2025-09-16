@@ -19,11 +19,6 @@ export default function ProtectedRoute({ children, requireAdmin = false }: Prote
       }
       
       if (requireAdmin && !isAdmin) {
-        // Show a toast message before redirecting non-admin users
-        if (window.location.pathname.includes('/admin')) {
-          // Store a message in localStorage to show on login page
-          localStorage.setItem('access_denied_message', 'Admin access required. Please contact your administrator.');
-        }
         setLocation('/login');
         return;
       }
