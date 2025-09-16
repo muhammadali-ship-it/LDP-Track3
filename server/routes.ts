@@ -345,6 +345,69 @@ export function registerRoutes(app: Express): Server {
     }
   });
   
+  // Get dashboard metrics
+  app.get('/api/admin/metrics', requireAdmin, async (req, res) => {
+    try {
+      // Get total containers
+      const containerCountResult = await db.execute(sql`
+        SELECT COUNT(*) as count FROM containers
+      `);
+      
+      // Get total shipments
+      const shipmentCountResult = await db.execute(sql`
+        SELECT COUNT(DISTINCT shipment_id) as count FROM containers WHERE shipment_id IS NOT NULL
+      `);
+      
+      // Get active containers (in transit/not delivered)
+      const activeContainersResult = await db.execute(sql`
+        SELECT COUNT(*) as count FROM containers 
+        WHERE pod_full_out_at IS NULL 
+        AND empty_terminated_at IS NULL
+        AND status NOT IN ('delivered', 'empty_returned')
+      `);
+      
+      // Get webhook activity in last 24 hours
+      const webhookActivity = apiLogs
+        .filter((log: LogEntry) => log.type === 'webhook')
+        .filter((log: LogEntry) => {
+          const logTime = new Date(log.timestamp).getTime();
+          const oneDayAgo = Date.now() - (24 * 60 * 60 * 1000);
+          return logTime > oneDayAgo;
+        });
+      
+      // Get shipments updated/created in last 24 hours
+      const recentShipmentsResult = await db.execute(sql`
+        SELECT COUNT(DISTINCT shipment_id) as count 
+        FROM containers 
+        WHERE updated_at > NOW() - INTERVAL '24 hours'
+      `);
+      
+      // Count webhook events by type
+      const webhookSummary = {
+        total: webhookActivity.length,
+        updates: webhookActivity.filter((log: LogEntry) => 
+          log.message.toLowerCase().includes('updated')).length,
+        creates: webhookActivity.filter((log: LogEntry) => 
+          log.message.toLowerCase().includes('created') || 
+          log.message.toLowerCase().includes('new')).length,
+        statusChanges: webhookActivity.filter((log: LogEntry) => 
+          log.message.toLowerCase().includes('status')).length,
+      };
+      
+      res.json({
+        totalContainers: parseInt(containerCountResult.rows[0]?.count || '0'),
+        totalShipments: parseInt(shipmentCountResult.rows[0]?.count || '0'),
+        activeContainers: parseInt(activeContainersResult.rows[0]?.count || '0'),
+        recentlyUpdatedShipments: parseInt(recentShipmentsResult.rows[0]?.count || '0'),
+        webhookActivity: webhookSummary,
+        recentWebhooks: webhookActivity.slice(0, 10) // Last 10 webhook events
+      });
+    } catch (error) {
+      console.error('Error fetching metrics:', error);
+      res.status(500).json({ error: 'Failed to fetch metrics' });
+    }
+  });
+
   // Get API logs
   app.get('/api/admin/logs', requireAdmin, (req, res) => {
     res.json(apiLogs);
@@ -447,6 +510,9 @@ export function registerRoutes(app: Express): Server {
     try {
       // Parse webhook to determine what's being updated
       let updateSummary = 'Terminal 49 webhook received';
+      let shipmentInfo = null;
+      let containerInfo = null;
+      let actionType = 'updated';
       const webhookData = req.body;
       
       // Determine the type of update based on webhook structure
@@ -454,35 +520,53 @@ export function registerRoutes(app: Express): Server {
         const eventType = webhookData.type || webhookData.event_type || 'unknown';
         const resourceType = webhookData.resource_type || '';
         
+        // Check if this is a create event
+        if (eventType.includes('create') || eventType.includes('new')) {
+          actionType = 'created';
+        }
+        
         // Build a meaningful summary without exposing actual data
         if (webhookData.data) {
           const data = webhookData.data;
           if (data.type === 'container' || resourceType === 'container') {
             const containerId = data.id || 'unknown';
+            const containerNumber = data.attributes?.container_number || containerId;
+            containerInfo = containerNumber;
             const attributes = data.attributes || {};
             
+            // Get associated shipment if available
+            if (data.relationships?.shipment?.data?.id) {
+              shipmentInfo = data.relationships.shipment.data.id;
+            }
+            
             // Determine what changed
-            if (attributes.status) {
-              updateSummary = `Container status updated to: ${attributes.status}`;
+            if (actionType === 'created') {
+              updateSummary = `New container created: ${containerNumber}`;
+            } else if (attributes.status) {
+              updateSummary = `Container ${containerNumber} status updated to: ${attributes.status}`;
             } else if (attributes.pod_eta_at) {
-              updateSummary = `Container ETA updated`;
+              updateSummary = `Container ${containerNumber} ETA updated`;
             } else if (attributes.available_for_pickup !== undefined) {
-              updateSummary = `Container pickup availability changed to: ${attributes.available_for_pickup}`;
+              updateSummary = `Container ${containerNumber} pickup availability changed to: ${attributes.available_for_pickup}`;
             } else if (attributes.last_free_day_on) {
-              updateSummary = `Container last free day updated`;
+              updateSummary = `Container ${containerNumber} last free day updated`;
             } else {
-              updateSummary = `Container information updated`;
+              updateSummary = `Container ${containerNumber} information updated`;
             }
           } else if (data.type === 'shipment' || resourceType === 'shipment') {
             const shipmentId = data.id || 'unknown';
+            const bol = data.attributes?.mbl || data.attributes?.bol_number || shipmentId;
+            shipmentInfo = bol;
             const attributes = data.attributes || {};
             
-            if (attributes.pod_eta_at) {
-              updateSummary = `Shipment ETA updated`;
+            if (actionType === 'created') {
+              updateSummary = `New shipment created: ${bol}`;
+            } else if (attributes.pod_eta_at) {
+              updateSummary = `Shipment ${bol} ETA updated`;
             } else if (attributes.status) {
-              updateSummary = `Shipment status updated to: ${attributes.status}`;
+              updateSummary = `Shipment ${bol} status updated to: ${attributes.status}`;
             } else {
-              updateSummary = `Shipment information updated`;
+              updateSummary = `Shipment ${bol} information updated`;
             }
           } else if (eventType.includes('transport_event')) {
             updateSummary = `New transport event recorded`;
@@ -495,8 +579,12 @@ export function registerRoutes(app: Express): Server {
       addLog({
         timestamp: new Date(),
         type: 'webhook',
-        message: updateSummary
-        // Removed data field to avoid showing payload
+        message: updateSummary,
+        data: {
+          action: actionType,
+          shipment: shipmentInfo,
+          container: containerInfo
+        }
       });
       
       // Process webhook data and update database
