@@ -8,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import ShipmentMap from "@/components/ShipmentMap";
+import AllEvents from "@/components/AllEvents";
 import { 
   Package, 
   Users, 
@@ -42,7 +43,9 @@ import {
   RefreshCw,
   Trash,
   Download,
-  Loader2
+  Loader2,
+  Truck,
+  Navigation
 } from "lucide-react";
 
 export default function AdminPanel() {
@@ -54,6 +57,8 @@ export default function AdminPanel() {
   const [activeSection, setActiveSection] = useState<"dashboard" | "shipments" | "users" | "logs" | "settings">("shipments");
   const [isImporting, setIsImporting] = useState(false);
   const [isClearing, setIsClearing] = useState(false);
+  const [filterStatus, setFilterStatus] = useState("all");
+  const [isExporting, setIsExporting] = useState(false);
   const itemsPerPage = 10;
 
   // Fetch all containers/shipments
@@ -184,6 +189,129 @@ export default function AdminPanel() {
     });
   };
 
+  const formatEventDate = (dateString: string | null) => {
+    if (!dateString) return 'N/A';
+    const date = new Date(dateString);
+    return {
+      date: date.toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric'
+      }),
+      time: date.toLocaleTimeString('en-US', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      })
+    };
+  };
+
+  // Function to determine shipment status
+  const getShipmentStatus = (shipment: any) => {
+    const container = shipment.containers[0] || shipment;
+    
+    if (container.pod_ata_at) {
+      return 'delivered';
+    } else if (container.pod_full_out_at) {
+      return 'full_out';
+    } else if (container.empty_terminated_at) {
+      return 'empty_terminated';
+    } else if (container.available_for_pickup) {
+      return 'available_pickup';
+    } else if (container.pod_eta_at && new Date(container.pod_eta_at) > new Date()) {
+      return 'in_transit';
+    } else if (container.pod_eta_at && new Date(container.pod_eta_at) < new Date()) {
+      return 'overdue';
+    } else {
+      return 'unknown';
+    }
+  };
+
+  const getStatusIcon = (status: string | null) => {
+    switch(status?.toLowerCase()) {
+      case 'active': 
+      case 'in transit':
+      case 'on ship': return <Activity className="w-3 h-3" />;
+      case 'completed': 
+      case 'delivered':
+      case 'discharged': return <Package className="w-3 h-3" />;
+      case 'hold': 
+      case 'on hold': return <Clock className="w-3 h-3" />;
+      case 'available':
+      case 'ready for pickup': return <Truck className="w-3 h-3" />;
+      default: return <Ship className="w-3 h-3" />;
+    }
+  };
+
+  const getEventIcon = (eventType: string) => {
+    const type = eventType?.toLowerCase() || '';
+    if (type.includes('vessel') && type.includes('depart')) return '🚢';
+    if (type.includes('vessel') && type.includes('load')) return '⚓';
+    if (type.includes('tranship') || type.includes('transit')) return '⚡';
+    if (type.includes('arrival') || type.includes('arrive')) return '📍';
+    return '📦';
+  };
+
+  const formatEquipmentType = (equipmentType: string) => {
+    const typeMapping: { [key: string]: string } = {
+      'dry': '40\' Dry Van',
+      'reefer': '40\' Reefer',
+      'open_top': '40\' Open Top',
+      'flat_rack': '40\' Flat Rack',
+      'tank': '40\' Tank',
+      'high_cube': '40\' High Cube'
+    };
+    return typeMapping[equipmentType] || equipmentType;
+  };
+
+  const handleExportCSV = async () => {
+    try {
+      setIsExporting(true);
+      console.log('Starting CSV export...');
+      
+      const response = await fetch('/api/export/containers');
+      console.log('Response status:', response.status);
+      console.log('Response headers:', Object.fromEntries(response.headers.entries()));
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Failed to export data: ${response.status} - ${errorText}`);
+      }
+      
+      const blob = await response.blob();
+      console.log('Blob size:', blob.size, 'bytes');
+      
+      // Create download link
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.style.display = 'none';
+      a.href = url;
+      const timestamp = new Date().toISOString().split('T')[0];
+      a.download = `container_export_${timestamp}.csv`;
+      
+      // Add to DOM and click
+      document.body.appendChild(a);
+      console.log('Triggering download...');
+      a.click();
+      
+      // Cleanup
+      setTimeout(() => {
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+      }, 100);
+      
+      console.log('CSV export completed successfully');
+      alert('CSV export completed! Check your downloads folder.');
+      
+    } catch (error) {
+      console.error('Error exporting CSV:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      alert(`Error exporting CSV: ${errorMessage}`);
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   const formatTime = (dateString: string | null) => {
     if (!dateString) return '';
     return new Date(dateString).toLocaleTimeString('en-US', {
@@ -204,10 +332,18 @@ export default function AdminPanel() {
   };
 
   const getStatusColor = (status: string | null) => {
-    switch(status) {
-      case 'active': return 'text-green-400 bg-green-400/10';
-      case 'completed': return 'text-blue-400 bg-blue-400/10';
-      case 'hold': return 'text-yellow-400 bg-yellow-400/10';
+    switch(status?.toLowerCase()) {
+      case 'active': 
+      case 'in transit':
+      case 'on ship': return 'text-green-400 bg-green-400/10';
+      case 'completed': 
+      case 'delivered':
+      case 'discharged': return 'text-blue-400 bg-blue-400/10';
+      case 'hold': 
+      case 'on hold': return 'text-yellow-400 bg-yellow-400/10';
+      case 'cancelled': return 'text-red-400 bg-red-400/10';
+      case 'available':
+      case 'ready for pickup': return 'text-purple-400 bg-purple-400/10';
       default: return 'text-gray-400 bg-gray-400/10';
     }
   };
