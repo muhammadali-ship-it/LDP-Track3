@@ -308,6 +308,7 @@ export default function AdminPanel() {
     switch(status?.toLowerCase()) {
       case 'active': 
       case 'in transit':
+      case 'in_transit':
       case 'on ship': return 'text-green-400 bg-green-400/10';
       case 'completed': 
       case 'delivered':
@@ -316,7 +317,12 @@ export default function AdminPanel() {
       case 'on hold': return 'text-yellow-400 bg-yellow-400/10';
       case 'cancelled': return 'text-red-400 bg-red-400/10';
       case 'available':
+      case 'available_pickup':
       case 'ready for pickup': return 'text-purple-400 bg-purple-400/10';
+      case 'unknown': return 'text-purple-400 bg-purple-400/10';
+      case 'overdue': return 'text-red-400 bg-red-400/10';
+      case 'full_out': return 'text-orange-400 bg-orange-400/10';
+      case 'empty_terminated': return 'text-orange-400 bg-orange-400/10';
       default: return 'text-gray-400 bg-gray-400/10';
     }
   };
@@ -1404,7 +1410,6 @@ export default function AdminPanel() {
                             selectedShipment?.bol_number === shipment.bol_number ? 'border-blue-600' : ''
                           }`}
                           onClick={() => setSelectedShipment(shipment)}
-                          data-testid={`card-shipment-${shipment.bol_number}`}
                         >
                           <CardContent className="p-4">
                             <div className="flex items-start justify-between mb-3">
@@ -1444,15 +1449,14 @@ export default function AdminPanel() {
                               </div>
                             </div>
 
-                            <div className="mt-3 flex items-center justify-between">
-                              <Badge className="bg-purple-600/20 text-purple-400 border-0 text-xs">
-                                {shipment.containers.length} containers
-                              </Badge>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                className="text-blue-400 hover:text-blue-300 h-6 px-2 text-xs"
-                                data-testid={`button-view-${shipment.bol_number}`}
+                            <div className="flex items-center justify-between mt-3 pt-3 border-t border-gray-800">
+                              <div className="flex items-center text-xs text-gray-400">
+                                <Package className="w-3 h-3 mr-1" />
+                                <span>{shipment.containers.length} containers</span>
+                              </div>
+                              <Button 
+                                size="sm" 
+                                className="h-6 px-2 bg-blue-600 hover:bg-blue-700 text-xs"
                               >
                                 <Eye className="w-3 h-3 mr-1" />
                                 View
