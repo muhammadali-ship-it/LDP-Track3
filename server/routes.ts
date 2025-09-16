@@ -644,6 +644,78 @@ export function registerRoutes(app: Express): Server {
     }
   });
   
+  // Get debugging info about containers without events - Admin only
+  app.get('/api/admin/containers/debug', requireAdmin, async (req, res) => {
+    try {
+      // Get containers without events
+      const containersWithoutEventsResult = await db.execute(sql`
+        SELECT 
+          c.id,
+          c.container_number,
+          c.bol_number,
+          c.customer_name,
+          c.shipping_line_name,
+          c.pol_port_name,
+          c.pod_port_name,
+          c.pod_eta_at,
+          c.status
+        FROM containers c
+        LEFT JOIN container_events ce ON c.id = ce.container_id
+        WHERE ce.container_id IS NULL
+        ORDER BY c.pod_eta_at DESC
+        LIMIT 100
+      `);
+      
+      // Get total count of containers without events
+      const countResult = await db.execute(sql`
+        SELECT COUNT(*) as count_without_events
+        FROM containers c
+        LEFT JOIN container_events ce ON c.id = ce.container_id
+        WHERE ce.container_id IS NULL
+      `);
+      
+      // Get total containers count
+      const totalResult = await db.execute(sql`
+        SELECT COUNT(*) as total_containers
+        FROM containers
+      `);
+      
+      // Get containers with events count  
+      const withEventsResult = await db.execute(sql`
+        SELECT COUNT(DISTINCT container_id) as containers_with_events
+        FROM container_events
+      `);
+      
+      // Get shipping line breakdown
+      const shippingLineBreakdownResult = await db.execute(sql`
+        SELECT 
+          c.shipping_line_name,
+          COUNT(*) as containers_without_events
+        FROM containers c
+        LEFT JOIN container_events ce ON c.id = ce.container_id
+        WHERE ce.container_id IS NULL
+        AND c.shipping_line_name IS NOT NULL
+        GROUP BY c.shipping_line_name
+        ORDER BY containers_without_events DESC
+        LIMIT 10
+      `);
+      
+      res.json({
+        containersWithoutEvents: containersWithoutEventsResult.rows,
+        statistics: {
+          totalContainers: (totalResult.rows[0] as any).total_containers,
+          containersWithEvents: (withEventsResult.rows[0] as any).containers_with_events,
+          containersWithoutEvents: (countResult.rows[0] as any).count_without_events,
+          percentageWithoutEvents: Math.round(((countResult.rows[0] as any).count_without_events / (totalResult.rows[0] as any).total_containers) * 100)
+        },
+        shippingLineBreakdown: shippingLineBreakdownResult.rows
+      });
+    } catch (error) {
+      console.error('Error fetching debug info:', error);
+      res.status(500).json({ error: 'Failed to fetch debug info' });
+    }
+  });
+  
   // Get shipment details with containers and events
   app.get('/api/shipments/:id', async (req, res) => {
     try {

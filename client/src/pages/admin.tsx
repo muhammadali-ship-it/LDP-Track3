@@ -55,7 +55,7 @@ export default function AdminPanel() {
   const [selectedShipment, setSelectedShipment] = useState<any>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
-  const [activeSection, setActiveSection] = useState<"dashboard" | "containers" | "shipments" | "users" | "logs" | "settings">("dashboard");
+  const [activeSection, setActiveSection] = useState<"dashboard" | "containers" | "shipments" | "users" | "logs" | "debug" | "settings">("dashboard");
   const [isImporting, setIsImporting] = useState(false);
   const [isClearing, setIsClearing] = useState(false);
   const [filterStatus, setFilterStatus] = useState("all");
@@ -93,6 +93,13 @@ export default function AdminPanel() {
     queryKey: ['/api/admin/metrics'],
     refetchInterval: activeSection === 'dashboard' ? 5000 : false, // Auto-refresh metrics every 5 seconds when viewing dashboard
     enabled: isAuthenticated && activeSection === 'dashboard', // Only fetch when authenticated and viewing dashboard
+  });
+
+  // Fetch debug info about containers without events
+  const { data: debugInfo = {}, isLoading: loadingDebugInfo, refetch: refetchDebugInfo } = useQuery<any>({
+    queryKey: ['/api/admin/containers/debug'],
+    refetchInterval: activeSection === 'debug' ? 10000 : false, // Auto-refresh debug info every 10 seconds when viewing debug
+    enabled: isAuthenticated && activeSection === 'debug', // Only fetch when authenticated and viewing debug
   });
 
 
@@ -616,6 +623,23 @@ export default function AdminPanel() {
               {logs.length > 0 && (
                 <Badge className="ml-auto bg-orange-600/20 text-orange-400 border-0 text-xs">
                   {logs.length}
+                </Badge>
+              )}
+            </button>
+            
+            <button
+              onClick={() => setActiveSection("debug")}
+              className={`w-full flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors ${
+                activeSection === "debug" 
+                  ? "bg-orange-600/20 text-orange-400" 
+                  : "text-gray-400 hover:bg-gray-800 hover:text-white"
+              }`}
+            >
+              <AlertCircle className="w-5 h-5" />
+              <span>Debug Events</span>
+              {debugInfo.statistics?.containersWithoutEvents > 0 && (
+                <Badge className="ml-auto bg-red-600/20 text-red-400 border-0 text-xs">
+                  {debugInfo.statistics.containersWithoutEvents}
                 </Badge>
               )}
             </button>
@@ -1541,6 +1565,191 @@ export default function AdminPanel() {
                 </div>
               </CardContent>
             </Card>
+          </div>
+        )}
+
+        {activeSection === "debug" && (
+          <div className="flex-1 p-6 overflow-y-auto">
+            <div className="mb-6">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-2xl font-bold text-white">Debug Events - Containers Without Events</h2>
+                <Button
+                  onClick={() => refetchDebugInfo()}
+                  className="bg-blue-600 hover:bg-blue-700"
+                  data-testid="button-refresh-debug"
+                >
+                  <RefreshCw className="w-4 h-4 mr-2" />
+                  Refresh
+                </Button>
+              </div>
+              
+              {loadingDebugInfo ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="w-8 h-8 animate-spin text-orange-400" />
+                  <span className="ml-2 text-gray-400">Loading debug information...</span>
+                </div>
+              ) : (
+                <>
+                  {/* Statistics Cards */}
+                  <div className="grid grid-cols-4 gap-4 mb-6">
+                    <Card className="bg-[#1a1f2e] border-gray-800">
+                      <CardContent className="p-4">
+                        <div className="flex items-center space-x-3">
+                          <div className="w-10 h-10 rounded-lg bg-purple-600/20 flex items-center justify-center">
+                            <Package className="w-5 h-5 text-purple-400" />
+                          </div>
+                          <div>
+                            <div className="text-lg font-bold text-white" data-testid="text-total-containers">
+                              {debugInfo.statistics?.totalContainers || 0}
+                            </div>
+                            <div className="text-xs text-gray-400">Total Containers</div>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                    
+                    <Card className="bg-[#1a1f2e] border-gray-800">
+                      <CardContent className="p-4">
+                        <div className="flex items-center space-x-3">
+                          <div className="w-10 h-10 rounded-lg bg-green-600/20 flex items-center justify-center">
+                            <CheckCircle className="w-5 h-5 text-green-400" />
+                          </div>
+                          <div>
+                            <div className="text-lg font-bold text-white" data-testid="text-containers-with-events">
+                              {debugInfo.statistics?.containersWithEvents || 0}
+                            </div>
+                            <div className="text-xs text-gray-400">With Events</div>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                    
+                    <Card className="bg-[#1a1f2e] border-gray-800">
+                      <CardContent className="p-4">
+                        <div className="flex items-center space-x-3">
+                          <div className="w-10 h-10 rounded-lg bg-red-600/20 flex items-center justify-center">
+                            <AlertCircle className="w-5 h-5 text-red-400" />
+                          </div>
+                          <div>
+                            <div className="text-lg font-bold text-white" data-testid="text-containers-without-events">
+                              {debugInfo.statistics?.containersWithoutEvents || 0}
+                            </div>
+                            <div className="text-xs text-gray-400">Without Events</div>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                    
+                    <Card className="bg-[#1a1f2e] border-gray-800">
+                      <CardContent className="p-4">
+                        <div className="flex items-center space-x-3">
+                          <div className="w-10 h-10 rounded-lg bg-orange-600/20 flex items-center justify-center">
+                            <BarChart3 className="w-5 h-5 text-orange-400" />
+                          </div>
+                          <div>
+                            <div className="text-lg font-bold text-white" data-testid="text-percentage-without-events">
+                              {debugInfo.statistics?.percentageWithoutEvents || 0}%
+                            </div>
+                            <div className="text-xs text-gray-400">Without Events</div>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+
+                  {/* Shipping Line Breakdown */}
+                  {debugInfo.shippingLineBreakdown && debugInfo.shippingLineBreakdown.length > 0 && (
+                    <Card className="bg-[#1a1f2e] border-gray-800 mb-6">
+                      <CardHeader>
+                        <CardTitle className="text-white">Containers Without Events by Shipping Line</CardTitle>
+                        <CardDescription className="text-gray-400">
+                          Breakdown showing which shipping lines have containers missing events
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="space-y-3">
+                          {debugInfo.shippingLineBreakdown.map((line: any, index: number) => (
+                            <div key={index} className="flex items-center justify-between p-3 bg-gray-800/50 rounded-lg">
+                              <div className="flex items-center space-x-3">
+                                <Ship className="w-4 h-4 text-blue-400" />
+                                <span className="text-white font-medium" data-testid={`text-shipping-line-${index}`}>
+                                  {line.shipping_line_name || 'Unknown'}
+                                </span>
+                              </div>
+                              <Badge className="bg-red-600/20 text-red-400 border-0" data-testid={`badge-count-${index}`}>
+                                {line.containers_without_events} containers
+                              </Badge>
+                            </div>
+                          ))}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+
+                  {/* Containers Without Events List */}
+                  <Card className="bg-[#1a1f2e] border-gray-800">
+                    <CardHeader>
+                      <CardTitle className="text-white">Containers Without Events</CardTitle>
+                      <CardDescription className="text-gray-400">
+                        List of containers that have no tracking events recorded (showing first 100)
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      {debugInfo.containersWithoutEvents && debugInfo.containersWithoutEvents.length > 0 ? (
+                        <div className="space-y-2 max-h-96 overflow-y-auto">
+                          {debugInfo.containersWithoutEvents.map((container: any, index: number) => (
+                            <div key={container.id} className="flex items-center justify-between p-3 bg-gray-800/50 rounded-lg hover:bg-gray-800 transition-colors">
+                              <div className="flex-1">
+                                <div className="flex items-center space-x-4">
+                                  <div className="flex flex-col">
+                                    <span className="text-white font-medium" data-testid={`container-number-${index}`}>
+                                      {container.container_number || 'N/A'}
+                                    </span>
+                                    <span className="text-xs text-gray-400" data-testid={`bol-number-${index}`}>
+                                      BOL: {container.bol_number || 'N/A'}
+                                    </span>
+                                  </div>
+                                  <div className="flex flex-col">
+                                    <span className="text-sm text-gray-300" data-testid={`customer-${index}`}>
+                                      {container.customer_name || 'Unknown Customer'}
+                                    </span>
+                                    <span className="text-xs text-gray-400" data-testid={`shipping-line-${index}`}>
+                                      {container.shipping_line_name || 'Unknown Line'}
+                                    </span>
+                                  </div>
+                                  <div className="flex flex-col text-right">
+                                    <span className="text-sm text-gray-300" data-testid={`route-${index}`}>
+                                      {container.pol_port_name} → {container.pod_port_name}
+                                    </span>
+                                    <span className="text-xs text-gray-400" data-testid={`eta-${index}`}>
+                                      ETA: {container.pod_eta_at ? new Date(container.pod_eta_at).toLocaleDateString() : 'N/A'}
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+                              <div className="ml-4">
+                                <Badge 
+                                  className="bg-red-600/20 text-red-400 border-0"
+                                  data-testid={`status-${index}`}
+                                >
+                                  {container.status || 'No Status'}
+                                </Badge>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="text-center py-8">
+                          <CheckCircle className="w-12 h-12 text-green-400 mx-auto mb-3" />
+                          <p className="text-white">All containers have events!</p>
+                          <p className="text-sm text-gray-400 mt-2">No containers are missing tracking events</p>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                </>
+              )}
+            </div>
           </div>
         )}
       </div>
