@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useLocation } from "wouter";
 
 export default function LoginPage() {
@@ -80,6 +80,9 @@ export default function LoginPage() {
       
       // Store session ID in localStorage
       localStorage.setItem('sessionId', data.sessionId);
+      
+      // Update the user query cache to reflect the logged-in user
+      queryClient.setQueryData(['/api/user/me'], data.user);
       
       toast({
         title: "Success",
