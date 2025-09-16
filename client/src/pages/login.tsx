@@ -81,12 +81,16 @@ export default function LoginPage() {
       // Store session ID in localStorage
       localStorage.setItem('sessionId', data.sessionId);
       
+      // Update the user query cache to reflect the logged-in state
+      const queryClient = await import('@/lib/queryClient').then(m => m.queryClient);
+      queryClient.setQueryData(['/api/user/me'], data.user);
+      
       toast({
         title: "Success",
         description: `Welcome back, ${data.user.name}!`,
       });
       
-      // Redirect to container tracking page
+      // Redirect to admin panel
       setLocation('/admin');
     } catch (error: any) {
       console.error('Login error:', error);
