@@ -71,5 +71,9 @@ externalPort = 3003
 localPort = 42237
 externalPort = 5173
 
+[[ports]]
+localPort = 45237
+externalPort = 6000
+
 [agent]
 integrations = ["javascript_database:1.0.0"]

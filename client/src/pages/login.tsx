@@ -1,10 +1,18 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
+import { useLocation } from "wouter";
 
 export default function LoginPage() {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [isManualLogin, setIsManualLogin] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const { toast } = useToast();
+  const [, setLocation] = useLocation();
 
   useEffect(() => {
     // Check for error parameters in URL
@@ -36,6 +44,48 @@ export default function LoginPage() {
       window.location.href = '/api/auth/google';
     } catch (error) {
       console.error('Login error:', error);
+      setIsLoggingIn(false);
+    }
+  };
+
+  const handleManualLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email || !password) {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Please enter both email and password.",
+      });
+      return;
+    }
+
+    try {
+      setIsLoggingIn(true);
+      const response = await apiRequest('POST', '/api/auth/login', {
+        email,
+        password,
+      });
+      
+      const data = await response.json();
+      
+      // Store session ID in localStorage
+      localStorage.setItem('sessionId', data.sessionId);
+      
+      toast({
+        title: "Success",
+        description: `Welcome back, ${data.user.name}!`,
+      });
+      
+      // Redirect to container tracking page
+      setLocation('/container-tracking');
+    } catch (error: any) {
+      console.error('Login error:', error);
+      toast({
+        variant: "destructive",
+        title: "Login Failed",
+        description: error.message || "Invalid email or password.",
+      });
+    } finally {
       setIsLoggingIn(false);
     }
   };
@@ -118,18 +168,96 @@ export default function LoginPage() {
 
           {/* Login Card */}
           <div className="bg-gray-900/50 backdrop-blur-xl border border-white/10 rounded-3xl p-8 shadow-2xl shadow-orange-500/10">
-            {/* Login Buttons */}
+            {/* Login Options */}
             <div className="space-y-4">
-              <Button
-                className="w-full bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-500 hover:to-red-500 text-white font-semibold py-4 px-6 rounded-2xl shadow-lg hover:shadow-orange-500/25 transition-all duration-300 flex items-center justify-center space-x-3 group"
-                onClick={handleGoogleLogin}
-                data-testid="button-google-login"
-                disabled={isLoggingIn}
-              >
-                <i className="fab fa-google text-xl group-hover:scale-110 transition-transform"></i>
-                <span>{isLoggingIn ? 'Redirecting...' : 'Sign in with Google'}</span>
-                <i className="fas fa-arrow-right ml-auto group-hover:translate-x-1 transition-transform"></i>
-              </Button>
+              {!isManualLogin ? (
+                <>
+                  <Button
+                    className="w-full bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-500 hover:to-red-500 text-white font-semibold py-4 px-6 rounded-2xl shadow-lg hover:shadow-orange-500/25 transition-all duration-300 flex items-center justify-center space-x-3 group"
+                    onClick={handleGoogleLogin}
+                    data-testid="button-google-login"
+                    disabled={isLoggingIn}
+                  >
+                    <i className="fab fa-google text-xl group-hover:scale-110 transition-transform"></i>
+                    <span>{isLoggingIn ? 'Redirecting...' : 'Sign in with Google'}</span>
+                    <i className="fas fa-arrow-right ml-auto group-hover:translate-x-1 transition-transform"></i>
+                  </Button>
+                  
+                  <div className="relative">
+                    <div className="absolute inset-0 flex items-center">
+                      <span className="w-full border-t border-gray-600" />
+                    </div>
+                    <div className="relative flex justify-center text-xs uppercase">
+                      <span className="bg-gray-900 px-2 text-gray-400">Or</span>
+                    </div>
+                  </div>
+                  
+                  <Button
+                    variant="outline"
+                    className="w-full border-gray-600 text-gray-300 hover:bg-gray-800 py-4 rounded-2xl"
+                    onClick={() => setIsManualLogin(true)}
+                    data-testid="button-manual-login"
+                  >
+                    Sign in with Test Credentials
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <form onSubmit={handleManualLogin} className="space-y-4">
+                    <div>
+                      <Label htmlFor="email" className="text-gray-300">Email</Label>
+                      <Input
+                        id="email"
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        className="mt-1 bg-gray-800 border-gray-600 text-white"
+                        placeholder="admin@ldplogistic.com"
+                        data-testid="input-email"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="password" className="text-gray-300">Password</Label>
+                      <Input
+                        id="password"
+                        type="password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        className="mt-1 bg-gray-800 border-gray-600 text-white"
+                        placeholder="admin123"
+                        data-testid="input-password"
+                      />
+                    </div>
+                    <Button
+                      type="submit"
+                      className="w-full bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-500 hover:to-red-500 text-white font-semibold py-4 px-6 rounded-2xl"
+                      disabled={isLoggingIn}
+                      data-testid="button-submit"
+                    >
+                      {isLoggingIn ? 'Signing in...' : 'Sign in'}
+                    </Button>
+                  </form>
+                  
+                  <div className="text-xs text-gray-400 space-y-1">
+                    <p>Test credentials:</p>
+                    <p>Admin: admin@ldplogistic.com / admin123</p>
+                    <p>User: user@test.com / user123</p>
+                  </div>
+                  
+                  <Button
+                    variant="ghost"
+                    className="w-full text-gray-400 hover:text-gray-300"
+                    onClick={() => {
+                      setIsManualLogin(false);
+                      setEmail("");
+                      setPassword("");
+                    }}
+                    data-testid="button-back"
+                  >
+                    ← Back to Google Login
+                  </Button>
+                </>
+              )}
             </div>
           </div>
 
