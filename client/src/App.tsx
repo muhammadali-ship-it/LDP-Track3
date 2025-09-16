@@ -18,24 +18,32 @@ function Router() {
       <Route path="/" component={LandingPage} />
       <Route path="/login" component={LoginPage} />
       <Route path="/admin">
-        <ProtectedRoute requireAdmin={true}>
-          <AdminPanel />
-        </ProtectedRoute>
+        {() => (
+          <ProtectedRoute requireAdmin={true}>
+            <AdminPanel />
+          </ProtectedRoute>
+        )}
       </Route>
       <Route path="/database">
-        <ProtectedRoute requireAdmin={true}>
-          <DatabaseViewer />
-        </ProtectedRoute>
+        {() => (
+          <ProtectedRoute requireAdmin={true}>
+            <DatabaseViewer />
+          </ProtectedRoute>
+        )}
       </Route>
       <Route path="/container-tracking">
-        <ProtectedRoute>
-          <ContainerTracking />
-        </ProtectedRoute>
+        {() => (
+          <ProtectedRoute>
+            <ContainerTracking />
+          </ProtectedRoute>
+        )}
       </Route>
       <Route path="/shipments/:id">
-        <ProtectedRoute>
-          <ShipmentDetail />
-        </ProtectedRoute>
+        {(params) => (
+          <ProtectedRoute>
+            <ShipmentDetail />
+          </ProtectedRoute>
+        )}
       </Route>
       <Route component={NotFound} />
     </Switch>
