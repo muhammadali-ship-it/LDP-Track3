@@ -375,11 +375,14 @@ export function registerRoutes(app: Express): Server {
           return logTime > oneDayAgo;
         });
       
-      // Get shipments updated/created in last 24 hours
+      // Get shipments updated/created in last 24 hours (using pod_ata_at as proxy for recent activity)
       const recentShipmentsResult = await db.execute(sql`
         SELECT COUNT(DISTINCT shipment_id) as count 
         FROM containers 
-        WHERE updated_at > NOW() - INTERVAL '24 hours'
+        WHERE (pod_ata_at > NOW() - INTERVAL '24 hours' 
+           OR pod_eta_at > NOW() - INTERVAL '24 hours'
+           OR pickup_appointment_at > NOW() - INTERVAL '24 hours')
+           AND shipment_id IS NOT NULL
       `);
       
       // Count webhook events by type
