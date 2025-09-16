@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -31,6 +32,7 @@ export default function ContainerTracking() {
   const [selectedShipment, setSelectedShipment] = useState<any>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState("all");
+  const { user, isAdmin } = useAuth();
 
   // Fetch containers data (authentication is handled by ProtectedRoute wrapper)
   const { data: containers = [], isLoading, refetch } = useQuery({
@@ -369,9 +371,11 @@ export default function ContainerTracking() {
                 <RefreshCw className="w-3 h-3 mr-2" />
                 Refresh
               </Button>
-              <a href="/admin" className="text-gray-400 hover:text-white transition-colors text-sm">
-                Admin
-              </a>
+              {user && isAdmin && (
+                <a href="/admin" className="text-gray-400 hover:text-white transition-colors text-sm">
+                  Admin
+                </a>
+              )}
               <a href="/" className="text-gray-400 hover:text-white transition-colors text-sm">
                 Home
               </a>
