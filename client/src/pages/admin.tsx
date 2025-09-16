@@ -70,26 +70,26 @@ export default function AdminPanel() {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
   // Fetch all containers/shipments
-  const { data: containers = [], isLoading: loadingContainers, refetch: refetchContainers } = useQuery({
+  const { data: containers = [], isLoading: loadingContainers, refetch: refetchContainers } = useQuery<any[]>({
     queryKey: ['/api/admin/containers'],
     enabled: isAuthenticated, // Only fetch when authenticated
   });
 
   // Fetch all users
-  const { data: users = [], isLoading: loadingUsers } = useQuery({
+  const { data: users = [], isLoading: loadingUsers } = useQuery<any[]>({
     queryKey: ['/api/admin/users'],
     enabled: isAuthenticated, // Only fetch when authenticated
   });
 
   // Fetch API logs
-  const { data: logs = [], isLoading: loadingLogs, refetch: refetchLogs } = useQuery({
+  const { data: logs = [], isLoading: loadingLogs, refetch: refetchLogs } = useQuery<any[]>({
     queryKey: ['/api/admin/logs'],
     refetchInterval: activeSection === 'logs' ? 2000 : false, // Auto-refresh logs every 2 seconds when viewing
     enabled: isAuthenticated, // Only fetch when authenticated
   });
 
   // Fetch dashboard metrics
-  const { data: metrics, isLoading: loadingMetrics } = useQuery({
+  const { data: metrics = {}, isLoading: loadingMetrics } = useQuery<any>({
     queryKey: ['/api/admin/metrics'],
     refetchInterval: activeSection === 'dashboard' ? 5000 : false, // Auto-refresh metrics every 5 seconds when viewing dashboard
     enabled: isAuthenticated && activeSection === 'dashboard', // Only fetch when authenticated and viewing dashboard

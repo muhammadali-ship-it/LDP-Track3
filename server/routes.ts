@@ -179,7 +179,7 @@ const requireAuth = async (req: Request, res: Response, next: Function) => {
       return res.status(401).json({ error: 'Invalid or expired session' });
     }
     
-    req.user = { id: user.id, role: user.role, email: user.email };
+    (req as any).user = { id: user.id, role: user.role, email: user.email };
     next();
   } catch (error) {
     console.error('Auth middleware error:', error);
@@ -204,7 +204,7 @@ const requireAdmin = async (req: Request, res: Response, next: Function) => {
       return res.status(403).json({ error: 'Admin access required' });
     }
     
-    req.user = { id: user.id, role: user.role, email: user.email };
+    (req as any).user = { id: user.id, role: user.role, email: user.email };
     next();
   } catch (error) {
     console.error('Admin middleware error:', error);
@@ -288,6 +288,11 @@ export function registerRoutes(app: Express): Server {
       } else if (testUser.role && user.role !== testUser.role) {
         // Update role if it doesn't match test credentials
         user = await storage.updateUser(user.id, { role: testUser.role });
+      }
+      
+      // Ensure user exists
+      if (!user) {
+        return res.status(500).json({ error: 'Failed to create or update user' });
       }
       
       // Create session
@@ -399,10 +404,10 @@ export function registerRoutes(app: Express): Server {
       };
       
       res.json({
-        totalContainers: parseInt(containerCountResult.rows[0]?.count || '0'),
-        totalShipments: parseInt(shipmentCountResult.rows[0]?.count || '0'),
-        activeContainers: parseInt(activeContainersResult.rows[0]?.count || '0'),
-        recentlyUpdatedShipments: parseInt(recentShipmentsResult.rows[0]?.count || '0'),
+        totalContainers: parseInt(String(containerCountResult.rows[0]?.count || 0)),
+        totalShipments: parseInt(String(shipmentCountResult.rows[0]?.count || 0)),
+        activeContainers: parseInt(String(activeContainersResult.rows[0]?.count || 0)),
+        recentlyUpdatedShipments: parseInt(String(recentShipmentsResult.rows[0]?.count || 0)),
         webhookActivity: webhookSummary,
         recentWebhooks: webhookActivity.slice(0, 10) // Last 10 webhook events
       });
