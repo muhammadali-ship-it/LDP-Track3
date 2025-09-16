@@ -62,6 +62,12 @@ export default function AdminPanel() {
   const [isExporting, setIsExporting] = useState(false);
   const itemsPerPage = 10;
   const [apiLogsTab, setApiLogsTab] = useState<'all' | 'webhook_activity' | 'webhook_status'>('all');
+  
+  // Authentication state
+  const [isAuthenticated, setIsAuthenticated] = useState(!!localStorage.getItem('sessionId'));
+  const [loginEmail, setLoginEmail] = useState('admin@ldplogistic.com');
+  const [loginPassword, setLoginPassword] = useState('admin123');
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
 
   // Fetch all containers/shipments
   const { data: containers = [], isLoading: loadingContainers, refetch: refetchContainers } = useQuery({
@@ -426,6 +432,116 @@ export default function AdminPanel() {
   const availablePickups = containers.filter((c: any) => c.available_for_pickup).length;
   const uniqueCustomers = [...new Set(containers.map((c: any) => c.customer_name))].length;
 
+  // Login handler
+  const handleLogin = async () => {
+    try {
+      setIsLoggingIn(true);
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: loginEmail, password: loginPassword }),
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        localStorage.setItem('sessionId', data.sessionId);
+        localStorage.setItem('userRole', data.user.role);
+        setIsAuthenticated(true);
+        toast({ title: "Login successful", description: "Welcome to the admin panel" });
+        // Refresh all queries after login
+        queryClient.invalidateQueries();
+      } else {
+        const error = await response.json();
+        toast({ 
+          title: "Login failed", 
+          description: error.error || "Invalid credentials",
+          variant: "destructive" 
+        });
+      }
+    } catch (error) {
+      toast({ 
+        title: "Login error", 
+        description: "Failed to connect to server",
+        variant: "destructive" 
+      });
+    } finally {
+      setIsLoggingIn(false);
+    }
+  };
+
+  // Handle logout
+  const handleLogout = () => {
+    localStorage.removeItem('sessionId');
+    localStorage.removeItem('userRole');
+    setIsAuthenticated(false);
+    toast({ title: "Logged out", description: "You have been logged out" });
+  };
+
+  // Show login form if not authenticated
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-[#0f1419] flex items-center justify-center">
+        <Card className="w-full max-w-md bg-[#1a1f2e] border-gray-800">
+          <CardHeader>
+            <div className="flex items-center space-x-3 mb-4">
+              <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-orange-600 to-red-600 flex items-center justify-center">
+                <Ship className="w-6 h-6 text-white" />
+              </div>
+              <div>
+                <CardTitle className="text-white">LDP Track Admin</CardTitle>
+                <CardDescription className="text-gray-400">Sign in to access the admin panel</CardDescription>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-400 mb-1">Email</label>
+                <input
+                  type="email"
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                  className="w-full px-3 py-2 bg-[#0f1419] border border-gray-700 rounded-lg text-white"
+                  placeholder="Enter your email"
+                  disabled={isLoggingIn}
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-400 mb-1">Password</label>
+                <input
+                  type="password"
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  className="w-full px-3 py-2 bg-[#0f1419] border border-gray-700 rounded-lg text-white"
+                  placeholder="Enter your password"
+                  disabled={isLoggingIn}
+                  onKeyPress={(e) => e.key === 'Enter' && handleLogin()}
+                />
+              </div>
+              <Button 
+                onClick={handleLogin}
+                disabled={isLoggingIn}
+                className="w-full bg-orange-600 hover:bg-orange-700"
+              >
+                {isLoggingIn ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Signing in...
+                  </>
+                ) : (
+                  'Sign In'
+                )}
+              </Button>
+              <div className="text-xs text-gray-500 text-center">
+                Test credentials: admin@ldplogistic.com / admin123
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#0f1419] flex">
       {/* Sidebar */}
@@ -516,13 +632,13 @@ export default function AdminPanel() {
 
         {/* Bottom actions */}
         <div className="p-4 border-t border-gray-800">
-          <a
-            href="/"
+          <button
+            onClick={handleLogout}
             className="w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-gray-400 hover:bg-gray-800 hover:text-white transition-colors"
           >
             <LogOut className="w-5 h-5" />
             <span>Logout</span>
-          </a>
+          </button>
         </div>
       </div>
 
