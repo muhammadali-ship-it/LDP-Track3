@@ -491,11 +491,14 @@ export default function AdminPanel() {
     const shipmentStatus = getShipmentStatus(shipment);
     const matchesStatus = filterStatus === "all" || shipmentStatus === filterStatus;
     
-    return matchesSearch && matchesStatus;
+    // Exclude shipments with unknown status
+    const hasValidStatus = shipmentStatus !== "unknown";
+    
+    return matchesSearch && matchesStatus && hasValidStatus;
   });
 
-  // Calculate tracking stats
-  const trackingStatusCounts = trackingShipments.reduce((acc: Record<string, number>, shipment: any) => {
+  // Calculate tracking stats (based on filtered shipments to maintain consistency)
+  const trackingStatusCounts = filteredTrackingShipments.reduce((acc: Record<string, number>, shipment: any) => {
     const status = getShipmentStatus(shipment);
     acc[status] = (acc[status] || 0) + 1;
     return acc;
