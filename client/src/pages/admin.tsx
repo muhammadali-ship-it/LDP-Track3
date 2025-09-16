@@ -127,74 +127,7 @@ export default function AdminPanel() {
     }
   });
 
-  // Group containers by BOL number
-  const groupedContainers = containers.reduce((acc: any, container: any) => {
-    const bol = container.bol_number || 'Unknown';
-    if (!acc[bol]) {
-      let parsedTags = [];
-      if (container.tags) {
-        try {
-          const tags = JSON.parse(container.tags);
-          parsedTags = Array.isArray(tags) ? tags : [];
-        } catch {
-          parsedTags = container.tags.split(',').map((t: string) => t.trim());
-        }
-      }
-      
-      acc[bol] = {
-        bol_number: bol,
-        shipment_id: container.shipment_id,
-        customer_name: container.customer_name,
-        tags: parsedTags,
-        destination_name: container.destination_name,
-        pol_port_name: container.pol_port_name,
-        pod_port_name: container.pod_port_name,
-        pod_eta_at: container.pod_eta_at,
-        status: container.status,
-        shipping_line_name: container.shipping_line_name,
-        containers: []
-      };
-    }
-    acc[bol].containers.push(container);
-    return acc;
-  }, {});
-
-  const shipments = Object.values(groupedContainers);
-  
-  // Filter shipments based on search and status
-  const filteredShipments = shipments.filter((shipment: any) => {
-    const matchesSearch = searchTerm === "" || 
-      shipment.bol_number?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      shipment.customer_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      shipment.destination_name?.toLowerCase().includes(searchTerm.toLowerCase());
-    
-    const shipmentStatus = getShipmentStatus(shipment);
-    const matchesStatus = filterStatus === "all" || shipmentStatus === filterStatus;
-    
-    return matchesSearch && matchesStatus;
-  });
-
-  // Pagination
-  const totalPages = Math.ceil(filteredShipments.length / itemsPerPage);
-  const paginatedShipments = filteredShipments.slice(
-    (currentPage - 1) * itemsPerPage,
-    currentPage * itemsPerPage
-  );
-
-  // Calculate stats with accurate status detection
-  const statusCounts = shipments.reduce((acc: Record<string, number>, shipment: any) => {
-    const status = getShipmentStatus(shipment);
-    acc[status] = (acc[status] || 0) + 1;
-    return acc;
-  }, {} as Record<string, number>);
-
-  const activeShipments = statusCounts.in_transit || 0;
-  const deliveredShipments = statusCounts.delivered || 0;
-  const overdueShipments = statusCounts.overdue || 0;
-  const totalContainers = containers.length;
-  const availablePickups = containers.filter((c: any) => c.available_for_pickup).length;
-  const uniqueCustomers = [...new Set(containers.map((c: any) => c.customer_name))].length;
-
+  // Utility functions moved before usage
   const formatDate = (dateString: string | null) => {
     if (!dateString) return 'N/A';
     return new Date(dateString).toLocaleDateString('en-US', {
@@ -414,6 +347,74 @@ export default function AdminPanel() {
       status: "pending"
     }
   ];
+
+  // Group containers by BOL number
+  const groupedContainers = containers.reduce((acc: any, container: any) => {
+    const bol = container.bol_number || 'Unknown';
+    if (!acc[bol]) {
+      let parsedTags = [];
+      if (container.tags) {
+        try {
+          const tags = JSON.parse(container.tags);
+          parsedTags = Array.isArray(tags) ? tags : [];
+        } catch {
+          parsedTags = container.tags.split(',').map((t: string) => t.trim());
+        }
+      }
+      
+      acc[bol] = {
+        bol_number: bol,
+        shipment_id: container.shipment_id,
+        customer_name: container.customer_name,
+        tags: parsedTags,
+        destination_name: container.destination_name,
+        pol_port_name: container.pol_port_name,
+        pod_port_name: container.pod_port_name,
+        pod_eta_at: container.pod_eta_at,
+        status: container.status,
+        shipping_line_name: container.shipping_line_name,
+        containers: []
+      };
+    }
+    acc[bol].containers.push(container);
+    return acc;
+  }, {});
+
+  const shipments = Object.values(groupedContainers);
+  
+  // Filter shipments based on search and status
+  const filteredShipments = shipments.filter((shipment: any) => {
+    const matchesSearch = searchTerm === "" || 
+      shipment.bol_number?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      shipment.customer_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      shipment.destination_name?.toLowerCase().includes(searchTerm.toLowerCase());
+    
+    const shipmentStatus = getShipmentStatus(shipment);
+    const matchesStatus = filterStatus === "all" || shipmentStatus === filterStatus;
+    
+    return matchesSearch && matchesStatus;
+  });
+
+  // Pagination
+  const totalPages = Math.ceil(filteredShipments.length / itemsPerPage);
+  const paginatedShipments = filteredShipments.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
+
+  // Calculate stats with accurate status detection
+  const statusCounts = shipments.reduce((acc: Record<string, number>, shipment: any) => {
+    const status = getShipmentStatus(shipment);
+    acc[status] = (acc[status] || 0) + 1;
+    return acc;
+  }, {} as Record<string, number>);
+
+  const activeShipments = statusCounts.in_transit || 0;
+  const deliveredShipments = statusCounts.delivered || 0;
+  const overdueShipments = statusCounts.overdue || 0;
+  const totalContainers = containers.length;
+  const availablePickups = containers.filter((c: any) => c.available_for_pickup).length;
+  const uniqueCustomers = [...new Set(containers.map((c: any) => c.customer_name))].length;
 
   return (
     <div className="min-h-screen bg-[#0f1419] flex">
