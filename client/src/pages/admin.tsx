@@ -491,14 +491,11 @@ export default function AdminPanel() {
     const shipmentStatus = getShipmentStatus(shipment);
     const matchesStatus = filterStatus === "all" || shipmentStatus === filterStatus;
     
-    // Exclude shipments with unknown status
-    const hasValidStatus = shipmentStatus !== "unknown";
-    
-    return matchesSearch && matchesStatus && hasValidStatus;
+    return matchesSearch && matchesStatus;
   });
 
-  // Calculate tracking stats (based on filtered shipments to maintain consistency)
-  const trackingStatusCounts = filteredTrackingShipments.reduce((acc: Record<string, number>, shipment: any) => {
+  // Calculate tracking stats (based on all shipments like original)
+  const trackingStatusCounts = trackingShipments.reduce((acc: Record<string, number>, shipment: any) => {
     const status = getShipmentStatus(shipment);
     acc[status] = (acc[status] || 0) + 1;
     return acc;
@@ -1422,9 +1419,9 @@ export default function AdminPanel() {
                                 </div>
                                 <div className="text-gray-400 text-xs">{shipment.customer_name || 'Unknown Customer'}</div>
                               </div>
-                              <Badge className={`${getStatusColor(getShipmentStatus(shipment))} border-0 text-xs flex items-center gap-1`}>
-                                {getStatusIcon(getShipmentStatus(shipment))}
-                                {getShipmentStatus(shipment)}
+                              <Badge className={`${getStatusColor(shipment.status)} border-0 text-xs flex items-center gap-1`}>
+                                {getStatusIcon(shipment.status)}
+                                {shipment.status || 'pending'}
                               </Badge>
                             </div>
 
@@ -1483,8 +1480,8 @@ export default function AdminPanel() {
                             </p>
                           </div>
                           <div className="flex items-center space-x-2">
-                            <Badge className={`${getStatusColor(getShipmentStatus(selectedShipment))} border-0`}>
-                              {getShipmentStatus(selectedShipment)}
+                            <Badge className={`${getStatusColor(selectedShipment.status)} border-0`}>
+                              {selectedShipment.status || 'pending'}
                             </Badge>
                             <Button
                               variant="ghost"
