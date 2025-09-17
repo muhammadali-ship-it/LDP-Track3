@@ -169,6 +169,28 @@ export const insertContainerEventSchema = createInsertSchema(containerEvents).om
 export type InsertContainerEvent = z.infer<typeof insertContainerEventSchema>;
 export type ContainerEvent = typeof containerEvents.$inferSelect;
 
+// Admin logs table for persistent logging
+export const adminLogs = pgTable("admin_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  timestamp: timestamp("timestamp").notNull().defaultNow(),
+  type: varchar("type").notNull(), // 'api', 'webhook', 'import', 'error'
+  method: varchar("method"), // HTTP method for API logs
+  path: text("path"), // API path or webhook endpoint
+  status: integer("status"), // HTTP status code
+  message: text("message").notNull(),
+  data: jsonb("data"), // Additional log data as JSON
+  user_id: varchar("user_id"), // Optional user who triggered the action
+  created_at: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_admin_logs_timestamp").on(table.timestamp),
+  index("idx_admin_logs_type").on(table.type),
+  index("idx_admin_logs_user").on(table.user_id),
+]);
+
+export const insertAdminLogSchema = createInsertSchema(adminLogs).omit({ id: true, created_at: true });
+export type InsertAdminLog = z.infer<typeof insertAdminLogSchema>;
+export type AdminLog = typeof adminLogs.$inferSelect;
+
 // Session storage table for authentication
 export const sessions = pgTable(
   "sessions",
