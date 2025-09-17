@@ -58,13 +58,16 @@ export default function ContainerTracking() {
       // Parse reference numbers from first container
       let referenceNumbers = [];
       if (container.ref_numbers) {
+        console.log(`[DEBUG] Container ${bol} ref_numbers:`, container.ref_numbers);
         try {
           const refs = JSON.parse(container.ref_numbers);
           referenceNumbers = Array.isArray(refs) ? refs : [];
+          console.log(`[DEBUG] Parsed refs for ${bol}:`, referenceNumbers);
         } catch {
           // If not valid JSON, treat as single reference if not empty array string
           if (container.ref_numbers !== '[]' && container.ref_numbers.trim()) {
             referenceNumbers = [container.ref_numbers];
+            console.log(`[DEBUG] Used fallback ref for ${bol}:`, referenceNumbers);
           }
         }
       }
