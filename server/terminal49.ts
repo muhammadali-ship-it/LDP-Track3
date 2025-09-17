@@ -819,9 +819,9 @@ export class Terminal49Client {
             shipmentId = existingResult.rows[0].shipment_id;
           }
           
-          if (existingResult.rows.length === 0 && containerDetails) {
-            // Insert new container with full data
-            const containerAttrs = containerDetails.attributes || {};
+          if (existingResult.rows.length === 0) {
+            // Insert new container - use API data if available, otherwise webhook data
+            const containerAttrs = containerDetails?.attributes || {};
             
             await db.execute(sql`
               INSERT INTO containers (
@@ -829,31 +829,29 @@ export class Terminal49Client {
                 customer_name, tags, shipping_line_name,
                 status, equipment_type, available_for_pickup,
                 last_free_day_on, pickup_appointment_at, pod_discharged_at,
-                pod_full_out_at, empty_terminated_at, pod_eta_at, pod_ata_at,
-                created_at_original
+                pod_full_out_at, empty_terminated_at, pod_eta_at, pod_ata_at
               ) VALUES (
                 ${containerId},
                 ${shipmentId},
-                ${containerAttrs.number || attributes.number || `CONT_${containerId.substring(0, 10)}`},
-                ${containerAttrs.customer_name || 'Unknown'},
-                ${JSON.stringify(containerAttrs.tags || [])},
-                ${containerAttrs.shipping_line_name || ''},
+                ${containerAttrs.container_number || containerAttrs.number || attributes.container_number || attributes.number || `CONT_${containerId.substring(0, 10)}`},
+                ${containerAttrs.customer_name || attributes.customer_name || 'Unknown'},
+                ${JSON.stringify(containerAttrs.tags || attributes.tags || [])},
+                ${containerAttrs.shipping_line_name || attributes.shipping_line_name || ''},
                 ${containerAttrs.status || attributes.status || 'active'},
-                ${containerAttrs.equipment_type || containerAttrs.size_type || '40HC'},
-                ${containerAttrs.available_for_pickup || attributes.available_for_pickup || false},
+                ${containerAttrs.equipment_type || containerAttrs.size_type || attributes.equipment_type || '40HC'},
+                ${containerAttrs.available_for_pickup !== undefined ? containerAttrs.available_for_pickup : (attributes.available_for_pickup !== undefined ? attributes.available_for_pickup : false)},
                 ${containerAttrs.last_free_day_on || attributes.last_free_day_on || null},
                 ${containerAttrs.pickup_appointment_at || attributes.pickup_appointment_at || null},
                 ${containerAttrs.pod_discharged_at || attributes.pod_discharged_at || null},
                 ${containerAttrs.pod_full_out_at || attributes.pod_full_out_at || null},
                 ${containerAttrs.empty_terminated_at || attributes.empty_terminated_at || null},
                 ${containerAttrs.pod_eta_at || attributes.pod_eta_at || null},
-                ${containerAttrs.pod_ata_at || attributes.pod_ata_at || null},
-                NOW(),
-                NOW()
+                ${containerAttrs.pod_ata_at || attributes.pod_ata_at || null}
               )
             `);
             
-            console.log(`Inserted new container ${containerId} (${containerAttrs.number})`);
+            const sourceInfo = containerDetails ? 'from API' : 'from webhook data';
+            console.log(`Inserted new container ${containerId} (${containerAttrs.container_number || containerAttrs.number || attributes.container_number || attributes.number}) ${sourceInfo}`);
           } else {
             // Update existing container
             const updates: any = {};
