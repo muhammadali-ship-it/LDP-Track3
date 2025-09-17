@@ -59,7 +59,7 @@ export const shipments = pgTable("shipments", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   mbl: varchar("mbl").unique().notNull(),
   tags: text("tags").array(), // Array of tags for this shipment
-  referenceNumbers: text("reference_numbers").array(), // Array of reference numbers for this shipment
+  reference_numbers: text("reference_numbers").array(), // Array of reference numbers for this shipment
   origin: varchar("origin"),
   destination: varchar("destination"),
   status: varchar("status"),

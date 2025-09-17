@@ -55,6 +55,20 @@ export default function ContainerTracking() {
         }
       }
       
+      // Parse reference numbers from first container
+      let referenceNumbers = [];
+      if (container.ref_numbers) {
+        try {
+          const refs = JSON.parse(container.ref_numbers);
+          referenceNumbers = Array.isArray(refs) ? refs : [];
+        } catch {
+          // If not valid JSON, treat as single reference if not empty array string
+          if (container.ref_numbers !== '[]' && container.ref_numbers.trim()) {
+            referenceNumbers = [container.ref_numbers];
+          }
+        }
+      }
+
       acc[bol] = {
         bol_number: bol,
         shipment_id: container.shipment_id,
@@ -70,9 +84,27 @@ export default function ContainerTracking() {
         last_free_day_on: container.last_free_day_on,
         pickup_appointment_at: container.pickup_appointment_at,
         available_for_pickup: container.available_for_pickup,
-        reference_numbers: container.reference_numbers || [], // Use reference numbers from container API
+        reference_numbers: referenceNumbers,
         containers: []
       };
+    } else {
+      // Add reference numbers from additional containers to existing shipment
+      if (container.ref_numbers) {
+        try {
+          const refs = JSON.parse(container.ref_numbers);
+          if (Array.isArray(refs) && refs.length > 0) {
+            // Merge with existing reference numbers and remove duplicates
+            const existingRefs = acc[bol].reference_numbers || [];
+            acc[bol].reference_numbers = Array.from(new Set([...existingRefs, ...refs]));
+          }
+        } catch {
+          // If not valid JSON, treat as single reference if not empty array string
+          if (container.ref_numbers !== '[]' && container.ref_numbers.trim()) {
+            const existingRefs = acc[bol].reference_numbers || [];
+            acc[bol].reference_numbers = Array.from(new Set([...existingRefs, container.ref_numbers]));
+          }
+        }
+      }
     }
     acc[bol].containers.push(container);
     return acc;
