@@ -1103,6 +1103,7 @@ export function registerRoutes(app: Express): Server {
             LEFT JOIN container_events ce ON ce.container_id = c.id
             LEFT JOIN shipments s ON c.shipment_id = s.id
             WHERE c.tags IS NOT NULL
+              AND c.status != 'empty_terminated'
               AND (c.pod_full_out_at IS NULL OR (c.pod_full_out_at != '' AND c.pod_full_out_at::timestamp > NOW() - INTERVAL '30 days'))
               AND (c.empty_terminated_at IS NULL OR (c.empty_terminated_at != '' AND c.empty_terminated_at::timestamp > NOW() - INTERVAL '30 days'))
               AND (${tagConditions})
@@ -1170,6 +1171,7 @@ export function registerRoutes(app: Express): Server {
             LEFT JOIN container_events ce ON ce.container_id = c.id
             LEFT JOIN shipments s ON c.shipment_id = s.id
             WHERE c.tags IS NOT NULL
+              AND c.status != 'empty_terminated'
               AND (c.pod_full_out_at IS NULL OR (c.pod_full_out_at != '' AND c.pod_full_out_at::timestamp > NOW() - INTERVAL '30 days'))
               AND (c.empty_terminated_at IS NULL OR (c.empty_terminated_at != '' AND c.empty_terminated_at::timestamp > NOW() - INTERVAL '30 days'))
             GROUP BY c.id, c.shipment_id, c.bol_number, c.container_number, c.customer_name,
