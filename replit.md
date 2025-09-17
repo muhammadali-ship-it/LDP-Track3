@@ -1,10 +1,9 @@
 # Overview
 
-LDP Track is a modern container tracking and logistics dashboard application. The application provides real-time monitoring of shipments, container tracking, and cargo transportation management. It features a clean, modern UI with container/logistics theme and orange/red color scheme for optimal user experience.
+Terminal49 Replica is a modern container tracking and logistics dashboard application. This is a replica of Terminal49's interface that provides real-time monitoring of shipments, container tracking, and cargo transportation management. It features a clean, modern UI with container/logistics theme and orange/red color scheme for optimal user experience.
 
 **Current Domains:**
-- Production: voyagerldp.replit.app (primary domain for all OAuth operations)
-- Development: Dynamic Replit domains (authentication redirects to production)
+- Development: Dynamic Replit domains
 - Legacy: ldplogistic.com
 
 **Webhook Configuration:**

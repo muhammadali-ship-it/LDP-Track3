@@ -31,7 +31,7 @@ export default function Navbar({ title = "SecureGateway", showBackButton, onBack
               <div className="bg-gradient-to-br from-blue-600 to-indigo-600 rounded-xl p-3 shadow-lg">
                 <i className="fas fa-compass text-white text-xl"></i>
               </div>
-              <h1 className="text-xl font-bold text-gray-900">{title === "SecureGateway" ? "Voyager" : title}</h1>
+              <h1 className="text-xl font-bold text-gray-900">{title === "SecureGateway" ? "Terminal49 Replica" : title}</h1>
               {user?.role === 'admin' && (
                 <span className="text-xs px-3 py-1 bg-gradient-to-r from-emerald-50 to-teal-50 text-emerald-700 rounded-full border border-emerald-200">
                   Fleet Admin
@@ -47,7 +47,7 @@ export default function Navbar({ title = "SecureGateway", showBackButton, onBack
               <>
                 <div className="bg-gray-50 backdrop-blur-sm rounded-xl px-4 py-2 flex items-center space-x-3 border border-gray-200">
                   <img
-                    src={user.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=0ea5e9&color=ffffff`}
+                    src={`https://ui-avatars.com/api/?name=${encodeURIComponent(user.name || user.email || 'User')}&background=0ea5e9&color=ffffff`}
                     alt="User profile"
                     className="w-8 h-8 rounded-full ring-2 ring-cyan-400/50"
                     data-testid="img-avatar"

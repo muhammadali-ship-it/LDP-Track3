@@ -232,6 +232,30 @@ const logApiRequest = (req: Request, res: Response, next: Function) => {
   res.on('finish', () => {
     const duration = Date.now() - start;
     if (req.path.startsWith('/api')) {
+      // Limit response data to prevent JSON serialization errors
+      let logData = res.locals.responseData;
+      try {
+        const dataStr = JSON.stringify(logData);
+        // If data is too large (> 10KB), truncate or summarize
+        if (dataStr && dataStr.length > 10000) {
+          if (Array.isArray(logData)) {
+            logData = { 
+              summary: `Array with ${logData.length} items`, 
+              preview: logData.slice(0, 2),
+              truncated: true 
+            };
+          } else if (typeof logData === 'object') {
+            logData = { 
+              summary: `Object with ${Object.keys(logData).length} keys`, 
+              keys: Object.keys(logData).slice(0, 10),
+              truncated: true 
+            };
+          }
+        }
+      } catch (e) {
+        logData = { error: 'Failed to serialize response data', truncated: true };
+      }
+
       addLog({
         timestamp: new Date(),
         type: 'api',
@@ -239,7 +263,7 @@ const logApiRequest = (req: Request, res: Response, next: Function) => {
         path: req.path,
         status: res.statusCode,
         message: `${req.method} ${req.path} completed in ${duration}ms`,
-        data: res.locals.responseData
+        data: logData
       });
     }
   });
