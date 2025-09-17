@@ -7,6 +7,9 @@ LDP Track is a modern container tracking and logistics dashboard application. Th
 - Development: Dynamic Replit domains (authentication redirects to production)
 - Legacy: ldplogistic.com
 
+**Webhook Configuration:**
+- Terminal49 Webhook URL: https://c4f8d9e1-e631-49e6-ab7a-9b75811c7450-00-38juuonkcbjm2.pike.replit.dev/api/webhook/terminal49
+
 **Recent Updates (Aug 21, 2025):**
 - Enhanced security for Terminal 49 user-specific dashboard URLs
 - Implemented secure proxy route `/api/proxy/terminal49` for Terminal 49 access
