@@ -683,6 +683,131 @@ export function registerRoutes(app: Express): Server {
     }
   });
   
+  // Container update webhook endpoint
+  app.post('/api/webhooks/container-update', async (req, res) => {
+    const startTime = Date.now();
+    const clientIP = req.ip || req.connection.remoteAddress || 'unknown';
+    const userAgent = req.get('User-Agent') || 'unknown';
+    const payload = req.body;
+    
+    try {
+      // 1. Log the full JSON payload to console (pretty printed)
+      console.log('=== CONTAINER UPDATE WEBHOOK RECEIVED ===');
+      console.log('Timestamp:', new Date().toISOString());
+      console.log('Source IP:', clientIP);
+      console.log('User-Agent:', userAgent);
+      console.log('Full JSON Payload:');
+      console.log(JSON.stringify(payload, null, 2));
+      console.log('=== END WEBHOOK PAYLOAD ===');
+      
+      // 2. Extract key fields
+      let shipmentNumber = null;
+      let containerNumber = null;
+      let status = null;
+      
+      // Safe extraction with fallbacks
+      try {
+        // Extract container number
+        if (payload?.data?.attributes) {
+          containerNumber = payload.data.attributes.container_number || 
+                           payload.data.attributes.number || null;
+        }
+        
+        // Extract shipment number (from mbl or similar field)
+        if (payload?.data?.attributes) {
+          shipmentNumber = payload.data.attributes.mbl || 
+                          payload.data.attributes.bol_number || 
+                          payload.data.attributes.shipment_number || null;
+        }
+        
+        // Extract status
+        if (payload?.data?.attributes) {
+          status = payload.data.attributes.status || null;
+        }
+        
+        // Additional extraction from relationships if available
+        if (!shipmentNumber && payload?.data?.relationships?.shipment?.data?.id) {
+          shipmentNumber = payload.data.relationships.shipment.data.id;
+        }
+        
+      } catch (extractionError) {
+        console.log('Field extraction error (continuing anyway):', extractionError);
+      }
+      
+      // 3. Save both raw payload and extracted fields to database
+      const processingTime = Date.now() - startTime;
+      
+      await db.insert(webhookPayloads).values({
+        payload: payload,
+        event_type: payload?.type || payload?.event_type || 'container_update',
+        resource_type: payload?.resource_type || payload?.data?.type || 'container',
+        shipment_number: shipmentNumber,
+        container_number: containerNumber,
+        status: status,
+        source_ip: clientIP,
+        user_agent: userAgent,
+        processing_time_ms: processingTime
+      });
+      
+      // 4. Always respond with 200 OK and specified JSON format
+      res.status(200).json({
+        success: true,
+        message: 'Webhook received and processed successfully',
+        extracted: {
+          shipment_number: shipmentNumber,
+          container_number: containerNumber,
+          status: status
+        }
+      });
+      
+    } catch (error) {
+      const processingTime = Date.now() - startTime;
+      
+      console.error('=== WEBHOOK PROCESSING ERROR ===');
+      console.error('Error:', error);
+      console.error('Payload that caused error:', JSON.stringify(payload, null, 2));
+      console.error('=== END ERROR ===');
+      
+      // Still return 200 OK to prevent retries
+      res.status(200).json({
+        success: false,
+        message: 'Webhook received but processing failed',
+        extracted: {
+          shipment_number: null,
+          container_number: null,
+          status: null
+        }
+      });
+    }
+  });
+
+  // Get all webhook logs endpoint
+  app.get('/api/webhooks/logs', async (req, res) => {
+    try {
+      const result = await db.execute(sql`
+        SELECT 
+          id,
+          payload,
+          event_type,
+          resource_type,
+          shipment_number,
+          container_number,
+          status,
+          source_ip,
+          user_agent,
+          processing_time_ms,
+          created_at
+        FROM webhook_payloads 
+        ORDER BY created_at DESC
+        LIMIT 100
+      `);
+      res.json(result.rows);
+    } catch (error) {
+      console.error('Error fetching webhook logs:', error);
+      res.status(500).json({ error: 'Failed to fetch webhook logs' });
+    }
+  });
+
   // Get webhook payloads - Admin only
   app.get('/api/admin/webhook-payloads', requireAdmin, async (req, res) => {
     try {
