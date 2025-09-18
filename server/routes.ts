@@ -707,17 +707,25 @@ export function registerRoutes(app: Express): Server {
       
       // Safe extraction with fallbacks
       try {
-        // Extract container number
-        if (payload?.data?.attributes) {
-          containerNumber = payload.data.attributes.container_number || 
-                           payload.data.attributes.number || null;
+        // Extract shipment number with strict fallback order
+        if (payload?.data?.attributes?.mbl) {
+          shipmentNumber = payload.data.attributes.mbl;
+        } else if (payload?.data?.attributes?.bol_number) {
+          shipmentNumber = payload.data.attributes.bol_number;
+        } else if (payload?.data?.attributes?.shipment_number) {
+          shipmentNumber = payload.data.attributes.shipment_number;
+        } else {
+          shipmentNumber = null;
         }
         
-        // Extract shipment number from MBL (Master Bill of Lading) with fallbacks
-        if (payload?.data?.attributes) {
-          shipmentNumber = payload.data.attributes.mbl || 
-                          payload.data.attributes.bol_number || 
-                          payload.data.attributes.shipment_number || null;
+        // Extract container number with fallback to data.id if it looks like a container number
+        if (payload?.data?.attributes?.container_number) {
+          containerNumber = payload.data.attributes.container_number;
+        } else if (payload?.data?.id && typeof payload.data.id === 'string' && payload.data.id.match(/^[A-Z]{4}[0-9]{7}$/)) {
+          // Check if data.id looks like a container number (4 letters + 7 digits format)
+          containerNumber = payload.data.id;
+        } else {
+          containerNumber = null;
         }
         
         // Extract status
