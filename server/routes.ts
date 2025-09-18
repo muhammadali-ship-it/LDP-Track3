@@ -718,12 +718,9 @@ export function registerRoutes(app: Express): Server {
           shipmentNumber = null;
         }
         
-        // Extract container_number: container_number → data.id (if looks like container) → null
+        // Extract container_number: ONLY from attributes.container_number, no fallbacks
         if (payload?.data?.attributes?.container_number) {
           containerNumber = payload.data.attributes.container_number;
-        } else if (payload?.data?.id && typeof payload.data.id === 'string' && payload.data.id.length > 6) {
-          // Use data.id if it looks like a container number (basic length check)
-          containerNumber = payload.data.id;
         } else {
           containerNumber = null;
         }
