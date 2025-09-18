@@ -1117,6 +1117,52 @@ export class Terminal49Client {
                   
                   totalContainersUpdated++;
                   
+                  // Fetch and insert container events (THIS WAS MISSING!)
+                  try {
+                    const events = await this.fetchContainerEvents(containerId);
+                    
+                    for (const event of events) {
+                      try {
+                        const eventAttributes = event.attributes || {};
+                        const eventId = event.id;
+                        
+                        // Extract event details
+                        const eventType = eventAttributes.event || event.type || 'unknown';
+                        const description = eventAttributes.description || eventAttributes.event || 'No description';
+                        const location = eventAttributes.location || eventAttributes.port?.name || eventAttributes.port?.code || eventAttributes.terminal?.name || 'Unknown';
+                        const timestamp = eventAttributes.timestamp || eventAttributes.datetime || new Date().toISOString();
+                        
+                        // Insert event into database (ON CONFLICT DO NOTHING to avoid duplicates)
+                        await db.execute(sql`
+                          INSERT INTO container_events (
+                            id, container_id, shipment_id, event_type, description, 
+                            location, timestamp, vessel_name, voyage_number, terminal, raw_data
+                          ) VALUES (
+                            ${eventId},
+                            ${containerId},
+                            ${shipmentId},
+                            ${eventType},
+                            ${description},
+                            ${location},
+                            ${timestamp},
+                            ${eventAttributes.vessel?.name || eventAttributes.vessel_name || null},
+                            ${eventAttributes.voyage?.number || eventAttributes.voyage_number || null},
+                            ${eventAttributes.terminal?.name || eventAttributes.terminal_name || null},
+                            ${JSON.stringify(event)}
+                          ) ON CONFLICT (id) DO NOTHING
+                        `);
+                      } catch (eventError) {
+                        console.error(`      Error inserting event ${event.id}:`, eventError);
+                      }
+                    }
+                    
+                    if (events.length > 0) {
+                      console.log(`      ✓ Inserted ${events.length} events for ${containerNumber}`);
+                    }
+                  } catch (eventError) {
+                    console.error(`      Error fetching events for ${containerNumber}:`, eventError);
+                  }
+                  
                   // Log significant data found
                   const significantData = [];
                   if (attributes.pod_eta_at) significantData.push('ETA');

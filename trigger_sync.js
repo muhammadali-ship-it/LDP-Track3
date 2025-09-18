@@ -1,4 +1,4 @@
-const { Terminal49Client } = require('./server/terminal49');
+import { Terminal49Client } from './server/terminal49.js';
 
 async function triggerDataSync() {
   try {
