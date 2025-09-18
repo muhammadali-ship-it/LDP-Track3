@@ -707,7 +707,7 @@ export function registerRoutes(app: Express): Server {
       
       // Safe extraction with fallbacks
       try {
-        // Extract shipment number with strict fallback order
+        // Extract shipment_number: mbl → bol_number → shipment_number → null (STRICT)
         if (payload?.data?.attributes?.mbl) {
           shipmentNumber = payload.data.attributes.mbl;
         } else if (payload?.data?.attributes?.bol_number) {
@@ -718,24 +718,21 @@ export function registerRoutes(app: Express): Server {
           shipmentNumber = null;
         }
         
-        // Extract container number with fallback to data.id if it looks like a container number
+        // Extract container_number: container_number → data.id (if looks like container) → null
         if (payload?.data?.attributes?.container_number) {
           containerNumber = payload.data.attributes.container_number;
-        } else if (payload?.data?.id && typeof payload.data.id === 'string' && payload.data.id.match(/^[A-Z]{4}[0-9]{7}$/)) {
-          // Check if data.id looks like a container number (4 letters + 7 digits format)
+        } else if (payload?.data?.id && typeof payload.data.id === 'string' && payload.data.id.length > 6) {
+          // Use data.id if it looks like a container number (basic length check)
           containerNumber = payload.data.id;
         } else {
           containerNumber = null;
         }
         
         // Extract status
-        if (payload?.data?.attributes) {
-          status = payload.data.attributes.status || null;
-        }
-        
-        // Additional extraction from relationships if available
-        if (!shipmentNumber && payload?.data?.relationships?.shipment?.data?.id) {
-          shipmentNumber = payload.data.relationships.shipment.data.id;
+        if (payload?.data?.attributes?.status) {
+          status = payload.data.attributes.status;
+        } else {
+          status = null;
         }
         
       } catch (extractionError) {
