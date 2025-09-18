@@ -4,7 +4,7 @@ const https = require('https');
 
 // Get environment variables
 const API_KEY = process.env.TERMINAL49_API_KEY;
-const WEBHOOK_URL = process.env.REPLIT_URL || 'https://voyagerldp.replit.app';
+const WEBHOOK_URL = process.env.REPLIT_URL || 'https://workspace.muhammadali610.repl.co';
 const WEBHOOK_SECRET = process.env.TERMINAL49_WEBHOOK_SECRET || 'your-webhook-secret-here';
 
 if (!API_KEY) {
