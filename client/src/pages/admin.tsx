@@ -944,12 +944,12 @@ export default function AdminPanel() {
                               </div>
                               <div className="col-span-2 text-xs">
                                 <span className="text-white font-medium">
-                                  {webhook.shipment_number || '-'}
+                                  {webhook.shipment_number || '—'}
                                 </span>
                               </div>
                               <div className="col-span-2 text-xs">
                                 <span className="text-white font-medium">
-                                  {webhook.container_number || '-'}
+                                  {webhook.container_number || '—'}
                                 </span>
                               </div>
                               <div className="col-span-2 text-xs">
