@@ -1,7 +1,7 @@
 const https = require('https');
 
-// Your webhook URL (replace with your actual deployed app URL)
-const WEBHOOK_URL = 'https://your-deployed-app.replit.app/api/webhook/terminal49';
+// Your webhook URL (replace with your actual Render URL)
+const WEBHOOK_URL = 'https://your-app-name.onrender.com/api/webhook/terminal49';
 const API_KEY = process.env.TERMINAL49_API_KEY;
 
 if (!API_KEY) {
