@@ -66,6 +66,12 @@ app.use((req, res, next) => {
     host: "0.0.0.0",
     reusePort: true,
   }, () => {
-    log(`serving on port ${port}`);
+    const replicUrl = process.env.REPL_SLUG 
+      ? `https://${process.env.REPL_SLUG}.replit.app`
+      : `http://localhost:${port}`;
+    log(`🚀 Server running on port ${port}`);
+    log(`📡 Public URL: ${replicUrl}`);
+    log(`🔗 Webhook endpoint: ${replicUrl}/api/webhooks/container-update`);
+    log(`❤️  Health check: ${replicUrl}/api/health`);
   });
 })();

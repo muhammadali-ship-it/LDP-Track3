@@ -556,6 +556,15 @@ export function registerRoutes(app: Express): Server {
     }
   });
   
+  // Health check endpoint (publicly accessible)
+  app.get('/api/health', (req, res) => {
+    res.status(200).json({ 
+      status: 'ok', 
+      timestamp: new Date().toISOString(),
+      uptime: process.uptime()
+    });
+  });
+  
   // Terminal 49 webhook endpoint - verification handlers
   app.get('/api/webhook/terminal49', (req, res) => {
     res.status(200).json({ ok: true, challenge: req.query.challenge || undefined });
