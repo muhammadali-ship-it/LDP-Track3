@@ -549,13 +549,31 @@ export function registerRoutes(app: Express): Server {
   
   // Terminal 49 webhook endpoint - main processor
   app.post('/api/webhook/terminal49', async (req, res) => {
+    const startTime = Date.now();
+    const clientIP = req.ip || req.connection.remoteAddress || 'unknown';
+    const userAgent = req.get('User-Agent') || 'unknown';
+    const webhookData = req.body; // Move outside try block for error handler access
+    
+    // Log webhook reception immediately
+    addLog({
+      timestamp: new Date(),
+      type: 'webhook',
+      message: 'Terminal49 webhook received - processing...',
+      data: {
+        ip: clientIP,
+        userAgent: userAgent,
+        contentType: req.get('Content-Type'),
+        contentLength: req.get('Content-Length'),
+        payloadSize: JSON.stringify(req.body).length
+      }
+    });
+    
     try {
       // Parse webhook to determine what's being updated
       let updateSummary = 'Terminal 49 webhook received';
       let shipmentInfo = null;
       let containerInfo = null;
       let actionType = 'updated';
-      const webhookData = req.body;
       
       // Determine the type of update based on webhook structure
       if (webhookData) {
@@ -618,27 +636,43 @@ export function registerRoutes(app: Express): Server {
         }
       }
       
+      // Process webhook data and update database
+      const processingResult = await terminal49Client.processWebhook(webhookData);
+      const processingTime = Date.now() - startTime;
+      
+      // Log successful processing with detailed results
       addLog({
         timestamp: new Date(),
         type: 'webhook',
-        message: updateSummary,
+        message: `✅ ${updateSummary} - Processed successfully`,
         data: {
           action: actionType,
           shipment: shipmentInfo,
-          container: containerInfo
+          container: containerInfo,
+          processingTimeMs: processingTime,
+          success: true,
+          webhookType: webhookData.type || 'unknown',
+          resourceType: webhookData.resource_type || 'unknown',
+          dataProcessed: 'completed'
         }
       });
       
-      // Process webhook data and update database
-      await terminal49Client.processWebhook(webhookData);
-      
       res.json({ success: true });
     } catch (error) {
+      const processingTime = Date.now() - startTime;
+      
       addLog({
         timestamp: new Date(),
         type: 'error',
-        message: `Webhook processing failed: ${error}`
-        // Removed error data to avoid showing sensitive information
+        message: `❌ Webhook processing failed after ${processingTime}ms: ${error}`,
+        data: {
+          processingTimeMs: processingTime,
+          success: false,
+          errorType: error instanceof Error ? error.name : 'Unknown',
+          webhookType: webhookData?.type || 'unknown',
+          resourceType: webhookData?.resource_type || 'unknown',
+          payloadReceived: !!webhookData
+        }
       });
       console.error('Error processing webhook:', error);
       res.status(500).json({ error: 'Failed to process webhook' });
