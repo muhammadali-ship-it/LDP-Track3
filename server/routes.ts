@@ -713,11 +713,9 @@ export function registerRoutes(app: Express): Server {
                            payload.data.attributes.number || null;
         }
         
-        // Extract shipment number (from mbl or similar field)
+        // Extract shipment number from MBL (Master Bill of Lading)
         if (payload?.data?.attributes) {
-          shipmentNumber = payload.data.attributes.mbl || 
-                          payload.data.attributes.bol_number || 
-                          payload.data.attributes.shipment_number || null;
+          shipmentNumber = payload.data.attributes.mbl || null;
         }
         
         // Extract status
