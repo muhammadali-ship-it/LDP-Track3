@@ -4,6 +4,7 @@ import { storage } from "./storage";
 import { db } from "./db";
 import { eq, sql } from "drizzle-orm";
 import { terminal49Client } from "./terminal49";
+import { webhookPayloads } from "../shared/schema";
 
 // LOCODE to port name mapping
 const LOCODE_TO_PORT: { [key: string]: string } = {
@@ -552,133 +553,163 @@ export function registerRoutes(app: Express): Server {
     const startTime = Date.now();
     const clientIP = req.ip || req.connection.remoteAddress || 'unknown';
     const userAgent = req.get('User-Agent') || 'unknown';
-    const webhookData = req.body; // Move outside try block for error handler access
-    
-    // Log webhook reception immediately
-    addLog({
-      timestamp: new Date(),
-      type: 'webhook',
-      message: 'Terminal49 webhook received - processing...',
-      data: {
-        ip: clientIP,
-        userAgent: userAgent,
-        contentType: req.get('Content-Type'),
-        contentLength: req.get('Content-Length'),
-        payloadSize: JSON.stringify(req.body).length
-      }
-    });
+    const payload = req.body;
     
     try {
-      // Parse webhook to determine what's being updated
-      let updateSummary = 'Terminal 49 webhook received';
-      let shipmentInfo = null;
-      let containerInfo = null;
-      let actionType = 'updated';
+      // 1. Log the entire payload to console for debugging
+      console.log('=== TERMINAL49 WEBHOOK RECEIVED ===');
+      console.log('Timestamp:', new Date().toISOString());
+      console.log('Source IP:', clientIP);
+      console.log('User-Agent:', userAgent);
+      console.log('Complete JSON Payload:');
+      console.log(JSON.stringify(payload, null, 2));
+      console.log('=== END WEBHOOK PAYLOAD ===');
       
-      // Determine the type of update based on webhook structure
-      if (webhookData) {
-        const eventType = webhookData.type || webhookData.event_type || 'unknown';
-        const resourceType = webhookData.resource_type || '';
+      // 2. Extract key details (handle missing fields gracefully)
+      let eventType = null;
+      let resourceType = null;
+      let shipmentNumber = null;
+      let containerNumber = null;
+      let status = null;
+      
+      // Safe extraction with fallbacks
+      try {
+        eventType = payload?.type || payload?.event_type || null;
+        resourceType = payload?.resource_type || payload?.data?.type || null;
         
-        // Check if this is a create event
-        if (eventType.includes('create') || eventType.includes('new')) {
-          actionType = 'created';
+        // Extract container number from various possible locations
+        if (payload?.data?.attributes) {
+          containerNumber = payload.data.attributes.container_number || 
+                           payload.data.attributes.number || null;
         }
         
-        // Build a meaningful summary without exposing actual data
-        if (webhookData.data) {
-          const data = webhookData.data;
-          if (data.type === 'container' || resourceType === 'container') {
-            const containerId = data.id || 'unknown';
-            const containerNumber = data.attributes?.container_number || containerId;
-            containerInfo = containerNumber;
-            const attributes = data.attributes || {};
-            
-            // Get associated shipment if available
-            if (data.relationships?.shipment?.data?.id) {
-              shipmentInfo = data.relationships.shipment.data.id;
-            }
-            
-            // Determine what changed
-            if (actionType === 'created') {
-              updateSummary = `New container created: ${containerNumber}`;
-            } else if (attributes.status) {
-              updateSummary = `Container ${containerNumber} status updated to: ${attributes.status}`;
-            } else if (attributes.pod_eta_at) {
-              updateSummary = `Container ${containerNumber} ETA updated`;
-            } else if (attributes.available_for_pickup !== undefined) {
-              updateSummary = `Container ${containerNumber} pickup availability changed to: ${attributes.available_for_pickup}`;
-            } else if (attributes.last_free_day_on) {
-              updateSummary = `Container ${containerNumber} last free day updated`;
-            } else {
-              updateSummary = `Container ${containerNumber} information updated`;
-            }
-          } else if (data.type === 'shipment' || resourceType === 'shipment') {
-            const shipmentId = data.id || 'unknown';
-            const bol = data.attributes?.mbl || data.attributes?.bol_number || shipmentId;
-            shipmentInfo = bol;
-            const attributes = data.attributes || {};
-            
-            if (actionType === 'created') {
-              updateSummary = `New shipment created: ${bol}`;
-            } else if (attributes.pod_eta_at) {
-              updateSummary = `Shipment ${bol} ETA updated`;
-            } else if (attributes.status) {
-              updateSummary = `Shipment ${bol} status updated to: ${attributes.status}`;
-            } else {
-              updateSummary = `Shipment ${bol} information updated`;
-            }
-          } else if (eventType.includes('transport_event')) {
-            updateSummary = `New transport event recorded`;
-          } else {
-            updateSummary = `${eventType} event received`;
-          }
+        // Extract shipment number (BOL) from various possible locations
+        if (payload?.data?.attributes) {
+          shipmentNumber = payload.data.attributes.mbl || 
+                          payload.data.attributes.bol_number || 
+                          payload.data.attributes.shipment_number || null;
         }
+        
+        // Extract status
+        if (payload?.data?.attributes) {
+          status = payload.data.attributes.status || null;
+        }
+        
+        // Additional extraction from relationships if available
+        if (!shipmentNumber && payload?.data?.relationships?.shipment?.data?.id) {
+          shipmentNumber = payload.data.relationships.shipment.data.id;
+        }
+        
+      } catch (extractionError) {
+        console.log('Field extraction error (continuing anyway):', extractionError);
       }
       
-      // Process webhook data and update database
-      const processingResult = await terminal49Client.processWebhook(webhookData);
+      // 3. Save the complete payload to database
       const processingTime = Date.now() - startTime;
       
-      // Log successful processing with detailed results
+      await db.insert(webhookPayloads).values({
+        payload: payload,
+        event_type: eventType,
+        resource_type: resourceType,
+        shipment_number: shipmentNumber,
+        container_number: containerNumber,
+        status: status,
+        source_ip: clientIP,
+        user_agent: userAgent,
+        processing_time_ms: processingTime
+      });
+      
+      // Log successful processing
       addLog({
         timestamp: new Date(),
         type: 'webhook',
-        message: `✅ ${updateSummary} - Processed successfully`,
+        message: `✅ Terminal49 webhook saved successfully`,
         data: {
-          action: actionType,
-          shipment: shipmentInfo,
-          container: containerInfo,
+          eventType,
+          resourceType,
+          shipmentNumber,
+          containerNumber,
+          status,
           processingTimeMs: processingTime,
-          success: true,
-          webhookType: webhookData.type || 'unknown',
-          resourceType: webhookData.resource_type || 'unknown',
-          dataProcessed: 'completed'
+          payloadSize: JSON.stringify(payload).length
         }
       });
       
-      res.json({ success: true });
+      // Continue with existing container processing if needed
+      try {
+        await terminal49Client.processWebhook(payload);
+      } catch (processingError) {
+        console.log('Container processing error (webhook still saved):', processingError);
+      }
+      
+      // 4. Return 200 OK with JSON confirmation
+      res.status(200).json({ 
+        success: true,
+        message: 'Webhook received and processed successfully',
+        timestamp: new Date().toISOString(),
+        extracted: {
+          event_type: eventType,
+          resource_type: resourceType,
+          shipment_number: shipmentNumber,
+          container_number: containerNumber,
+          status: status
+        }
+      });
+      
     } catch (error) {
       const processingTime = Date.now() - startTime;
+      
+      console.error('=== WEBHOOK PROCESSING ERROR ===');
+      console.error('Error:', error);
+      console.error('Payload that caused error:', JSON.stringify(payload, null, 2));
+      console.error('=== END ERROR ===');
       
       addLog({
         timestamp: new Date(),
         type: 'error',
-        message: `❌ Webhook processing failed after ${processingTime}ms: ${error}`,
+        message: `❌ Webhook processing failed: ${error}`,
         data: {
           processingTimeMs: processingTime,
-          success: false,
-          errorType: error instanceof Error ? error.name : 'Unknown',
-          webhookType: webhookData?.type || 'unknown',
-          resourceType: webhookData?.resource_type || 'unknown',
-          payloadReceived: !!webhookData
+          error: error instanceof Error ? error.message : 'Unknown error'
         }
       });
-      console.error('Error processing webhook:', error);
-      res.status(500).json({ error: 'Failed to process webhook' });
+      
+      // Still return 200 to Terminal49 so they don't retry
+      res.status(200).json({ 
+        success: false,
+        error: 'Internal processing error',
+        message: 'Webhook received but processing failed'
+      });
     }
   });
   
+  // Get webhook payloads - Admin only
+  app.get('/api/admin/webhook-payloads', requireAdmin, async (req, res) => {
+    try {
+      const result = await db.execute(sql`
+        SELECT 
+          id,
+          payload,
+          event_type,
+          resource_type,
+          shipment_number,
+          container_number,
+          status,
+          source_ip,
+          user_agent,
+          processing_time_ms,
+          created_at
+        FROM webhook_payloads 
+        ORDER BY created_at DESC
+        LIMIT 100
+      `);
+      res.json(result.rows);
+    } catch (error) {
+      console.error('Error fetching webhook payloads:', error);
+      res.status(500).json({ error: 'Failed to fetch webhook payloads' });
+    }
+  });
+
   // Get all containers (shipments) - Admin only
   app.get('/api/admin/containers', requireAdmin, async (req, res) => {
     try {

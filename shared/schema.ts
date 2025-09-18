@@ -191,6 +191,30 @@ export const insertAdminLogSchema = createInsertSchema(adminLogs).omit({ id: tru
 export type InsertAdminLog = z.infer<typeof insertAdminLogSchema>;
 export type AdminLog = typeof adminLogs.$inferSelect;
 
+// Webhook payloads table for storing complete Terminal49 webhook data
+export const webhookPayloads = pgTable("webhook_payloads", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  payload: jsonb("payload").notNull(), // Complete JSON payload from Terminal49
+  event_type: varchar("event_type"), // Extracted event type
+  resource_type: varchar("resource_type"), // container, shipment, transport_event
+  shipment_number: varchar("shipment_number"), // Extracted shipment/BOL number
+  container_number: varchar("container_number"), // Extracted container number
+  status: varchar("status"), // Extracted status if available
+  source_ip: varchar("source_ip"), // IP address of webhook sender
+  user_agent: text("user_agent"), // User agent of webhook sender
+  processing_time_ms: integer("processing_time_ms"), // How long processing took
+  created_at: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_webhook_payloads_created").on(table.created_at),
+  index("idx_webhook_payloads_event_type").on(table.event_type),
+  index("idx_webhook_payloads_container").on(table.container_number),
+  index("idx_webhook_payloads_shipment").on(table.shipment_number),
+]);
+
+export const insertWebhookPayloadSchema = createInsertSchema(webhookPayloads).omit({ id: true, created_at: true });
+export type InsertWebhookPayload = z.infer<typeof insertWebhookPayloadSchema>;
+export type WebhookPayload = typeof webhookPayloads.$inferSelect;
+
 // Session storage table for authentication
 export const sessions = pgTable(
   "sessions",
