@@ -66,12 +66,20 @@ app.use((req, res, next) => {
     host: "0.0.0.0",
     reusePort: true,
   }, () => {
+    const isProduction = process.env.NODE_ENV === 'production';
     const replicUrl = process.env.REPL_SLUG 
       ? `https://${process.env.REPL_SLUG}.replit.app`
       : `http://localhost:${port}`;
+    
     log(`🚀 Server running on port ${port}`);
     log(`📡 Public URL: ${replicUrl}`);
     log(`🔗 Webhook endpoint: ${replicUrl}/api/webhooks/container-update`);
     log(`❤️  Health check: ${replicUrl}/api/health`);
+    
+    if (isProduction) {
+      log(`\n🌟 === DEPLOYMENT URL FOR TERMINAL49 ===`);
+      log(`${replicUrl}/api/webhooks/container-update`);
+      log(`🌟 === COPY THIS URL FOR WEBHOOKS ===\n`);
+    }
   });
 })();
